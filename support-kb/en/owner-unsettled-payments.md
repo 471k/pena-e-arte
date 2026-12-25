@@ -5,7 +5,7 @@ title: "Card payments not settled yet"
 topic: "Payments and deposits"
 audiences: ["owner"]
 route: "/payments"
-keywords: ["not settled", "unsettled", "reconciliation", "daily check", "on hold", "held deposit", "waiting for payment", "card provider", "last checked", "check overdue", "disagrees", "stuck payment"]
+keywords: ["not settled", "unsettled", "reconciliation", "daily check", "on hold", "held deposit", "waiting for payment", "card provider", "last checked", "check overdue", "disagrees", "stuck payment", "money not arrived", "paid but shows unpaid", "payment stays pending", "pok mismatch", "money is blocked", "payment frozen"]
 related: ["owner-payments", "owner-card-money-flow", "owner-connect-pok", "owner-cash-confirm"]
 status: published
 ---

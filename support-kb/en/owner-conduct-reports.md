@@ -5,7 +5,7 @@ title: "Review conduct reports"
 topic: "Your studio and team"
 audiences: ["owner"]
 route: "/conduct-reports"
-keywords: ["conduct reports", "client conduct", "trust and safety", "complaint", "misconduct", "escalated"]
+keywords: ["conduct reports", "client conduct", "trust and safety", "complaint", "misconduct", "escalated", "client complained", "someone reported us", "complaints about my artist", "bad behaviour report", "report against my studio", "close a complaint"]
 status: published
 ---
 

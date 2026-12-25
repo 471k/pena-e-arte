@@ -3,6 +3,7 @@ id: faq-cash-vs-card
 type: faq
 title: "What's the difference between paying by card and paying by cash?"
 audiences: ["owner", "client"]
+keywords: ["how can i pay", "payment options", "pay at the shop", "pay online or cash", "euro or lek", "exchange rate", "do you take paypal"]
 related: ["client-deposit-pay", "owner-payment-create"]
 status: published
 ---

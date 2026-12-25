@@ -4,7 +4,7 @@ type: article
 title: "Take your data with you"
 topic: "Plan and billing"
 audiences: ["owner"]
-keywords: ["export", "export csv", "download my data", "take my data", "data portability", "leave", "leaving", "switch", "move to another system", "backup", "copy of my data", "cancel", "csv", "spreadsheet"]
+keywords: ["export", "export csv", "download my data", "take my data", "data portability", "leave", "leaving", "switch", "move to another system", "backup", "copy of my data", "cancel", "csv", "spreadsheet", "excel", "client list", "for my accountant", "transfer my clients", "save to computer", "all client emails", "get my records out"]
 related: ["owner-clients-list", "owner-schedule", "owner-payments", "owner-reports", "owner-billing"]
 status: published
 ---

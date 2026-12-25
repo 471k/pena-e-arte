@@ -5,11 +5,11 @@ title: "Manage your artists"
 topic: "Your studio and team"
 audiences: ["owner"]
 route: "/artists"
-keywords: ["artist list", "edit artist", "delete artist"]
+keywords: ["artist list", "edit artist", "delete artist", "remove artist", "fire an artist", "artist left the shop", "kick out worker", "all my tattooers", "change artist info", "see my staff"]
 related: ["owner-become-artist"]
 manualIds: ["owner-artists", "owner-artist-detail"]
 status: published
-targets: ["add-artist"]
+targets: ["new-artist"]
 ---
 
 ## Summary

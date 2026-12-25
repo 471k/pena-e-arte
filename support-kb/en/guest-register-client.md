@@ -5,7 +5,7 @@ title: "Create a client account"
 topic: "Your account"
 audiences: ["guest"]
 route: "/client-register"
-keywords: ["sign up", "register", "create account", "client account", "google", "join"]
+keywords: ["sign up", "register", "create account", "client account", "google", "join", "make an account", "new user", "signup as customer", "password requirements", "open a profile", "registration for tattoo clients"]
 related: ["guest-login", "guest-forgot-password", "guest-legal"]
 status: published
 suggested: true

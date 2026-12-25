@@ -4,7 +4,7 @@ type: article
 title: "Gift cards"
 topic: "Payments and deposits"
 audiences: ["client"]
-keywords: ["gift card", "gift certificate", "buy gift card", "redeem gift card", "gift card code"]
+keywords: ["gift card", "gift certificate", "buy gift card", "redeem gift card", "gift card code", "voucher", "gift voucher", "birthday present", "gift a tattoo", "buy for someone", "present for friend"]
 related: ["owner-gift-cards"]
 status: published
 ---

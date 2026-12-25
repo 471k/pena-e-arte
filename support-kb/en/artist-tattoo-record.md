@@ -5,7 +5,7 @@ title: "Open or fix a tattoo record"
 topic: "Clients"
 audiences: ["artist", "owner"]
 route: "/clients"
-keywords: ["tattoo history", "tattoo record", "completed tattoo", "body location", "edit tattoo", "delete tattoo"]
+keywords: ["tattoo history", "tattoo record", "completed tattoo", "body location", "edit tattoo", "delete tattoo", "past work", "old tattoo", "wrong date saved", "healed photo", "remove history entry", "correct body part", "finished ink"]
 related: ["artist-client-detail", "owner-clients-list"]
 status: published
 ---

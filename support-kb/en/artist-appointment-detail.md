@@ -5,7 +5,7 @@ title: "Open an appointment's details"
 topic: "Booking and appointments"
 audiences: ["artist"]
 route: "/schedule"
-keywords: ["confirm", "reschedule", "cancel", "decline", "decline request", "no-show", "complete appointment", "reference images", "new reference image", "client added images"]
+keywords: ["confirm", "reschedule", "cancel", "decline", "decline request", "no-show", "complete appointment", "reference images", "new reference image", "client added images", "move booking", "change the time", "client didn't come", "didn't turn up", "accept request", "reject booking", "postpone", "finish session"]
 related: ["artist-send-manual-reminder", "artist-messaging"]
 status: published
 suggested: true

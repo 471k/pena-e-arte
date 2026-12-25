@@ -3,6 +3,7 @@ id: faq-multi-studio
 type: faq
 title: "I go to more than one studio — can I use one account for both?"
 audiences: ["client"]
+keywords: ["two studios", "second tattoo shop", "change shop", "remove studio from account", "do i need another account", "visit different salons"]
 related: ["client-my-studios"]
 status: published
 ---

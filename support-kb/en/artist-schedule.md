@@ -5,7 +5,7 @@ title: "View and manage your schedule"
 topic: "Booking and appointments"
 audiences: ["artist"]
 route: "/schedule"
-keywords: ["calendar", "weekly schedule", "appointments"]
+keywords: ["calendar", "weekly schedule", "appointments", "agenda", "diary", "timetable", "my week", "planner", "who is coming", "upcoming sessions"]
 related: ["artist-today", "artist-availability"]
 status: published
 suggested: true

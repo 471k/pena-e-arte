@@ -5,7 +5,7 @@ title: "Find a client you're working with"
 topic: "Clients"
 audiences: ["artist"]
 route: "/clients"
-keywords: ["client search", "client list", "search by phone"]
+keywords: ["client search", "client list", "search by phone", "my customers", "customer list", "look up someone", "add a customer", "whose number is this", "find a person"]
 status: published
 ---
 

@@ -5,7 +5,7 @@ title: "Review a client's signed consent form"
 topic: "Forms"
 audiences: ["artist", "owner"]
 route: "/forms/consent"
-keywords: ["review signature", "consent document", "missing pdf", "no pdf copy"]
+keywords: ["review signature", "consent document", "missing pdf", "no pdf copy", "waiver", "did they sign", "release form", "permission paper", "proof they agreed", "check client signature"]
 manualIds: ["owner-consent-list", "owner-consent-detail"]
 status: published
 ---

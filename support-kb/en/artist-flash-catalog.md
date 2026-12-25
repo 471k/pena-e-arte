@@ -5,7 +5,7 @@ title: "Offer flash designs for instant booking"
 topic: "Designs"
 audiences: ["artist", "owner"]
 route: "/designs"
-keywords: ["flash catalog", "reusable design", "walk-in flash", "pre-made design"]
+keywords: ["flash catalog", "reusable design", "walk-in flash", "pre-made design", "ready made tattoos", "sell my drawings", "fixed price tattoo", "premade tattoo", "flash sheet", "designs anyone can book"]
 status: published
 ---
 

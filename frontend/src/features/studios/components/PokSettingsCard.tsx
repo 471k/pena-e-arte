@@ -51,7 +51,7 @@ export function PokSettingsCard() {
   }
 
   return (
-    <Card data-tour="owner-pok-card" data-support-target="connect-pok">
+    <Card data-tour="owner-pok-card" data-support-target="card-deposits-pok">
       <CardHeader>
         <CardTitle className="text-base flex items-center gap-2">
           <CreditCard className="h-4 w-4" /> Card deposits — POK

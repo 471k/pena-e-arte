@@ -30,6 +30,7 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\*.cs" LinkBase="Shared" />
+    <Compile Include="..\Pena_e_Arte.SupportEval\Questions.cs" Link="Infrastructure\Questions.cs" />
   </ItemGroup>
 
 </Project>

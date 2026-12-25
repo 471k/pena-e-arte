@@ -5,7 +5,7 @@ title: "Set your working hours and time off"
 topic: "Booking and appointments"
 audiences: ["artist"]
 route: "/schedule/availability"
-keywords: ["working hours", "time off", "holiday", "vacation", "day off", "sick leave", "availability", "unavailable"]
+keywords: ["working hours", "time off", "holiday", "vacation", "day off", "sick leave", "availability", "unavailable", "my shifts", "block dates", "annual leave", "going away", "days i work", "change my hours", "not working that day"]
 related: ["artist-schedule", "artist-appointment-detail"]
 status: published
 suggested: true

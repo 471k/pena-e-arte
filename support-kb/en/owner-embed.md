@@ -4,7 +4,7 @@ type: article
 title: "Get your booking widget embed code"
 topic: "Your public page"
 audiences: ["owner"]
-keywords: ["embed code", "website widget"]
+keywords: ["embed code", "website widget", "add booking to website", "iframe", "wordpress", "wix", "book button on site", "booking form for site", "plugin"]
 related: ["owner-branding"]
 status: published
 ---

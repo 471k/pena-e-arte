@@ -3,6 +3,7 @@ id: faq-client-cancel-refund
 type: faq
 title: "Do I get my deposit back if I cancel my appointment?"
 audiences: ["client"]
+keywords: ["money back", "lose my money", "can't come anymore", "cancellation fee", "return my payment", "call off late"]
 related: ["client-cancel-booking"]
 status: published
 ---

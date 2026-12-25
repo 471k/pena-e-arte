@@ -5,7 +5,7 @@ title: "Support figures"
 topic: "Watching the platform"
 audiences: ["admin"]
 route: "/platform/support-figures"
-keywords: ["support figures", "assistant", "chats a day", "unanswered questions", "ai cost", "thumbs", "support report", "content gaps"]
+keywords: ["support figures", "assistant", "chats a day", "unanswered questions", "ai cost", "thumbs", "support report", "content gaps", "chatbot stats", "bot performance", "ai spending", "how many conversations", "ai budget", "bot couldn't answer", "helpdesk numbers"]
 related: ["admin-feedback", "admin-help-insights"]
 status: published
 ---

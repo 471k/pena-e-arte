@@ -4,7 +4,7 @@ type: article
 title: "Share a design link with a client"
 topic: "Designs"
 audiences: ["artist", "owner"]
-keywords: ["share link", "public link", "revoke link"]
+keywords: ["share link", "public link", "revoke link", "send sketch", "show drawing to friend", "send on whatsapp", "view without login", "disable link", "stop sharing", "send artwork link"]
 status: published
 ---
 

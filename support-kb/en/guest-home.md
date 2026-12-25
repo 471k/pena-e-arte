@@ -5,7 +5,7 @@ title: "Start from the home page"
 topic: "Look around"
 audiences: ["guest"]
 route: "/"
-keywords: ["home page", "start", "front page", "search", "what is tattooos"]
+keywords: ["home page", "start", "front page", "search", "what is tattooos", "main page", "landing page", "first screen", "what is this site", "search in albanian", "browse tattoo styles"]
 related: ["guest-discover", "guest-pricing", "guest-register-studio"]
 status: published
 ---

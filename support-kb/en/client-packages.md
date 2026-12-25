@@ -5,7 +5,7 @@ title: "Packages"
 topic: "Payments and deposits"
 audiences: ["client"]
 route: "/packages/buy"
-keywords: ["package", "session package", "prepaid sessions", "use a package"]
+keywords: ["package", "session package", "prepaid sessions", "use a package", "bundle", "bundle deal", "multi session deal", "buy several sittings", "sessions remaining", "block of hours"]
 related: ["owner-packages", "client-book-appointment"]
 status: published
 ---

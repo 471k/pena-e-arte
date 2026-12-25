@@ -73,6 +73,17 @@ const tooWide = (part: Locator): Promise<string[]> => part.evaluate((el) => {
   return Array.from(el.querySelectorAll("*")).filter((e) => e.getBoundingClientRect().right > right).map((e) => e.outerHTML.slice(0, 120));
 });
 
+/** What a person sees at its middle is really it, and not something that lies over it. axe doesn't look for that. An open
+ *  dialog takes the clicks from the page behind it, and elementFromPoint skips what can't be clicked: hence the body. */
+const isOnTop = (part: Locator): Promise<boolean> => part.evaluate((el) => {
+  const { x, y, width, height } = el.getBoundingClientRect();
+  const before: string = document.body.style.pointerEvents;
+  document.body.style.pointerEvents = "auto";
+  const seen: Element | null = document.elementFromPoint(x + width / 2, y + height / 2);
+  document.body.style.pointerEvents = before;
+  return el.contains(seen);
+});
+
 /** As a phone took it: on its side with a note to turn it, with a place in it, and with something behind its end. Shown upright it is 400 by 600, red above blue. */
 async function phonePicture(page: Page): Promise<Buffer> {
   const picture: Buffer = Buffer.concat([withPhoneDetails(await drawPicture(page, "image/jpeg", 600, 400)), Buffer.from(CUT_OFF)]);
@@ -141,6 +152,10 @@ for (const { name, size, text200 } of [
     await pick(page, await phonePicture(page));
 
     await expect(stage(page)).toBeFocused();
+    // The public pages' header lies above ordinary dialogs, and this one is as tall as the window.
+    const title = editor(page).getByRole("heading", { name: "Cover what's private" });
+    await title.scrollIntoViewIfNeeded();
+    await expect.poll(() => isOnTop(title), "the editor's title is not under the page's header").toBe(true);
     await page.keyboard.press("n");
     const cover = stage(page).getByRole("button", { name: "Cover 1 of 1" });
     await expect(cover).toBeFocused();

@@ -50,7 +50,7 @@ export function MyBookingsPage() {
         {!hasNone && (
           <div className="flex justify-end">
             <Button asChild size="sm" className="gap-1.5">
-              <Link to="/book" data-support-target="book-appointment">
+              <Link to="/book" data-support-target="book-an-appointment">
                 <CalendarPlus className="h-4 w-4" aria-hidden="true" />
                 Book an appointment
               </Link>
@@ -66,7 +66,7 @@ export function MyBookingsPage() {
                 icon={<CalendarPlus className="h-9 w-9" />}
                 heading="No bookings yet"
                 body="Book your first appointment and it will show here, with what to do before it and any deposit to pay."
-                action={<Button asChild size="sm" wrapLabel><Link to="/book" data-support-target="book-appointment">Book an appointment</Link></Button>}
+                action={<Button asChild size="sm" wrapLabel><Link to="/book" data-support-target="book-an-appointment">Book an appointment</Link></Button>}
               />
             </CardContent>
           </Card>

@@ -4,7 +4,7 @@ type: article
 title: "Suspend or unsuspend a studio"
 topic: "Studios and subscriptions"
 audiences: ["admin"]
-keywords: ["suspend", "lock out", "reactivate studio"]
+keywords: ["suspend", "lock out", "reactivate studio", "ban a studio", "block a shop", "deactivate studio", "disable shop account", "freeze account", "unban", "unblock studio"]
 status: published
 suggested: true
 ---

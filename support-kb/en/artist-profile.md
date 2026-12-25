@@ -4,7 +4,7 @@ type: article
 title: "Your profile and portfolio"
 topic: "Your account"
 audiences: ["artist"]
-keywords: ["my portfolio", "edit profile", "hourly rate", "specializations", "slug", "public profile", "social accounts"]
+keywords: ["my portfolio", "edit profile", "hourly rate", "specializations", "slug", "public profile", "social accounts", "price per hour", "link my insta", "ig", "upload my work", "change my name", "my bio", "my page link"]
 related: ["owner-artist-portfolio", "artist-availability", "owner-social-verification"]
 status: published
 suggested: true

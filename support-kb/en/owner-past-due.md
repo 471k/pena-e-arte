@@ -5,7 +5,7 @@ title: "What happens if a payment fails"
 topic: "Plan and billing"
 audiences: ["owner"]
 route: "/dashboard"
-keywords: ["past due", "payment failed", "overdue", "declined card", "dunning", "billing reminder", "retry payment", "pok"]
+keywords: ["past due", "payment failed", "overdue", "declined card", "dunning", "billing reminder", "retry payment", "pok", "card didnt work", "subscription not paid", "late on bill", "expired card", "yellow warning on top", "not enough money", "will studio be blocked"]
 related: ["owner-billing"]
 status: published
 ---

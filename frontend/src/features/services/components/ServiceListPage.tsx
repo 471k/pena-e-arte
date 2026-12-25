@@ -29,7 +29,7 @@ export function ServiceListPage() {
             </span>
           )}
           {canManage && (
-            <Button size="sm" onClick={() => navigate("/services/new")} className="gap-1.5" data-support-target="add-service">
+            <Button size="sm" onClick={() => navigate("/services/new")} className="gap-1.5" data-support-target="new-service">
               <Plus className="h-3.5 w-3.5" />
               New Service
             </Button>

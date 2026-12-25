@@ -5,7 +5,7 @@ title: "Create a new design for a client"
 topic: "Designs"
 audiences: ["artist"]
 route: "/designs/new"
-keywords: ["new design", "start design"]
+keywords: ["new design", "start design", "add a sketch", "new drawing", "new artwork", "custom piece", "make a project", "upload first draft"]
 related: ["artist-upload-revision"]
 status: published
 suggested: true

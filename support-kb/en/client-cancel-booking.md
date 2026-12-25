@@ -5,7 +5,7 @@ title: "Cancel an appointment"
 topic: "Booking and appointments"
 audiences: ["client"]
 route: "/my-appointments"
-keywords: ["cancel appointment", "cancel booking", "refund", "forfeit deposit", "notice window"]
+keywords: ["cancel appointment", "cancel booking", "refund", "forfeit deposit", "notice window", "cant come", "can't make it", "delete booking", "call off", "remove my appointment", "i am sick", "money back"]
 related: ["client-reschedule-booking", "client-appointment-page"]
 status: published
 suggested: true

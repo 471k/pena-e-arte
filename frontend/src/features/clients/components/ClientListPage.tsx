@@ -179,7 +179,7 @@ function ClientList({ initialSearch }: { initialSearch: string }) {
             </Button>
           )}
           {canCreate && (isLoading || hasAnyClients || isFiltered) && (
-            <SubscriptionGatedButton size="sm" onClick={() => navigate("/clients/new")} className="gap-1.5" data-support-target="add-client">
+            <SubscriptionGatedButton size="sm" onClick={() => navigate("/clients/new")} className="gap-1.5" data-support-target="new-client">
               <Plus className="h-3.5 w-3.5" />
               New Client
             </SubscriptionGatedButton>
@@ -253,7 +253,7 @@ function ClientList({ initialSearch }: { initialSearch: string }) {
                 size="sm"
                 onClick={() => navigate("/clients/new")}
                 className="gap-1.5 mt-1"
-                data-support-target="add-client"
+                data-support-target="new-client"
               >
                 <Plus className="h-3.5 w-3.5" />
                 New Client

@@ -5,7 +5,7 @@ title: "Understand your dashboard"
 topic: "Your studio and team"
 audiences: ["owner"]
 route: "/dashboard"
-keywords: ["home screen", "overview", "stats", "needs you", "to do", "unassigned", "waiting for confirmation", "unpaid deposit", "cash to confirm", "not ready", "preparation", "timeline", "by artist", "no show", "cancelled", "this week", "today", "needle", "requested", "no artist yet", "revenue today", "deposits due", "requests waiting", "booked this week", "numbers", "empty"]
+keywords: ["home screen", "overview", "stats", "needs you", "to do", "unassigned", "waiting for confirmation", "unpaid deposit", "cash to confirm", "not ready", "preparation", "timeline", "by artist", "no show", "cancelled", "this week", "today", "needle", "requested", "no artist yet", "revenue today", "deposits due", "requests waiting", "booked this week", "numbers", "empty", "main screen", "daily summary", "what's happening today", "pending tasks", "money made today", "who is in now", "first screen after login"]
 related: ["owner-studio-setup", "owner-cash-confirm", "owner-monthly-summary", "staff-quick-search"]
 status: published
 ---

@@ -20,6 +20,9 @@ public sealed record SupportSection(
     /// <summary>The article's keywords, for <see cref="SupportRelevance"/>. The model doesn't see them.</summary>
     public string Keywords { get; init; } = string.Empty;
 
+    /// <summary>The TattooOS team is one of its readers. Everything else an admin finds only because they may read everything.</summary>
+    public bool IsForAdmin { get; init; }
+
     /// <summary>The page this article can take someone to. A pattern with a <c>:id</c> in it leads nowhere by itself.</summary>
     public string? PageToShow => Route is not null && !Route.Contains(':') ? Route : null;
 }

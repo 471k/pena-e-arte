@@ -5,11 +5,11 @@ title: "View designs assigned to you"
 topic: "Designs"
 audiences: ["artist"]
 route: "/designs"
-keywords: ["design projects", "changes requested"]
+keywords: ["design projects", "changes requested", "my drawings", "my sketches", "what to draw next", "pending approval", "restore old version", "previous drawing", "my artwork list"]
 related: ["artist-create-design", "artist-upload-revision", "artist-flash-catalog"]
 manualIds: ["artist-design-detail"]
 status: published
-targets: ["add-design"]
+targets: ["new-design"]
 ---
 
 ## Summary

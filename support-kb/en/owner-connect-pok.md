@@ -5,11 +5,11 @@ title: "Connect your POK account for card deposits"
 topic: "Payments and deposits"
 audiences: ["owner"]
 route: "/studios/me?section=money"
-keywords: ["pok", "connect pok", "card payments", "keyId", "keySecret", "merchant id", "payment provider", "api key", "e-payments", "lost key secret", "card deposits not switched on", "disconnect pok", "remove pok", "unlink pok", "stop card deposits", "automatic withdrawal", "auto withdraw", "withdraw"]
+keywords: ["pok", "connect pok", "card payments", "keyId", "keySecret", "merchant id", "payment provider", "api key", "e-payments", "lost key secret", "card deposits not switched on", "disconnect pok", "remove pok", "unlink pok", "stop card deposits", "automatic withdrawal", "auto withdraw", "withdraw", "accept card payments", "clients only see cash", "enable online payment", "link my bank cards", "card option missing", "setup pok keys", "change pok account"]
 related: ["owner-card-money-flow", "owner-payments", "owner-payment-create"]
 status: published
 suggested: true
-targets: ["connect-pok"]
+targets: ["card-deposits-pok"]
 ---
 
 ## Summary

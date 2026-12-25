@@ -4,7 +4,7 @@ type: article
 title: "Look at an artist's page"
 topic: "Look around"
 audiences: ["guest"]
-keywords: ["artist page", "portfolio", "artist profile", "flash", "book an artist", "hourly rate", "styles"]
+keywords: ["artist page", "portfolio", "artist profile", "flash", "book an artist", "hourly rate", "styles", "tattooist page", "see their previous tattoos", "price per hour", "when are they free", "artist works", "ready made tattoo", "choose this tattooer"]
 related: ["guest-studio-portfolio", "guest-discover"]
 status: published
 ---

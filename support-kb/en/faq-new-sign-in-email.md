@@ -3,6 +3,7 @@ id: faq-new-sign-in-email
 type: faq
 title: "I got a \"New sign-in to your TattooOS account\" email. What do I do?"
 audiences: ["owner", "admin"]
+keywords: ["someone logged into my account", "was i hacked", "suspicious login", "security alert mail", "unknown device warning", "it wasnt me"]
 related: ["client-signed-in-devices", "client-change-password"]
 status: published
 ---

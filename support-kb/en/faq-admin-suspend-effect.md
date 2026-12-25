@@ -3,6 +3,7 @@ id: faq-admin-suspend-effect
 type: faq
 title: "What happens to a studio immediately after I suspend it?"
 audiences: ["admin"]
+keywords: ["ban consequences", "do they lose everything", "can they still work", "still visible to clients", "artists locked out", "what does blocking do"]
 related: ["admin-suspend-studio"]
 status: published
 ---

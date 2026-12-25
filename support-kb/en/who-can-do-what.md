@@ -4,7 +4,7 @@ type: article
 title: "Who can do what"
 topic: "Getting around"
 audiences: ["guest", "client", "artist", "owner", "admin"]
-keywords: ["roles", "permissions", "access", "what can an artist do", "guest", "client", "owner", "admin"]
+keywords: ["roles", "permissions", "access", "what can an artist do", "guest", "client", "owner", "admin", "user types", "account types", "difference artist and owner", "who is allowed", "am i allowed", "staff rights", "why cant i see"]
 related: ["navigation-sidebar"]
 manualIds: ["ref-roles"]
 status: published

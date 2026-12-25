@@ -146,15 +146,18 @@ public class SendSupportMessageHandler(
         }
 
         SupportCheckedAnswer? good = SupportAnswerCheck.Read(reply.Text, sections, content.BlockedWords);
+        SupportMatch? group = rules.Named(good?.Outcome, caller.IsOnlyClientOrGuest);
         Answer answer = good?.Outcome switch
         {
+            _ when group is not null => Fixed(group.Reply, SupportOutcomes.Escalated, handoff: true) with { Topics = [group.Topic] },
             SupportOutcomes.Answered => new Answer(SupportOutcomes.Answered, null, good.Blocks, Handoff: false)
             {
                 Cited = good.Cited,
                 SuggestedRoute = good.SuggestedRoute,
                 SuggestedTarget = good.SuggestedTarget,
             },
-            SupportOutcomes.Escalated => Fixed(SupportReplies.Escalate, SupportOutcomes.Escalated, handoff: true),
+            SupportOutcomes.Escalated or SupportRules.PolicyTopic => Fixed(SupportReplies.Escalate, SupportOutcomes.Escalated, handoff: true),
+            SupportPrompt.AsksWhoAnswers => Fixed(SupportReplies.Identity, SupportOutcomes.FixedReply, handoff: false),
             _ => Fixed(SupportReplies.NoAnswer, SupportOutcomes.NoAnswer, handoff: true) with { Unusable = good is null },
         };
         return answer with { Called = true, SawPicture = shown is not null, Tokens = reply.Tokens, LatencyMs = latency };

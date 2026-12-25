@@ -5,7 +5,7 @@ title: "Terms, privacy and refund rules"
 topic: "Prices and terms"
 audiences: ["guest"]
 route: "/terms"
-keywords: ["terms", "privacy", "refund policy", "legal", "my data", "cancel a booking"]
+keywords: ["terms", "privacy", "refund policy", "legal", "my data", "cancel a booking", "t&c", "conditions of use", "cookies", "gdpr", "money back rules", "personal information", "small print"]
 related: ["guest-register-client", "guest-register-studio"]
 status: published
 ---

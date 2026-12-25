@@ -4,7 +4,7 @@ type: article
 title: "Read a studio's page and book from it"
 topic: "Look around"
 audiences: ["guest"]
-keywords: ["studio page", "opening hours", "services", "prices", "book", "reviews", "directions", "phone number", "no online booking yet"]
+keywords: ["studio page", "opening hours", "services", "prices", "book", "reviews", "directions", "phone number", "no online booking yet", "what time they open", "how much tattoo costs", "where is the shop", "book without account", "contact the salon", "when is next free", "verified badge"]
 related: ["guest-artist-portfolio", "guest-discover"]
 status: published
 suggested: true

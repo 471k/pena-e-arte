@@ -3,6 +3,7 @@ id: faq-share-design-expiry
 type: faq
 title: "How long does a shared design link last?"
 audiences: ["client", "artist", "owner"]
+keywords: ["design link expired", "link stopped working", "disable public link", "how many days valid", "sketch url", "turn off sharing link"]
 related: ["artist-share-design"]
 status: published
 ---

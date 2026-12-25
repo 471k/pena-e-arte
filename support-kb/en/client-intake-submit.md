@@ -5,7 +5,7 @@ title: "Fill out an intake form"
 topic: "Forms"
 audiences: ["client"]
 route: "/forms/intake/new"
-keywords: ["medical history", "health form", "allergies", "custom intake fields", "attach photo", "upload file"]
+keywords: ["medical history", "health form", "allergies", "custom intake fields", "attach photo", "upload file", "questionnaire", "health questions", "medicine i take", "diabetes", "pregnant", "illness", "skin problem"]
 related: ["client-intake-list"]
 status: published
 ---

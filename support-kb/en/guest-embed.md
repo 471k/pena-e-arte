@@ -4,7 +4,7 @@ type: article
 title: "Book from a studio's own website"
 topic: "Look around"
 audiences: ["guest"]
-keywords: ["embed", "widget", "website", "book button"]
+keywords: ["embed", "widget", "website", "book button", "booking box", "booking form on site", "shop's webpage", "book button on website", "booked from their site", "reserve from studio site"]
 related: ["guest-studio-portfolio"]
 status: published
 ---

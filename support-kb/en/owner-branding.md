@@ -4,7 +4,7 @@ type: article
 title: "Turn off \"Powered by TattooOS\" branding"
 topic: "Your public page"
 audiences: ["owner"]
-keywords: ["remove branding", "white label"]
+keywords: ["remove branding", "white label", "hide tattooos logo", "take off your name", "remove watermark", "only my studio name", "credit on emails", "logo on receipts"]
 status: published
 ---
 

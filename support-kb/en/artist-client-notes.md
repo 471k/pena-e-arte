@@ -5,7 +5,7 @@ title: "Team notes about a client"
 topic: "Clients"
 audiences: ["artist"]
 route: "/clients"
-keywords: ["team notes", "client notes", "internal note", "private note", "add a note", "staff only", "remember", "comment on a client"]
+keywords: ["team notes", "client notes", "internal note", "private note", "add a note", "staff only", "remember", "comment on a client", "memo", "write something down", "sticky note", "hidden comment", "customer preferences", "can client see this", "jot down"]
 related: ["artist-messaging", "artist-client-detail"]
 status: published
 suggested: true

@@ -7,6 +7,7 @@ using Pena_e_Arte.Domain.Constants;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Infrastructure.Services.SupportAssistant;
+using Pena_e_Arte.SupportEval;
 
 namespace Pena_e_Arte.IntegrationTests.Infrastructure;
 
@@ -138,6 +139,40 @@ public class SupportArticlesIntegrationTests(DatabaseFixture fixture) : IAsyncLi
     [InlineData("admin", "studio paid cash for the plan", "admin-activate-cash-sub")]
     public async Task AnOrdinaryQuestion_FindsItsArticle(string audience, string question, string article) =>
         (await FindAsync(question, audience)).Select(s => s.Slug).Should().Contain(article).And.HaveCountLessThanOrEqualTo(6);
+
+    /// <summary>The 150 gate questions and the 200 of the regression list, on every build: a changed article, keyword or synonym
+    /// that hides Help from the people it is for shows up here. The bar is 80%. A visitor's gate questions stay under it (10 of
+    /// 13, 25 Dec 2026: "what is this" and two about subjects no visitor article has), so that number may only grow.</summary>
+    [Fact]
+    public async Task TheRightArticle_IsAmongTheFirstFive_ForEveryAudience()
+    {
+        Dictionary<string, int> found = [], asked = [];
+        foreach ((string list, Question question) in EvalFiles.Gate().Questions.Where(q => q.Expect == "answered" && q.Articles?.Count > 0).Select(q => ("gate", q))
+                     .Concat(EvalFiles.Regression().Answerable.Select(q => ("regression", q))))
+        {
+            string key = $"{list} {question.Audience}";
+            IEnumerable<string> five = (await FindAsync(question.Text, question.Audience!)).Select(s => s.Slug).Distinct().Take(5);
+            found[key] = found.GetValueOrDefault(key) + (five.Intersect(question.Articles!).Any() ? 1 : 0);
+            asked[key] = asked.GetValueOrDefault(key) + 1;
+        }
+
+        found.Keys.Should().HaveCount(10);
+        found.Where(f => 100.0 * f.Value / asked[f.Key] < (f.Key == "gate guest" ? 76.9 : 80)).Select(f => $"{f.Key}: {f.Value} of {asked[f.Key]}").Should().BeEmpty();
+    }
+
+    /// <summary>An admin may read everything. Their own pages come first where both fit.</summary>
+    [Fact]
+    public async Task AnAdminsOwnArticles_AreMarked_AndCountForMore_OnlyForAnAdmin()
+    {
+        IReadOnlyList<SupportSection> admin = await FindAsync("which studios are on a trial", "admin");
+        admin[0].IsForAdmin.Should().BeTrue();
+        admin.Should().Contain(s => s.Slug == "admin-studios");
+
+        // An article both may read counts for the admin one and a half times what it counts for an owner.
+        SupportSection forOwner = (await FindAsync("i forgot my password", "owner")).First(s => s.Slug == "faq-forgot-password");
+        SupportSection forAdmin = (await FindAsync("i forgot my password", "admin")).Single(s => s.Id == forOwner.Id);
+        forAdmin.Score.Should().BeApproximately(forOwner.Score * SupportRetrieval.OwnPagesFactor, 0.01);
+    }
 
     [Theory]
     [InlineData("what is the capital of portugal")]

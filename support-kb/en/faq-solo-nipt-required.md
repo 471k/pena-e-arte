@@ -3,6 +3,7 @@ id: faq-solo-nipt-required
 type: faq
 title: "Do I need a business tax ID (NIPT) to sign up as an independent artist?"
 audiences: ["owner"]
+keywords: ["no registered business", "without company", "vat number", "freelancer without license", "dont have nipt", "is nipt mandatory"]
 related: ["owner-solo-studio"]
 status: published
 ---

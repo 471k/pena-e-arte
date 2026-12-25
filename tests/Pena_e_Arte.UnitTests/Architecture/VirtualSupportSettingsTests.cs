@@ -5,7 +5,7 @@ using Xunit;
 namespace Pena_e_Arte.UnitTests.Architecture;
 
 /// <summary>SUPPORT-ASSISTANT (Phi, 24 Dec 2026): the assistant is on in staging and OFF in production until Phi turns it on
-/// after Legal's answer. Two lines in each overlay decide, a third belongs to pictures; this reads all six.</summary>
+/// after Legal's answer. Two lines in each overlay decide, a third belongs to pictures. Staging also names the model.</summary>
 public class VirtualSupportSettingsTests
 {
     [Theory]
@@ -15,6 +15,7 @@ public class VirtualSupportSettingsTests
     [InlineData("staging", "Enabled", "true")]
     [InlineData("staging", "GuestEnabled", "true")]
     [InlineData("staging", "ScreenshotsEnabled", "true")]
+    [InlineData("staging", "Model", "claude-sonnet-5-6")]
     public void EachEnvironment_SaysWhatIsOn(string environment, string setting, string expected)
     {
         string overlay = Read("k8s", "overlays", environment, "api-config-patch.yaml");
@@ -22,6 +23,11 @@ public class VirtualSupportSettingsTests
             .Should().ContainSingle().Which.Groups[1].Value.Should().Be(expected);
         overlay.Should().NotContain("VirtualSupport__ApiKey", "the key comes from the secret");
     }
+
+    /// <summary>Which model production uses is Phi's decision, together with turning the assistant on.</summary>
+    [Fact]
+    public void Production_NamesNoModel_SoItKeepsTheOneInCode() =>
+        Read("k8s", "overlays", "production", "api-config-patch.yaml").Should().NotContain("VirtualSupport__Model");
 
     [Fact]
     public void EachEnvironment_HasItsOwnKey_FromTheGitHubSecrets()

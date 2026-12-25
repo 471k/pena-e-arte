@@ -5,7 +5,7 @@ title: "Add portfolio images and tag their category and style"
 topic: "Designs"
 audiences: ["owner", "artist"]
 route: "/artists"
-keywords: ["portfolio", "upload image", "tattoo style", "style tag", "discover filter", "no portfolio work", "keyword search", "fresh tattoo", "healed tattoo", "design", "portfolio category"]
+keywords: ["portfolio", "upload image", "tattoo style", "style tag", "discover filter", "no portfolio work", "keyword search", "fresh tattoo", "healed tattoo", "design", "portfolio category", "add my pictures", "post my work", "show my tattoos", "put photos on profile", "pics of my work", "label my photos", "photo too big"]
 related: ["owner-artists-list"]
 status: published
 ---

@@ -5,7 +5,7 @@ title: "Booth rent"
 topic: "Payments and deposits"
 audiences: ["owner"]
 route: "/booth-rent"
-keywords: ["booth rent", "rent schedule", "artist rent", "commission", "settle rent", "bookkeeping"]
+keywords: ["booth rent", "rent schedule", "artist rent", "commission", "settle rent", "bookkeeping", "chair rent", "station rent", "artist pays for seat", "weekly rent", "who owes me rent", "monthly fee from artist", "mark rent paid"]
 status: published
 ---
 

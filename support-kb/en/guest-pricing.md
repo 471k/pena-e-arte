@@ -5,7 +5,7 @@ title: "What TattooOS costs for a studio"
 topic: "Prices and terms"
 audiences: ["guest"]
 route: "/pricing"
-keywords: ["price", "cost", "plans", "free plan", "trial", "launch offer", "how much", "subscription", "annual", "monthly"]
+keywords: ["price", "cost", "plans", "free plan", "trial", "launch offer", "how much", "subscription", "annual", "monthly", "monthly fee", "is it free", "how much for my shop", "packages for studios", "yearly price", "do i need a card", "tariffs"]
 related: ["guest-register-studio", "guest-legal"]
 status: published
 suggested: true

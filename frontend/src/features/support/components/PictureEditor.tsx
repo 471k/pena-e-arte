@@ -160,9 +160,10 @@ export function PictureEditor({ picture, onDone, onClose }: PictureEditorProps):
       <DialogContent
         // A press beside it, or a line drawn over its edge, must not throw the covers away.
         onInteractOutside={(e) => e.preventDefault()}
+        // As tall as the window, so it reaches the public pages' header, which lies above ordinary dialogs (z-100 over z-50).
         className={cn(
-          "max-h-dvh max-w-2xl grid-cols-[minmax(0,1fr)] overflow-y-auto",
-          "help-sheet:inset-0 help-sheet:z-[1200] help-sheet:max-w-none help-sheet:translate-x-0 help-sheet:translate-y-0 help-sheet:content-start",
+          "z-[1200] max-h-dvh max-w-2xl grid-cols-[minmax(0,1fr)] overflow-y-auto",
+          "help-sheet:inset-0 help-sheet:max-w-none help-sheet:translate-x-0 help-sheet:translate-y-0 help-sheet:content-start",
           "help-sheet:rounded-none help-sheet:border-0 help-sheet:p-4",
         )}
       >

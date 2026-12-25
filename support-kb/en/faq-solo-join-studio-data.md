@@ -3,6 +3,7 @@ id: faq-solo-join-studio-data
 type: faq
 title: "What happens to my appointments, clients, and payments if I join another studio?"
 audiences: ["owner"]
+keywords: ["will i lose my customers", "move to a shop", "old bookings after joining", "transfer my history", "stop working alone", "does my money data move"]
 related: ["owner-accept-join-invite"]
 status: published
 ---

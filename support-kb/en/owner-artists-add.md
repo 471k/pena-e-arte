@@ -5,7 +5,7 @@ title: "Add an artist to your studio"
 topic: "Your studio and team"
 audiences: ["owner"]
 route: "/artists/new"
-keywords: ["new artist", "hire artist", "hourly rate", "invite", "set password", "resend invite", "working hours", "availability"]
+keywords: ["new artist", "hire artist", "hourly rate", "invite", "set password", "resend invite", "working hours", "availability", "add a worker", "new employee", "new guy at shop", "add staff member", "add tattooer", "create artist account", "artist cant be booked"]
 manualIds: ["owner-create-artist"]
 status: published
 suggested: true

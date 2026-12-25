@@ -5,7 +5,7 @@ title: "Reschedule an appointment"
 topic: "Booking and appointments"
 audiences: ["client"]
 route: "/my-appointments"
-keywords: ["reschedule appointment", "change date", "move appointment", "notice window"]
+keywords: ["reschedule appointment", "change date", "move appointment", "notice window", "postpone", "another day", "change the time", "push back", "delay my session", "different hour", "change my booking"]
 status: published
 suggested: true
 ---

@@ -5,7 +5,7 @@ title: "Impersonate a studio for support"
 topic: "Studios and subscriptions"
 audiences: ["admin"]
 route: "/platform/studios"
-keywords: ["impersonate", "view as", "support session", "troubleshoot", "sudo", "act as owner"]
+keywords: ["impersonate", "view as", "support session", "troubleshoot", "sudo", "act as owner", "login as studio", "log in as owner", "see their account", "enter studio account", "see what they see", "access without password"]
 related: ["admin-audit-log", "admin-studio-detail"]
 status: published
 suggested: true

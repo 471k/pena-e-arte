@@ -4,7 +4,7 @@ type: article
 title: "Choose light or dark"
 topic: "Getting around"
 audiences: ["client", "artist", "owner", "admin"]
-keywords: ["dark mode", "light mode", "theme", "appearance", "night", "dark", "light", "colours", "colors", "device setting", "system setting", "contrast"]
+keywords: ["dark mode", "light mode", "theme", "appearance", "night", "dark", "light", "colours", "colors", "device setting", "system setting", "contrast", "night mode", "too bright", "black background", "white screen", "eyes hurt", "change color", "black theme"]
 status: published
 ---
 

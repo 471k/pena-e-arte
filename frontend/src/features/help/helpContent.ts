@@ -9,7 +9,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Guest],
     title: "Start from the home page",
     route: "/",
-    keywords: ["home page", "start", "front page", "search", "what is tattooos"],
+    keywords: ["home page", "start", "front page", "search", "what is tattooos", "main page", "landing page", "first screen", "what is this site", "search in albanian", "browse tattoo styles"],
     summary: "This is the first page you see when you're not signed in. It's a search box for tattoo studios and artists, with a few ways to browse under it.",
     steps: [
       "Type what you're after in \"Search styles, artists or cities\", the way you'd say it: \"Japanese sleeve artist\" or \"blackwork near Durrës\". English and Albanian both work, and accents are optional.",
@@ -30,7 +30,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Guest],
     title: "Find a tattoo, an artist or a studio on Discover",
     route: "/discover",
-    keywords: ["discover", "search", "find a studio", "find an artist", "near me", "style", "city", "filter", "map", "photos"],
+    keywords: ["discover", "search", "find a studio", "find an artist", "near me", "style", "city", "filter", "map", "photos", "tattoo shop near me", "looking for a tattooist", "tattoo ideas", "search by town", "change my area", "search radius", "who does realism"],
     suggested: true,
     summary: "Discover shows tattoo photos and studios near you. You can look around without an account.",
     steps: [
@@ -55,7 +55,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Guest],
     title: "See studios on the map",
     route: "/map",
-    keywords: ["map", "pins", "studio map", "directions", "near me"],
+    keywords: ["map", "pins", "studio map", "directions", "near me", "where is the studio", "shops around me", "studio location", "how to get there", "address on google maps"],
     suggested: true,
     summary: "A full-screen map with the studios that have published their page.",
     steps: [
@@ -74,7 +74,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     id: "guest-studio-portfolio",
     roles: [Guest],
     title: "Read a studio's page and book from it",
-    keywords: ["studio page", "opening hours", "services", "prices", "book", "reviews", "directions", "phone number", "no online booking yet"],
+    keywords: ["studio page", "opening hours", "services", "prices", "book", "reviews", "directions", "phone number", "no online booking yet", "what time they open", "how much tattoo costs", "where is the shop", "book without account", "contact the salon", "when is next free", "verified badge"],
     suggested: true,
     summary: "Every studio has its own page with its photos, services, artists, opening hours and reviews. You can book from it without an account.",
     steps: [
@@ -99,7 +99,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     id: "guest-artist-portfolio",
     roles: [Guest],
     title: "Look at an artist's page",
-    keywords: ["artist page", "portfolio", "artist profile", "flash", "book an artist", "hourly rate", "styles"],
+    keywords: ["artist page", "portfolio", "artist profile", "flash", "book an artist", "hourly rate", "styles", "tattooist page", "see their previous tattoos", "price per hour", "when are they free", "artist works", "ready made tattoo", "choose this tattooer"],
     summary: "Each artist has a page with their work, their styles and their reviews. You can book them right from it.",
     steps: [
       "At the top you'll find their name, their studio, their styles, and their hourly rate if they've added one.",
@@ -120,7 +120,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Guest],
     title: "Browse tattoo photos",
     route: "/discover",
-    keywords: ["photos", "feed", "gallery", "bookmark", "save a photo", "load more", "healed", "fresh"],
+    keywords: ["photos", "feed", "gallery", "bookmark", "save a photo", "load more", "healed", "fresh", "tattoo pictures", "inspiration", "see tattoo examples", "like a picture", "scroll through tattoos", "next picture", "healed tattoo examples"],
     summary: "The \"Tattoo work\" tab on Discover is a wall of tattoo photos from the studios on the app.",
     steps: [
       "Open Discover and stay on \"Tattoo work\". Each photo says who made it and at which studio.",
@@ -138,7 +138,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     id: "guest-shared-design",
     roles: [Guest],
     title: "Open a design someone shared with you",
-    keywords: ["shared design", "design link", "share link", "link expired", "preview"],
+    keywords: ["shared design", "design link", "share link", "link expired", "preview", "artist sent me link", "see my sketch", "drawing link", "link not working", "view without login", "tattoo drawing sent"],
     summary: "An artist can send you a link to one design. You can look at it without an account.",
     steps: [
       "Open the link. You'll see the design, its title, the studio's name and the day the link ends.",
@@ -154,7 +154,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     id: "guest-embed",
     roles: [Guest],
     title: "Book from a studio's own website",
-    keywords: ["embed", "widget", "website", "book button"],
+    keywords: ["embed", "widget", "website", "book button", "booking box", "booking form on site", "shop's webpage", "book button on website", "booked from their site", "reserve from studio site"],
     summary: "Some studios put a small booking box on their own website. It shows the studio, its artists and a book button.",
     steps: [
       "Tap \"Book an appointment\" in the box. The studio's full page opens in a new tab.",
@@ -170,7 +170,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Guest],
     title: "Create a client account",
     route: "/client-register",
-    keywords: ["sign up", "register", "create account", "client account", "google", "join"],
+    keywords: ["sign up", "register", "create account", "client account", "google", "join", "make an account", "new user", "signup as customer", "password requirements", "open a profile", "registration for tattoo clients"],
     suggested: true,
     summary: "A client account is free. You don't need to pick a studio first.",
     steps: [
@@ -192,7 +192,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Guest],
     title: "Register your studio",
     route: "/register",
-    keywords: ["register a studio", "sign up", "free trial", "new studio", "independent artist", "solo artist", "referral code", "nipt", "open a studio"],
+    keywords: ["register a studio", "sign up", "free trial", "new studio", "independent artist", "solo artist", "referral code", "nipt", "open a studio", "add my shop", "create business account", "join as tattoo shop", "list my salon", "start using tattooos", "signup for owners"],
     suggested: true,
     summary: "Set up your studio in two short steps. The trial is 14 days free, and no card is needed.",
     steps: [
@@ -217,7 +217,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Guest],
     title: "Sign in",
     route: "/login",
-    keywords: ["log in", "login", "sign in", "password", "google", "keep me signed in", "too many tries", "wrong password"],
+    keywords: ["log in", "login", "sign in", "password", "google", "keep me signed in", "too many tries", "wrong password", "log into my account", "signin", "enter my account", "where to login", "access my profile", "studio owner login"],
     summary: "There's one sign-in page for everyone. It takes you to your own home screen, whether you're a client, an artist or a studio owner.",
     steps: [
       "Enter your email and your password, then tap \"Sign in\".",
@@ -241,7 +241,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Guest],
     title: "Reset a forgotten password",
     route: "/forgot-password",
-    keywords: ["forgot password", "reset password", "new password", "reset link", "can't sign in"],
+    keywords: ["forgot password", "reset password", "new password", "reset link", "can't sign in", "forgot pass", "cant remember my password", "recover account", "link expired", "reset email not arriving", "lost my login"],
     suggested: true,
     summary: "We'll email you a link to pick a new password. It works once, for 1 hour.",
     steps: [
@@ -264,7 +264,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Guest],
     title: "What TattooOS costs for a studio",
     route: "/pricing",
-    keywords: ["price", "cost", "plans", "free plan", "trial", "launch offer", "how much", "subscription", "annual", "monthly"],
+    keywords: ["price", "cost", "plans", "free plan", "trial", "launch offer", "how much", "subscription", "annual", "monthly", "monthly fee", "is it free", "how much for my shop", "packages for studios", "yearly price", "do i need a card", "tariffs"],
     suggested: true,
     summary: "The Pricing page always has the current plans and prices. Clients don't pay for an account: these plans are for studios.",
     steps: [
@@ -286,7 +286,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Guest],
     title: "Terms, privacy and refund rules",
     route: "/terms",
-    keywords: ["terms", "privacy", "refund policy", "legal", "my data", "cancel a booking"],
+    keywords: ["terms", "privacy", "refund policy", "legal", "my data", "cancel a booking", "t&c", "conditions of use", "cookies", "gdpr", "money back rules", "personal information", "small print"],
     summary: "Four public pages hold the legal texts. They're linked at the bottom of every public page, and each one shows its version and date.",
     steps: [
       "Studios: read the Studio Terms, the contract between TattooOS and a studio.",
@@ -303,7 +303,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     id: "navigation-sidebar",
     roles: [Client, Artist, Owner, Admin],
     title: "Find your way around: the sidebar",
-    keywords: ["navigation", "menu", "sidebar", "side menu", "left menu", "nav", "keyboard", "skip to content", "tab key", "collapse", "expand", "categories", "groups", "sections", "icon rail", "hamburger", "mobile menu", "ctrl b", "where is", "can't find", "which studio", "studio name", "current studio", "greyed out", "disabled button", "why can't i click"],
+    keywords: ["navigation", "menu", "sidebar", "side menu", "left menu", "nav", "keyboard", "skip to content", "tab key", "collapse", "expand", "categories", "groups", "sections", "icon rail", "hamburger", "mobile menu", "ctrl b", "where is", "can't find", "which studio", "studio name", "current studio", "greyed out", "disabled button", "why can't i click", "hide left bar", "buttons on the side", "three lines icon", "only icons showing", "shrink side panel", "where are the tabs", "which salon am i in"],
     summary: "Every screen is reached from the vertical menu on the left. Related pages are grouped into categories that expand and collapse, and the whole menu scrolls if it's long.",
     steps: [
       "On a computer, the menu sits on the left side of every page. On a phone or small tablet, tap the menu button (three lines) at the top left to slide it open.",
@@ -330,7 +330,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     id: "who-can-do-what",
     roles: [Guest, Client, Artist, Owner, Admin],
     title: "Who can do what",
-    keywords: ["roles", "permissions", "access", "what can an artist do", "guest", "client", "owner", "admin"],
+    keywords: ["roles", "permissions", "access", "what can an artist do", "guest", "client", "owner", "admin", "user types", "account types", "difference artist and owner", "who is allowed", "am i allowed", "staff rights", "why cant i see"],
     summary: "What you see in the app depends on who you are. There are five kinds of people here.",
     steps: [
       "Guests look around without an account: Discover, studios, artists and reviews. They can also send a booking request.",
@@ -348,7 +348,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     id: "legal-documents",
     roles: [Client, Artist, Owner, Admin],
     title: "Terms, Privacy Policy and Refund Policy: where to read them",
-    keywords: ["terms", "terms of service", "studio terms", "client terms", "privacy", "privacy policy", "refund policy", "legal", "contract", "gdpr", "data protection", "who controls my data", "controller", "processor", "withdrawal", "14 day", "cooling off", "cancellation", "deposit refund", "health data", "data request", "erase my data", "delete my data", "subscription refund", "yearly refund"],
+    keywords: ["terms", "terms of service", "studio terms", "client terms", "privacy", "privacy policy", "refund policy", "legal", "contract", "gdpr", "data protection", "who controls my data", "controller", "processor", "withdrawal", "14 day", "cooling off", "cancellation", "deposit refund", "health data", "data request", "erase my data", "delete my data", "subscription refund", "yearly refund", "t&c", "tos", "rules and conditions", "cookies", "small print", "user agreement", "personal information"],
     summary: "TattooOS has four legal documents, all linked in the site footer of the public pages. Each shows its version and the date it was last updated.",
     steps: [
       "Scroll to the site footer of a public page such as the home page. You'll find Privacy Policy, Studio Terms, Client Terms and Refund Policy. The sign-in and sign-up pages have the same links.",
@@ -366,7 +366,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     id: "choose-light-or-dark",
     roles: [Client, Artist, Owner, Admin],
     title: "Choose light or dark",
-    keywords: ["dark mode", "light mode", "theme", "appearance", "night", "dark", "light", "colours", "colors", "device setting", "system setting", "contrast"],
+    keywords: ["dark mode", "light mode", "theme", "appearance", "night", "dark", "light", "colours", "colors", "device setting", "system setting", "contrast", "night mode", "too bright", "black background", "white screen", "eyes hurt", "change color", "black theme"],
     summary: "Pick how TattooOS looks. Device follows your phone or computer. Light and Dark stay the way you set them.",
     steps: [
       "Open your account menu (your name or initial, top right).",
@@ -385,7 +385,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     id: "talk-to-a-person",
     roles: [Guest, Client, Artist, Owner],
     title: "Get an answer from a person",
-    keywords: ["talk to a person", "support", "contact support", "human", "real person", "help me", "customer service", "write to us", "request", "answer", "reply", "ticket", "email support"],
+    keywords: ["talk to a person", "support", "contact support", "human", "real person", "help me", "customer service", "write to us", "request", "answer", "reply", "ticket", "email support", "speak to someone", "live agent", "not a bot", "send a complaint", "nobody answered me", "stuck need somebody", "sr number"],
     summary: "Can't find it here? Write to a person. Depending on what you pick, your studio or the TattooOS team reads it and answers.",
     steps: [
       "Open Help with the round button at the bottom right and pick \"Talk to a person\".",
@@ -415,7 +415,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     id: "add-a-screenshot",
     roles: [Guest, Client, Artist, Owner, Admin],
     title: "Add a screenshot and cover private details",
-    keywords: ["screenshot", "screen shot", "picture", "photo", "image", "attach", "attachment", "upload", "blur", "black out", "hide names", "cover", "redact", "private", "show you a problem"],
+    keywords: ["screenshot", "screen shot", "picture", "photo", "image", "attach", "attachment", "upload", "blur", "black out", "hide names", "cover", "redact", "private", "show you a problem", "send a photo to support", "print screen", "screen capture", "hide my number", "censor", "paste an image", "scribble over info"],
     summary: "Sometimes a picture says it faster. You can add one when you write to a person, or when you ask the assistant. Before it goes anywhere, you cover what's private.",
     steps: [
       "Open Help with the round button at the bottom right and start your message.",
@@ -443,7 +443,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Client],
     title: "Book an appointment",
     route: "/book",
-    keywords: ["booking", "request", "artist", "schedule a tattoo", "new appointment", "reference images", "area photo", "photo of the area", "upload photo", "let studio choose", "any artist", "studio picks artist", "tattoo description", "style", "tattoo style", "referral source", "how did you hear", "desired placement", "where on your body", "body map", "guest", "no account", "sign up", "promo code", "discount code", "service", "service catalog", "notes", "booking notes", "health details"],
+    keywords: ["booking", "request", "artist", "schedule a tattoo", "new appointment", "reference images", "area photo", "photo of the area", "upload photo", "let studio choose", "any artist", "studio picks artist", "tattoo description", "style", "tattoo style", "referral source", "how did you hear", "desired placement", "where on your body", "body map", "guest", "no account", "sign up", "promo code", "discount code", "service", "service catalog", "notes", "booking notes", "health details", "make an appointment", "reservation", "reserve", "get inked", "want a tattoo", "free slots", "choose date"],
     suggested: true,
     summary: "Here's how to request a tattoo appointment: pick a service (its length comes with it), an artist and a time. There's no account needed to start.",
     steps: [
@@ -487,7 +487,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Client],
     title: "After you book as a guest",
     route: "/book",
-    keywords: ["guest checkout", "no account", "set password", "password reset", "verify email", "manage booking", "forgot password", "guest booking"],
+    keywords: ["guest checkout", "no account", "set password", "password reset", "verify email", "manage booking", "forgot password", "guest booking", "booked without registering", "what happens after booking", "booked without signing up", "no confirmation email", "activation link", "where is my request"],
     summary: "Here's what happens right after you book without an account, and how to set a password so you can manage the booking afterward.",
     steps: [
       "Right after you submit a guest booking, check your email at the address you entered. You'll get two emails. \"Booking request received\" has the date and length of your request (plus you get a text message if you gave a phone number). \"Set your password to manage your booking\" has two links: one to set your password, one to confirm your email.",
@@ -506,7 +506,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Client],
     title: "Come back to a booking request you started",
     route: "/book",
-    keywords: ["draft", "saved booking", "unfinished booking", "resume booking", "continue later", "start over", "lost my booking", "came back", "health", "safety notes", "continue your booking request", "booking attempt", "already have an account", "email link"],
+    keywords: ["draft", "saved booking", "unfinished booking", "resume booking", "continue later", "start over", "lost my booking", "came back", "health", "safety notes", "continue your booking request", "booking attempt", "already have an account", "email link", "form disappeared", "closed the tab", "half filled form", "not finished request", "autosave", "closed by mistake", "typed everything again"],
     summary: "When you're signed in, a booking request you start is saved as you go, for seven days. Everything is kept except your answer to \"Anything your artist should know?\".",
     steps: [
       "Start a booking request while you're signed in. What you enter is saved automatically a moment after each change, at that studio.",
@@ -527,7 +527,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Client],
     title: "My bookings: your home page",
     route: "/my-appointments",
-    keywords: ["home", "my bookings", "my appointments", "upcoming", "past bookings", "where are my bookings", "start page", "landing page"],
+    keywords: ["home", "my bookings", "my appointments", "upcoming", "past bookings", "where are my bookings", "start page", "landing page", "when is my tattoo", "next appointment", "next session", "my reservation", "my visits", "booking history", "did they confirm"],
     suggested: true,
     summary: "You land on My bookings when you sign in. It shows every booking you've made at your active studio, upcoming and past, with what to do before each one. Booking a new appointment is just one click away.",
     steps: [
@@ -550,7 +550,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Client],
     title: "Your appointment page",
     route: "/my-appointments",
-    keywords: ["appointment details", "appointment page", "view appointment", "booking details", "checklist", "things to do", "before your appointment", "next step", "preparation", "consent form", "intake form", "studio address", "where is the studio", "directions", "message the studio", "contact the studio", "aftercare", "bookmark appointment", "add reference images", "add photos after booking", "upload reference", "get ready email", "reminder email"],
+    keywords: ["appointment details", "appointment page", "view appointment", "booking details", "checklist", "things to do", "before your appointment", "next step", "preparation", "consent form", "intake form", "studio address", "where is the studio", "directions", "message the studio", "contact the studio", "aftercare", "bookmark appointment", "add reference images", "add photos after booking", "upload reference", "get ready email", "reminder email", "when is my tattoo", "what time is it", "location", "how to get there", "google calendar", "my booking info", "where do i go"],
     summary: "Every booking has its own page, with everything about it in one place: when it is, what to do before it, your design, where to go, and how to reach the studio.",
     steps: [
       "Under \"My bookings\", click \"View appointment details\" on any booking. You can bookmark the page or open it from a link. If you're signed out, we ask you to sign in and then take you straight to it.",
@@ -582,7 +582,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Client],
     title: "Cancel an appointment",
     route: "/my-appointments",
-    keywords: ["cancel appointment", "cancel booking", "refund", "forfeit deposit", "notice window"],
+    keywords: ["cancel appointment", "cancel booking", "refund", "forfeit deposit", "notice window", "cant come", "can't make it", "delete booking", "call off", "remove my appointment", "i am sick", "money back"],
     suggested: true,
     summary: "Cancel one of your own upcoming appointments from My bookings or the appointment's own page, and see what will happen to your deposit before you confirm.",
     steps: [
@@ -608,7 +608,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Client],
     title: "Reschedule an appointment",
     route: "/my-appointments",
-    keywords: ["reschedule appointment", "change date", "move appointment", "notice window"],
+    keywords: ["reschedule appointment", "change date", "move appointment", "notice window", "postpone", "another day", "change the time", "push back", "delay my session", "different hour", "change my booking"],
     suggested: true,
     summary: "Need to move an appointment? Give one of your own upcoming ones a new date, time, or duration, right from My bookings.",
     steps: [
@@ -630,7 +630,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Client],
     title: "Join a waitlist",
     route: "/waitlist/mine",
-    keywords: ["waitlist", "notify me", "no slots available", "join waitlist", "slot opened up", "book this slot", "claim", "waitlist email", "24 hours"],
+    keywords: ["waitlist", "notify me", "no slots available", "join waitlist", "slot opened up", "book this slot", "claim", "waitlist email", "24 hours", "fully booked", "no free dates", "waiting list", "artist is full", "tell me if cancellation", "no times available", "queue for appointment"],
     summary: "The date or artist you want shows no availability? Ask to hear when a slot opens up, then book it from the email.",
     steps: [
       "If the booking form says the slot you asked for is unavailable, click \"Notify me when a slot opens up\".",
@@ -651,7 +651,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     id: "client-gift-cards",
     roles: [Client],
     title: "Gift cards",
-    keywords: ["gift card", "gift certificate", "buy gift card", "redeem gift card", "gift card code"],
+    keywords: ["gift card", "gift certificate", "buy gift card", "redeem gift card", "gift card code", "voucher", "gift voucher", "birthday present", "gift a tattoo", "buy for someone", "present for friend"],
     summary: "Gift cards can't be bought online yet.",
     steps: [
       "Want to give someone a session? Contact the studio. Its phone and social links are on its page.",
@@ -663,7 +663,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Client],
     title: "Packages",
     route: "/packages/buy",
-    keywords: ["package", "session package", "prepaid sessions", "use a package"],
+    keywords: ["package", "session package", "prepaid sessions", "use a package", "bundle", "bundle deal", "multi session deal", "buy several sittings", "sessions remaining", "block of hours"],
     summary: "You can't buy packages (several sessions paid ahead) online yet.",
     steps: [
       "Ask your studio about paying for several sessions.",
@@ -677,7 +677,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     id: "client-studio-page",
     roles: [Client],
     title: "What's on a studio's page",
-    keywords: ["studio page", "studio profile", "services", "price", "from price", "price on request", "deposit", "opening hours", "open now", "open until", "closed", "holiday", "closure", "next open time", "first free time", "questions", "contact", "no online booking", "directions", "address", "map", "call", "share", "copy link", "how booking works", "artists", "portfolio", "page didn't load"],
+    keywords: ["studio page", "studio profile", "services", "price", "from price", "price on request", "deposit", "opening hours", "open now", "open until", "closed", "holiday", "closure", "next open time", "first free time", "questions", "contact", "no online booking", "directions", "address", "map", "call", "share", "copy link", "how booking works", "artists", "portfolio", "page didn't load", "how much tattoo costs", "what time they open", "where is the shop", "phone number of shop", "price list", "who works there", "instagram of studio", "location"],
     summary: "A studio's public page: its work, services and prices, artists, the next open time, opening hours, how to get there, and how booking works.",
     steps: [
       "Open a studio from Discover, or from a link someone sent you. At the top you see its name, its rating and its address. Click the rating to jump to the reviews.",
@@ -705,7 +705,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     id: "client-leave-review",
     roles: [Client],
     title: "Leave a review",
-    keywords: ["review", "rate", "rating", "star rating", "feedback", "leave a review"],
+    keywords: ["review", "rate", "rating", "star rating", "feedback", "leave a review", "testimonial", "write a comment", "5 stars", "my opinion", "recommend my artist", "how was my session"],
     summary: "Rate and review a studio or artist after a completed appointment with them. You do it on the studio's or artist's public profile page.",
     steps: [
       "Head to the studio's page or the artist's page and scroll to \"Reviews\". If you're signed out, the section says \"Had a session here? Sign in to leave a review\": click it, sign in, and you come back to the page.",
@@ -725,7 +725,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Client],
     title: "Switch between studios you're a client at",
     route: "/my-studios",
-    keywords: ["multiple studios", "switch studio", "leave studio", "active studio", "notification settings", "reminder emails", "turn off reminders", "stop reminder emails", "unsubscribe", "email preferences", "news and offers", "marketing emails", "preference link"],
+    keywords: ["multiple studios", "switch studio", "leave studio", "active studio", "notification settings", "reminder emails", "turn off reminders", "stop reminder emails", "unsubscribe", "email preferences", "news and offers", "marketing emails", "preference link", "too many emails", "spam", "opt out", "change shop", "remove a studio", "mute notifications", "stop newsletter"],
     summary: "Here's every studio you've booked with, and which one is currently active. Switch between them, choose which reminder emails and news each one sends you, or leave one.",
     steps: [
       "Have a look at your list of studios. Each one shows its name, its city, and whether it's your current \"Active\" studio.",
@@ -752,7 +752,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Client],
     title: "Find a studio or an artist",
     route: "/discover",
-    keywords: ["search", "find", "style", "city", "Albanian", "kërko", "japonez", "near me", "discover", "search box", "artist name", "no results", "suggestions", "understood as", "chips", "location", "distance", "radius", "anywhere", "sort", "nearest", "newest", "fresh", "healed", "flash", "map", "pin", "directions"],
+    keywords: ["search", "find", "style", "city", "Albanian", "kërko", "japonez", "near me", "discover", "search box", "artist name", "no results", "suggestions", "understood as", "chips", "location", "distance", "radius", "anywhere", "sort", "nearest", "newest", "fresh", "healed", "flash", "map", "pin", "directions", "tattoo shop", "tattoo parlor", "tattooist", "tattooer", "where to get tattooed", "best tattoo places", "fine line"],
     summary: "Discover shows you tattoo work and studios near you. Search the way you'd say it, in English or Albanian: a style, a city, an artist's name, or all three. Then pick where to look and how far.",
     steps: [
       "Type what you want in \"Search styles, artists or cities\", for example \"Japanese sleeve artist\", \"blackwork near Durrës\" or \"japonez në Elbasan\". Accents are optional: \"Durres\" finds Durrës.",
@@ -784,7 +784,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Client],
     title: "View your tattoo designs",
     route: "/designs",
-    keywords: ["design drafts", "artwork", "review design"],
+    keywords: ["design drafts", "artwork", "review design", "see my sketch", "where is my drawing", "mockup", "preview my tattoo", "drawings from artist", "tattoo draft picture"],
     summary: "Here you see the tattoo design drafts your artist has uploaded for you to review.",
     steps: [
       "Use the search box to filter designs by title. It only shows up once you have designs.",
@@ -803,7 +803,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Client],
     title: "Approve a design or request changes",
     route: "/designs",
-    keywords: ["approve", "request changes", "reject design", "design revision"],
+    keywords: ["approve", "request changes", "reject design", "design revision", "change the drawing", "don't like sketch", "accept the sketch", "ok the drawing", "want it different", "fix my sketch"],
     suggested: true,
     summary: "Look at the artwork your artist uploaded, then tell them if it's ready or needs changes.",
     steps: [
@@ -826,7 +826,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Client],
     title: "Fill out an intake form",
     route: "/forms/intake/new",
-    keywords: ["medical history", "health form", "allergies", "custom intake fields", "attach photo", "upload file"],
+    keywords: ["medical history", "health form", "allergies", "custom intake fields", "attach photo", "upload file", "questionnaire", "health questions", "medicine i take", "diabetes", "pregnant", "illness", "skin problem"],
     summary: "Send your artist your medical history and any health details before your session.",
     steps: [
       "Fill in the \"Medical history & notes\" box (allergies, skin conditions, medications, etc.) — at least 10 characters. Your studio's intake form may look different if your studio has customized it with its own fields.",
@@ -846,7 +846,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Client],
     title: "Find your submitted intake forms",
     route: "/forms/intake",
-    keywords: ["intake history", "draft form", "submitted"],
+    keywords: ["intake history", "draft form", "submitted", "my questionnaire", "did my form send", "what i filled in", "check my answers", "sent health forms", "unfinished form"],
     summary: "See all the intake forms you've submitted to the studio, which ones are done and which are still drafts.",
     steps: [
       "Look through your intake forms. Each one shows a headline, a date, and a \"Submitted\" or \"Draft\" badge.",
@@ -860,7 +860,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Client],
     title: "Sign a consent form",
     route: "/forms/consent/new",
-    keywords: ["digital signature", "sign consent", "agreement"],
+    keywords: ["digital signature", "sign consent", "agreement", "waiver", "release form", "e-sign", "sign the paper", "permission to tattoo", "sign before session"],
     suggested: true,
     summary: "Digitally sign the consent agreement for an upcoming appointment before your tattoo session. The full consent text is shown on the page so you can read exactly what you're agreeing to before you sign.",
     steps: [
@@ -880,7 +880,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Client],
     title: "Find your signed consent forms",
     route: "/forms/consent",
-    keywords: ["consent history", "signed", "pending consent"],
+    keywords: ["consent history", "signed", "pending consent", "my waivers", "waiver copy", "did i sign", "what did i sign", "signed papers", "old permission forms"],
     summary: "Lists the consent forms tied to your appointments and whether each one has been signed yet.",
     steps: [
       "Look through the list. Each row shows the appointment and a \"Signed\" or \"Pending\" badge with the date.",
@@ -895,7 +895,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Client],
     title: "Update your profile and body map",
     route: "/clients/me",
-    keywords: ["body map", "tattoo history", "sharing", "contact info", "phone number", "edit name", "change phone"],
+    keywords: ["body map", "tattoo history", "sharing", "contact info", "phone number", "edit name", "change phone", "surname", "mobile number", "wrong name", "body diagram", "tattoo placement", "my old tattoos", "hide my info"],
     summary: "Your personal profile — your name and phone number, where on your body you have or want tattoos, your past tattoo history, and whether other studios can see your profile.",
     steps: [
       "On the \"Profile\" tab, click \"Edit\" on the Contact card to change your first name, last name, or phone number (clear the phone field to remove it), then \"Save\". This updates your details at every studio you're a client at, and the name in the top-right corner changes straight away. Your email is your sign-in address — use \"Change email\" from your user menu to change it.",
@@ -910,7 +910,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Client],
     title: "Delete my account",
     route: "/clients/me",
-    keywords: ["delete account", "erase data", "right to erasure", "gdpr", "remove my data"],
+    keywords: ["delete account", "erase data", "right to erasure", "gdpr", "remove my data", "close my account", "deactivate", "cancel my account", "wipe my info", "forget me", "get rid of profile"],
     summary: "Permanently delete your account and personal data (profile, body map, consent and intake forms, tattoo records, booking photos and messages) yourself — your right to erasure.",
     steps: [
       "Open your profile at Profile, then the \"Sharing\" tab.",
@@ -930,7 +930,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Client],
     title: "Export my data",
     route: "/clients/me",
-    keywords: ["export data", "download my data", "data portability", "gdpr", "my records"],
+    keywords: ["export data", "download my data", "data portability", "gdpr", "my records", "copy of my info", "download everything", "backup", "save my history", "get all my stuff", "privacy data request"],
     summary: "Download a copy of your data — profile and body map, appointments with your booking photos, consent and intake forms, tattoo records, and your messages, across every studio you're a client at — before or instead of deleting your account.",
     steps: [
       "Open your profile at Profile, then the \"Sharing\" tab.",
@@ -950,7 +950,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Client],
     title: "Pay a deposit (card or cash)",
     route: "/pay/:paymentId",
-    keywords: ["pay deposit", "checkout", "card payment", "pay by card", "saved card", "3-D Secure", "bank code", "cancel payment", "lek", "exchange rate", "euro"],
+    keywords: ["pay deposit", "checkout", "card payment", "pay by card", "saved card", "3-D Secure", "bank code", "cancel payment", "lek", "exchange rate", "euro", "down payment", "pay online", "card declined", "visa", "mastercard", "payment failed", "prepayment"],
     suggested: true,
     summary: "Securely authorize a deposit payment by card for your appointment.",
     steps: [
@@ -980,7 +980,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Client],
     title: "Manage saved payment methods",
     route: "/clients/me/payment-methods",
-    keywords: ["saved card", "payment method", "card on file", "remove card", "add card"],
+    keywords: ["saved card", "payment method", "card on file", "remove card", "add card", "credit card", "debit card", "delete my visa", "mastercard", "bank card stored", "change my card", "forget card info"],
     summary: "Save a card so you can pay a deposit in one tap next time, without re-entering your card details.",
     steps: [
       "Go to Payment Methods to see your saved cards.",
@@ -999,7 +999,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Client],
     title: "Confirm your email address",
     route: "/verify-email",
-    keywords: ["email verification", "confirm email", "verify email", "not confirmed yet", "send the link again", "bookings missing"],
+    keywords: ["email verification", "confirm email", "verify email", "not confirmed yet", "send the link again", "bookings missing", "activation link", "verification mail", "activate my account", "didn't get confirmation mail", "link expired", "old appointments not showing", "resend code"],
     summary: "Confirm the email you signed up with. Any bookings and forms a studio already has for that address then show up in your account.",
     steps: [
       "Open the email \"Confirm your TattooOS account\" and click the link in it. The page confirms your email by itself.",
@@ -1019,7 +1019,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Client, Artist, Owner, Admin],
     title: "Change your password",
     route: "/account/change-password",
-    keywords: ["password", "account security"],
+    keywords: ["password", "account security", "change pass", "pwd", "new passcode", "someone knows my password", "stronger password", "update login code"],
     summary: "Update your account password.",
     steps: [
       "Enter your current password.",
@@ -1038,7 +1038,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Client, Artist, Owner, Admin],
     title: "See and sign out your devices",
     route: "/account/devices",
-    keywords: ["devices", "sessions", "signed in", "sign out everywhere", "log out other devices", "account security", "new sign-in email", "sign-in alert"],
+    keywords: ["devices", "sessions", "signed in", "sign out everywhere", "log out other devices", "account security", "new sign-in email", "sign-in alert", "hacked", "someone using my account", "lost my phone", "stolen laptop", "still logged in", "friend's computer", "logout everywhere", "unknown login"],
     summary: "See every browser and device that's signed in to your account, and sign out the ones you don't want there.",
     steps: [
       "Open the user menu (your name, top right) and pick \"Signed-in devices\".",
@@ -1059,7 +1059,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Client, Artist, Owner, Admin],
     title: "Change your email address",
     route: "/account/change-email",
-    keywords: ["email", "change email", "account security", "sign-in email"],
+    keywords: ["email", "change email", "account security", "sign-in email", "new gmail", "wrong email", "update my mail", "different email", "lost old email", "typo in email", "switch mail"],
     summary: "Switch the email address you use to sign in.",
     steps: [
       "Enter your current password.",
@@ -1080,7 +1080,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Client],
     title: "Message your artist or the studio",
     route: "/messages",
-    keywords: ["messages", "chat", "send a photo", "photos in messages", "picture", "message artist", "contact studio", "inbox", "text artist", "which appointment", "appointment label", "older messages", "read", "seen", "search contact", "new line", "search messages", "unread", "not sent", "try again"],
+    keywords: ["messages", "chat", "send a photo", "photos in messages", "picture", "message artist", "contact studio", "inbox", "text artist", "which appointment", "appointment label", "older messages", "read", "seen", "search contact", "new line", "search messages", "unread", "not sent", "try again", "dm", "write to studio", "talk to tattooist", "ask my artist", "send a pic", "artist not answering", "texting"],
     suggested: true,
     summary: "Message your assigned or booked artist, or the studio owner, in real time without leaving the app.",
     steps: [
@@ -1110,7 +1110,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Client],
     title: "Refer a friend",
     route: "/my-appointments",
-    keywords: ["refer a friend", "referral code", "referral credit", "invite a friend", "discount", "share code"],
+    keywords: ["refer a friend", "referral code", "referral credit", "invite a friend", "discount", "share code", "bring a friend", "invite link", "money off", "friend's code", "bonus credit", "reward for inviting"],
     summary: "Share your referral code — your friend gets a percentage off their deposit, and you earn a matching credit toward your own next booking.",
     steps: [
       "Go to My bookings (your home page) and find the \"Refer a friend\" card. Copy your referral link, or share your code directly.",
@@ -1131,7 +1131,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Artist, Owner],
     title: "Start your day with Today",
     route: "/today",
-    keywords: ["today", "today's sessions", "prepare", "preparation", "session preparation", "consent", "intake", "reference image", "deposit", "brief", "ready", "now", "in progress", "next session", "now-line"],
+    keywords: ["today", "today's sessions", "prepare", "preparation", "session preparation", "consent", "intake", "reference image", "deposit", "brief", "ready", "now", "in progress", "next session", "now-line", "who is next", "my day", "what's on now", "daily view", "is client prepared", "missing forms today", "first screen"],
     summary: "Today is the first page you see: the sessions assigned to you on the studio's current day, in time order with a line at the time now. The session in progress, or the next one, is the large card on paper; earlier and later sessions are shorter. Each shows its date and time, the client, the brief, placement, reference images, deposit and how much of its preparation is done.",
     steps: [
       "Open Today from the top of the menu. Artists now land here when they sign in (it used to be the Schedule); the week view is still under Schedule.",
@@ -1160,7 +1160,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Artist],
     title: "View and manage your schedule",
     route: "/schedule",
-    keywords: ["calendar", "weekly schedule", "appointments"],
+    keywords: ["calendar", "weekly schedule", "appointments", "agenda", "diary", "timetable", "my week", "planner", "who is coming", "upcoming sessions"],
     suggested: true,
     summary: "Here are your appointments, one week at a time and organized by day, so you can see your schedule at a glance.",
     steps: [
@@ -1181,7 +1181,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     id: "artist-profile",
     roles: [Artist],
     title: "Your profile and portfolio",
-    keywords: ["my portfolio", "edit profile", "hourly rate", "specializations", "slug", "public profile", "social accounts"],
+    keywords: ["my portfolio", "edit profile", "hourly rate", "specializations", "slug", "public profile", "social accounts", "price per hour", "link my insta", "ig", "upload my work", "change my name", "my bio", "my page link"],
     suggested: true,
     summary: "Your own page in the app has six tabs: Profile, Portfolio, Availability, Bookings, Designs and Social. It's where you fill in what clients see on your public page.",
     steps: [
@@ -1204,7 +1204,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Artist],
     title: "Set your working hours and time off",
     route: "/schedule/availability",
-    keywords: ["working hours", "time off", "holiday", "vacation", "day off", "sick leave", "availability", "unavailable"],
+    keywords: ["working hours", "time off", "holiday", "vacation", "day off", "sick leave", "availability", "unavailable", "my shifts", "block dates", "annual leave", "going away", "days i work", "change my hours", "not working that day"],
     suggested: true,
     summary: "Set your weekly working hours and your time off, one click from your schedule. Booking time off first shows which booked sessions fall inside it, and never moves or cancels any of them.",
     steps: [
@@ -1227,7 +1227,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Artist],
     title: "Open an appointment's details",
     route: "/schedule",
-    keywords: ["confirm", "reschedule", "cancel", "decline", "decline request", "no-show", "complete appointment", "reference images", "new reference image", "client added images"],
+    keywords: ["confirm", "reschedule", "cancel", "decline", "decline request", "no-show", "complete appointment", "reference images", "new reference image", "client added images", "move booking", "change the time", "client didn't come", "didn't turn up", "accept request", "reject booking", "postpone", "finish session"],
     suggested: true,
     summary: "Shows the full details of a single appointment — client, date/time, duration, status, and deposit — plus actions to move it forward.",
     steps: [
@@ -1263,7 +1263,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Artist, Owner],
     title: "Send a manual reminder",
     route: "/schedule",
-    keywords: ["reminder", "sms", "text message", "quick reminder", "send reminder", "notify client"],
+    keywords: ["reminder", "sms", "text message", "quick reminder", "send reminder", "notify client", "remind customer", "client might forget", "text my client", "remind about tomorrow", "whatsapp reminder", "phone alert to customer"],
     summary: "Send a one-off SMS reminder, either right now or scheduled for later. It's separate from the automatic 48h/24h appointment reminders the studio already sends.",
     steps: [
       "Click \"Send Reminder\" on an appointment's detail page or a client's profile page. The client's name and phone number fill in on their own.",
@@ -1289,7 +1289,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Artist],
     title: "Find a client you're working with",
     route: "/clients",
-    keywords: ["client search", "client list", "search by phone"],
+    keywords: ["client search", "client list", "search by phone", "my customers", "customer list", "look up someone", "add a customer", "whose number is this", "find a person"],
     summary: "One searchable list with all the clients in your studio.",
     steps: [
       "Open Clients from the menu.",
@@ -1303,7 +1303,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Artist],
     title: "View a client's profile and tattoo history",
     route: "/clients",
-    keywords: ["client profile", "medical notes", "cross-studio"],
+    keywords: ["client profile", "medical notes", "cross-studio", "past tattoos", "customer file", "birthday", "previous sessions", "health info", "where they're tattooed", "mark tattooed areas"],
     summary: "A client's full profile, all in one place: contact info, health details, body map, forms, and appointment history. You'll see the artist assigned to the client near the top (it's read-only for you, because only owners can change it). Health details and forms show only for clients who are assigned to you or have a booking with you.",
     steps: [
       "Open a client from the Clients list.",
@@ -1323,7 +1323,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Artist],
     title: "Team notes about a client",
     route: "/clients",
-    keywords: ["team notes", "client notes", "internal note", "private note", "add a note", "staff only", "remember", "comment on a client"],
+    keywords: ["team notes", "client notes", "internal note", "private note", "add a note", "staff only", "remember", "comment on a client", "memo", "write something down", "sticky note", "hidden comment", "customer preferences", "can client see this", "jot down"],
     suggested: true,
     summary: "Write down what the team should know about a client, like how they prefer to be contacted. The client doesn't see it.",
     steps: [
@@ -1347,7 +1347,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Artist, Owner],
     title: "Open or fix a tattoo record",
     route: "/clients",
-    keywords: ["tattoo history", "tattoo record", "completed tattoo", "body location", "edit tattoo", "delete tattoo"],
+    keywords: ["tattoo history", "tattoo record", "completed tattoo", "body location", "edit tattoo", "delete tattoo", "past work", "old tattoo", "wrong date saved", "healed photo", "remove history entry", "correct body part", "finished ink"],
     summary: "Each finished tattoo has its own record in the client's history: what it is, where on the body, who did it, when, and the photos.",
     steps: [
       "Open the client and go to the \"Tattoo History\" tab.",
@@ -1365,7 +1365,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Artist],
     title: "View designs assigned to you",
     route: "/designs",
-    keywords: ["design projects", "changes requested"],
+    keywords: ["design projects", "changes requested", "my drawings", "my sketches", "what to draw next", "pending approval", "restore old version", "previous drawing", "my artwork list"],
     summary: "All your tattoo design projects in one list, so you see which ones are waiting on your next move.",
     steps: [
       "Open Designs from the menu.",
@@ -1387,7 +1387,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Artist, Owner],
     title: "Offer flash designs for instant booking",
     route: "/designs",
-    keywords: ["flash catalog", "reusable design", "walk-in flash", "pre-made design"],
+    keywords: ["flash catalog", "reusable design", "walk-in flash", "pre-made design", "ready made tattoos", "sell my drawings", "fixed price tattoo", "premade tattoo", "flash sheet", "designs anyone can book"],
     summary: "Turn a design into a reusable flash catalog item. Clients can browse it on your public page and book it directly, without a custom design request first.",
     steps: [
       "Open Designs and find the design you want to offer as flash.",
@@ -1407,7 +1407,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Artist],
     title: "Create a new design for a client",
     route: "/designs/new",
-    keywords: ["new design", "start design"],
+    keywords: ["new design", "start design", "add a sketch", "new drawing", "new artwork", "custom piece", "make a project", "upload first draft"],
     suggested: true,
     summary: "Start a new tattoo design project for a client, so you can upload artwork for them to approve.",
     steps: [
@@ -1424,7 +1424,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Artist],
     title: "Upload a revised design",
     route: "/designs",
-    keywords: ["upload artwork", "revision", "new version"],
+    keywords: ["upload artwork", "revision", "new version", "new sketch", "updated drawing", "send corrected design", "replace design picture", "v2", "changed the artwork", "second draft"],
     summary: "Got a new version of the artwork? Upload it to the existing design for the client to review.",
     steps: [
       "On the design's page, click \"Upload Revision\".",
@@ -1440,7 +1440,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     id: "artist-share-design",
     roles: [Artist, Owner],
     title: "Share a design link with a client",
-    keywords: ["share link", "public link", "revoke link"],
+    keywords: ["share link", "public link", "revoke link", "send sketch", "show drawing to friend", "send on whatsapp", "view without login", "disable link", "stop sharing", "send artwork link"],
     summary: "Create a link so someone without an app account can look at a specific design revision.",
     steps: [
       "Open the design and find the revision you want to share.",
@@ -1457,7 +1457,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Artist, Owner],
     title: "Review a client's intake form",
     route: "/forms/intake",
-    keywords: ["review medical history", "health flags"],
+    keywords: ["review medical history", "health flags", "health questionnaire", "diseases", "medication", "pregnant", "diabetes", "is client healthy", "client's answers"],
     summary: "Read the medical and health information a client filled out on their intake form before their appointment.",
     steps: [
       "Open the client's profile and go to the Forms tab, or head to Intake Forms in the menu.",
@@ -1475,7 +1475,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Artist, Owner],
     title: "Review a client's signed consent form",
     route: "/forms/consent",
-    keywords: ["review signature", "consent document", "missing pdf", "no pdf copy"],
+    keywords: ["review signature", "consent document", "missing pdf", "no pdf copy", "waiver", "did they sign", "release form", "permission paper", "proof they agreed", "check client signature"],
     summary: "Review a client's signed consent form for an appointment, including their signature and any attached document.",
     steps: [
       "Open the client's profile and go to the Forms tab, or open Consent Forms from the menu.",
@@ -1493,7 +1493,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     id: "artist-notifications",
     roles: [Artist],
     title: "Check your notifications",
-    keywords: ["bell icon", "alerts", "unread"],
+    keywords: ["bell icon", "alerts", "unread", "notifs", "red number on top", "missed updates", "what's new", "old alerts", "did i get booked"],
     summary: "The bell icon in the header shows your recent alerts, like new bookings, form submissions or a client adding reference images. It also shows how many are unread.",
     steps: [
       "Click the bell icon in the header at the top.",
@@ -1511,7 +1511,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Artist],
     title: "Message a client or the studio owner",
     route: "/messages",
-    keywords: ["messages", "chat", "send a photo", "photos in messages", "picture", "message client", "contact owner", "inbox", "text client", "which appointment", "appointment label", "older messages", "read", "seen", "search contact", "new line", "search messages", "unread", "close conversation", "not sent", "try again", "client details", "next appointment", "saved reply"],
+    keywords: ["messages", "chat", "send a photo", "photos in messages", "picture", "message client", "contact owner", "inbox", "text client", "which appointment", "appointment label", "older messages", "read", "seen", "search contact", "new line", "search messages", "unread", "close conversation", "not sent", "try again", "client details", "next appointment", "saved reply", "dm", "write to customer", "talk to boss", "texting", "archive chat", "message failed", "reply to customer"],
     suggested: true,
     summary: "Chat in real time with a client you have an appointment with or who's assigned to you, or with the studio owner.",
     steps: [
@@ -1542,7 +1542,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Artist],
     title: "Saved replies",
     route: "/messages",
-    keywords: ["saved replies", "quick reply", "template", "canned", "canned response", "snippet", "standard text", "save as reply"],
+    keywords: ["saved replies", "quick reply", "template", "canned", "canned response", "snippet", "standard text", "save as reply", "ready made message", "copy paste answer", "same message again", "pre written text", "auto text", "reuse message", "default answer"],
     summary: "Keep texts you send often, such as aftercare or prices, and put one in a message with a few clicks.",
     steps: [
       "Open a conversation in Messages and pick \"Saved replies\" under the message box.",
@@ -1561,7 +1561,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     id: "staff-quick-search",
     roles: [Artist, Owner, Admin],
     title: "Find a client, appointment or page with quick search",
-    keywords: ["search", "quick search", "find", "ctrl k", "cmd k", "command k", "shortcut", "look up client", "jump to page", "command palette", "see all", "more results", "all matches"],
+    keywords: ["search", "quick search", "find", "ctrl k", "cmd k", "command k", "shortcut", "look up client", "jump to page", "command palette", "see all", "more results", "all matches", "search bar", "magnifying glass", "lookup", "find someone fast", "search by phone", "where is customer", "ctrl f"],
     summary: "One search box for the whole app: press Ctrl K (⌘K on a Mac), type a name or a page, and open what you were looking for.",
     steps: [
       "Press Ctrl K (⌘K on a Mac) from anywhere, or choose \"Search\" at the top of the menu. On a phone, open the menu first.",
@@ -1585,7 +1585,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Understand your dashboard",
     route: "/dashboard",
-    keywords: ["home screen", "overview", "stats", "needs you", "to do", "unassigned", "waiting for confirmation", "unpaid deposit", "cash to confirm", "not ready", "preparation", "timeline", "by artist", "no show", "cancelled", "this week", "today", "needle", "requested", "no artist yet", "revenue today", "deposits due", "requests waiting", "booked this week", "numbers", "empty"],
+    keywords: ["home screen", "overview", "stats", "needs you", "to do", "unassigned", "waiting for confirmation", "unpaid deposit", "cash to confirm", "not ready", "preparation", "timeline", "by artist", "no show", "cancelled", "this week", "today", "needle", "requested", "no artist yet", "revenue today", "deposits due", "requests waiting", "booked this week", "numbers", "empty", "main screen", "daily summary", "what's happening today", "pending tasks", "money made today", "who is in now", "first screen after login"],
     summary: "This is your studio's home screen. It starts with today's date, a line on the day, and four numbers for today and this week. Next comes today by artist, with a needle at the time now. Below that is what needs a decision from you, beside this week's appointments.",
     steps: [
       "Open Dashboard from the menu. The title is today's date in your studio. The line under it counts today's appointments and how many aren't confirmed yet, for example \"9 appointments today, 2 not confirmed yet\". Cancelled bookings and no-shows aren't counted.",
@@ -1619,7 +1619,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Finish setting up your studio",
     route: "/dashboard",
-    keywords: ["setup", "set up", "checklist", "studio setup", "finish setting up", "getting started", "opening hours", "default hours", "keep these hours", "review", "to do", "pay model", "how artists get paid", "services", "add your services", "session length", "portfolio photos", "add photos", "cover photo", "studio description", "logo", "public page", "booking page", "share", "copy link", "instagram bio", "qr code", "hide for now", "show setup", "no book button", "clients can't book", "working hours", "contact", "phone number"],
+    keywords: ["setup", "set up", "checklist", "studio setup", "finish setting up", "getting started", "opening hours", "default hours", "keep these hours", "review", "to do", "pay model", "how artists get paid", "services", "add your services", "session length", "portfolio photos", "add photos", "cover photo", "studio description", "logo", "public page", "booking page", "share", "copy link", "instagram bio", "qr code", "hide for now", "show setup", "no book button", "clients can't book", "working hours", "contact", "phone number", "just signed up", "what to do first", "onboarding", "first steps", "progress bar", "remove setup box", "what is missing"],
     suggested: true,
     summary: "\"Finish setting up\" on your dashboard lists what's left, in the order clients need it: someone to book, your opening hours, a way to ask you a question, your services, photos of your work, a cover photo, a short description and your logo for your public page, sharing that page, how artists get paid and a deposit rule. A step counts as done only once you've done it yourself.",
     steps: [
@@ -1649,7 +1649,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Set how artists get paid",
     route: "/studios/me?section=money",
-    keywords: ["commission", "booth rent", "pay model", "artist pay", "split", "how artists get paid", "flat fee", "salary", "salaried", "percentage", "my earnings"],
+    keywords: ["commission", "booth rent", "pay model", "artist pay", "split", "how artists get paid", "flat fee", "salary", "salaried", "percentage", "my earnings", "artist percent", "wages", "how much staff gets", "revenue share", "chair rental deal", "set artist cut", "fixed fee per client"],
     summary: "Choose how your artists are paid (commission, booth rent, a flat fee per session, or salaried) so each artist's My Earnings shows their real share. Set it for the whole studio, and give any artist their own terms if they're different.",
     steps: [
       "Go to Studio Settings and open \"Payments and artist pay\". You'll find the \"How artists get paid\" card there.",
@@ -1673,7 +1673,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Add an artist to your studio",
     route: "/artists/new",
-    keywords: ["new artist", "hire artist", "hourly rate", "invite", "set password", "resend invite", "working hours", "availability"],
+    keywords: ["new artist", "hire artist", "hourly rate", "invite", "set password", "resend invite", "working hours", "availability", "add a worker", "new employee", "new guy at shop", "add staff member", "add tattooer", "create artist account", "artist cant be booked"],
     suggested: true,
     summary: "Got a new tattoo artist? Here's how to add them to your studio.",
     steps: [
@@ -1698,7 +1698,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Manage your artists",
     route: "/artists",
-    keywords: ["artist list", "edit artist", "delete artist"],
+    keywords: ["artist list", "edit artist", "delete artist", "remove artist", "fire an artist", "artist left the shop", "kick out worker", "all my tattooers", "change artist info", "see my staff"],
     summary: "Lists every artist working at your studio, with tools to search, filter, edit, or remove them.",
     steps: [
       "Go to Artists to see the full list.",
@@ -1722,7 +1722,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Enable your own artist profile",
     route: "/artists",
-    keywords: ["owner artist", "I also tattoo", "myself as artist", "owner-operator", "dual role", "become an artist", "artist mode", "switch to artist", "phone"],
+    keywords: ["owner artist", "I also tattoo", "myself as artist", "owner-operator", "dual role", "become an artist", "artist mode", "switch to artist", "phone", "i am owner and tattooer", "add myself", "i do tattoos too", "clients cant book me", "owner and artist switch", "stop being artist"],
     summary: "Do you tattoo too? Add yourself as a bookable artist without creating a second account.",
     steps: [
       "Go to Artists.",
@@ -1745,7 +1745,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Understand your solo studio and the Free plan",
     route: "/dashboard",
-    keywords: ["solo", "independent artist", "solo studio", "free plan", "no NIPT", "no business registration", "sign up as artist"],
+    keywords: ["solo", "independent artist", "solo studio", "free plan", "no NIPT", "no business registration", "sign up as artist", "freelancer", "i work alone", "self employed", "no company", "free version limits", "storage full", "monthly booking limit"],
     summary: "Signed up as an independent artist rather than a full studio? Here's what \"solo\" means and how the Free plan works.",
     steps: [
       "If you picked \"I'm an independent artist\" on the registration page, TattooOS set up a studio for you behind the scenes. You don't need to register a business first.",
@@ -1767,7 +1767,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Publish your studio on the Map and in Discover",
     route: "/studios/me?section=profile",
-    keywords: ["publish", "unpublished", "not on map", "studio map", "discover", "isPublished", "visibility", "location"],
+    keywords: ["publish", "unpublished", "not on map", "studio map", "discover", "isPublished", "visibility", "location", "go live", "clients can't find us", "studio not showing up", "missing from map", "studio is invisible", "add my city"],
     suggested: true,
     summary: "A solo studio starts out hidden from the Studio Map and Discover until it has a real city and location saved. Here's how to fix that.",
     steps: [
@@ -1788,7 +1788,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Grow beyond one artist",
     route: "/billing",
-    keywords: ["invite second artist", "quota", "max artists", "upgrade plan", "one artist limit"],
+    keywords: ["invite second artist", "quota", "max artists", "upgrade plan", "one artist limit", "add another artist", "can't add artist", "hire a tattooer", "more artist seats", "bigger team", "second worker"],
     summary: "The Free plan comes with exactly one artist seat. Here's what happens when you try to add a second, and how to get more.",
     steps: [
       "Try to invite a second artist from the Artists page. On the Free plan this is blocked automatically, and a message tells you that you're at your plan's limit.",
@@ -1806,7 +1806,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Invite an independent artist to join your studio",
     route: "/artists/new",
-    keywords: ["invite existing account", "already belongs to an existing account", "send a request to join", "recruit solo artist"],
+    keywords: ["invite existing account", "already belongs to an existing account", "send a request to join", "recruit solo artist", "email already used", "email already taken", "artist has own account", "cant add artist", "hire freelancer", "artist already registered"],
     summary: "Does the artist you're trying to invite already run their own solo studio? Send them a request to join yours instead of hitting a dead-end error.",
     steps: [
       "Fill in the artist's details on the New Artist form as usual and submit it.",
@@ -1824,7 +1824,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner, Artist],
     title: "Accept or decline a studio-join invite",
     route: "/dashboard",
-    keywords: ["join invite", "studio invite", "accept invite", "decline invite", "dissolve solo studio", "join another studio"],
+    keywords: ["join invite", "studio invite", "accept invite", "decline invite", "dissolve solo studio", "join another studio", "invitation from another shop", "got invited", "envelope icon", "say yes to invite", "refuse invitation", "invite not showing"],
     summary: "Has another studio invited your independent artist account to join them? Here's what accepting or declining actually does.",
     steps: [
       "Confirm your email first, because invites only show once it's confirmed. If you see \"Confirm your email\" at the top of the page, click the link we emailed you, or \"Send the link again\".",
@@ -1845,7 +1845,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner, Artist],
     title: "Add portfolio images and tag their category and style",
     route: "/artists",
-    keywords: ["portfolio", "upload image", "tattoo style", "style tag", "discover filter", "no portfolio work", "keyword search", "fresh tattoo", "healed tattoo", "design", "portfolio category"],
+    keywords: ["portfolio", "upload image", "tattoo style", "style tag", "discover filter", "no portfolio work", "keyword search", "fresh tattoo", "healed tattoo", "design", "portfolio category", "add my pictures", "post my work", "show my tattoos", "put photos on profile", "pics of my work", "label my photos", "photo too big"],
     summary: "Upload work to an artist's portfolio as a fresh tattoo, healed tattoo, or design, and tag each image with a tattoo style. Both show up in the filters on the public Discover page.",
     steps: [
       "Open the artist's profile and click the \"Portfolio\" tab.",
@@ -1864,7 +1864,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Add a client manually",
     route: "/clients/new",
-    keywords: ["new client", "walk-in client", "assign artist", "preferred artist"],
+    keywords: ["new client", "walk-in client", "assign artist", "preferred artist", "add customer", "create client record", "register a customer myself", "client came without booking", "enter client details", "put new person in"],
     suggested: true,
     summary: "Got a new client? Here's how to add a record for them in your studio.",
     steps: [
@@ -1880,7 +1880,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Manage your clients",
     route: "/clients",
-    keywords: ["client list", "client search", "search by phone", "export csv", "download client list"],
+    keywords: ["client list", "client search", "search by phone", "export csv", "download client list", "all my customers", "look up customer", "find by number", "download contacts", "excel of clients", "clients without artist"],
     summary: "All the clients in your studio, in one list, so you can search and open their profiles.",
     steps: [
       "Go to Clients to see the full list.",
@@ -1897,7 +1897,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Team notes about a client",
     route: "/clients",
-    keywords: ["team notes", "client notes", "internal note", "private note", "add a note", "staff only", "remember", "comment on a client"],
+    keywords: ["team notes", "client notes", "internal note", "private note", "add a note", "staff only", "remember", "comment on a client", "write about client", "memo on customer", "secret note", "client cant see it", "reminder for staff", "client preferences"],
     summary: "Write down what the team should know about a client, like how they prefer to be contacted. The client doesn't see it.",
     steps: [
       "Open the client's profile from Clients. You'll find \"Team notes\" on the Profile tab.",
@@ -1920,7 +1920,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Reassign a client to a different artist",
     route: "/clients",
-    keywords: ["reassign artist", "change artist", "unassign client"],
+    keywords: ["reassign artist", "change artist", "unassign client", "move client", "switch client's tattooer", "give customer to another", "transfer to other artist", "wrong artist on client", "remove artist from client"],
     summary: "Move a client to a different artist, or unassign them, right from the client's profile.",
     steps: [
       "Open the client's profile from the Clients list.",
@@ -1935,7 +1935,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Archive or restore a client",
     route: "/clients",
-    keywords: ["archive client", "delete client", "remove client from list", "restore client", "hide client"],
+    keywords: ["archive client", "delete client", "remove client from list", "restore client", "hide client", "remove old customer", "hide without deleting", "inactive clients", "clean up my list", "bring back hidden client", "client disappeared from list"],
     summary: "Archiving removes a client from your active list without deleting anything — their appointments, payments, and consent records stay exactly as they are, and you can restore them any time. Use Erase client data instead if you need to permanently delete their information.",
     steps: [
       "On the Clients list, click the ⋮ menu on the client's row and choose \"Archive\". Or open their profile and click \"Archive\" near the bottom.",
@@ -1952,7 +1952,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Erase a client's data on their behalf",
     route: "/clients",
-    keywords: ["delete client data", "erase data", "right to erasure", "gdpr", "remove client data", "cancel erasure", "undo erasure"],
+    keywords: ["delete client data", "erase data", "right to erasure", "gdpr", "remove client data", "cancel erasure", "undo erasure", "client wants data deleted", "permanently delete customer", "wipe client info", "forget this person", "delete everything about client", "customer asks to remove"],
     summary: "Honor a client's right-to-erasure request (GDPR Art. 17) yourself — e.g. one that came in by phone or email, or for a walk-in client without their own account.",
     steps: [
       "Open the client's profile from the Clients list.",
@@ -1976,7 +1976,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Review and manage all studio designs",
     route: "/designs",
-    keywords: ["all designs", "design tracking"],
+    keywords: ["all designs", "design tracking", "drawings", "sketches", "all artwork", "who hasnt approved", "artists drawings", "drawing progress", "team sketches"],
     summary: "See every tattoo design uploaded across your studio, so you can track which ones are approved, pending, or need changes.",
     steps: [
       "Go to Designs to see them all.",
@@ -1990,7 +1990,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Customize your client intake form",
     route: "/intake-form-builder",
-    keywords: ["custom fields", "intake form fields", "medical history form", "form builder"],
+    keywords: ["custom fields", "intake form fields", "medical history form", "form builder", "health questions", "add a question", "questionnaire", "allergy question", "change form questions", "what clients must answer"],
     summary: "Swap the default single medical-history text box for your own set of intake-form fields: text, long text, dropdown, checkbox, or date.",
     steps: [
       "Go to Intake Form to see your current fields. If you've never set any up, it starts with one blank field.",
@@ -2009,7 +2009,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Manage your service catalog",
     route: "/services",
-    keywords: ["service catalog", "services", "session duration", "service deposit", "new tattoo session", "touch-up", "consultation", "booking service"],
+    keywords: ["service catalog", "services", "session duration", "service deposit", "new tattoo session", "touch-up", "consultation", "booking service", "price list", "edit prices", "what we offer", "remove a service", "change how long", "types of tattoo"],
     summary: "Services are bookable offerings (e.g. \"New Tattoo Session\", \"Touch-Up\") that clients can pick when booking — each one drives its own duration and, optionally, its own deposit.",
     steps: [
       "Go to Services to see your catalog.",
@@ -2029,7 +2029,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Create a new service",
     route: "/services/new",
-    keywords: ["new service", "service duration", "service deposit", "service price"],
+    keywords: ["new service", "service duration", "service deposit", "service price", "add tattoo type", "add new offer", "add piercing", "how long it takes", "add to price list", "different deposit per tattoo"],
     suggested: true,
     summary: "Create a new bookable service with its own duration and, optionally, its own price and deposit amount.",
     steps: [
@@ -2052,7 +2052,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Set up deposit rules",
     route: "/deposit-rules",
-    keywords: ["deposit percentage", "fixed deposit"],
+    keywords: ["deposit percentage", "fixed deposit", "down payment", "advance payment", "prepayment", "booking fee", "reservation money", "change deposit amount", "pay before booking"],
     summary: "Deposit rules define how much clients must pay upfront to secure a booking — either a fixed amount or a percentage.",
     steps: [
       "Go to Deposit Rules to see all your rules.",
@@ -2070,7 +2070,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Create a new deposit rule",
     route: "/deposit-rules/new",
-    keywords: ["new deposit rule", "percentage deposit", "cancellation policy", "notice window", "late cancellation refund"],
+    keywords: ["new deposit rule", "percentage deposit", "cancellation policy", "notice window", "late cancellation refund", "non refundable", "lose deposit", "24 hours before", "add rule", "how late can cancel", "no refund rule", "keep money if cancel"],
     suggested: true,
     summary: "Create a new deposit rule that determines how much of a deposit clients pay when booking, and your studio's cancellation policy.",
     steps: [
@@ -2093,7 +2093,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Create and manage promo codes",
     route: "/promo-codes",
-    keywords: ["discount code", "promo code", "coupon", "deposit discount", "marketing offer"],
+    keywords: ["discount code", "promo code", "coupon", "deposit discount", "marketing offer", "percent off", "special offer", "sale", "cheaper for client", "black friday", "lower price code", "promotion"],
     summary: "Promo codes let clients get a discount on their deposit at booking — either a fixed amount off or a percentage off.",
     steps: [
       "Go to Promo Codes to see all your codes.",
@@ -2114,7 +2114,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "View the studio-wide schedule",
     route: "/schedule",
-    keywords: ["studio calendar", "all appointments", "export csv", "download appointments", "filter by artist", "one artist", "whose schedule", "unassigned"],
+    keywords: ["studio calendar", "all appointments", "export csv", "download appointments", "filter by artist", "one artist", "whose schedule", "unassigned", "agenda", "team timetable", "everyone's bookings", "who is busy", "weekly planner", "next week's clients"],
     suggested: true,
     summary: "See every appointment booked across your whole studio, by week and day, or one artist's if you pick them. A line under the header always tells you which you're looking at.",
     steps: [
@@ -2140,7 +2140,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Assign an artist to a studio-choice booking",
     route: "/schedule",
-    keywords: ["assign artist", "needs artist", "unassigned booking"],
+    keywords: ["assign artist", "needs artist", "unassigned booking", "who will do tattoo", "booking without artist", "any artist request", "choose worker for booking", "cant confirm appointment", "give booking to someone"],
     summary: "Did a client let the studio choose their artist? Here's how to pick who does the work.",
     steps: [
       "Open the appointment from Schedule. Look for the \"Needs artist\" badge.",
@@ -2153,7 +2153,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Connect your POK account for card deposits",
     route: "/studios/me?section=money",
-    keywords: ["pok", "connect pok", "card payments", "keyId", "keySecret", "merchant id", "payment provider", "api key", "e-payments", "lost key secret", "card deposits not switched on", "disconnect pok", "remove pok", "unlink pok", "stop card deposits", "automatic withdrawal", "auto withdraw", "withdraw"],
+    keywords: ["pok", "connect pok", "card payments", "keyId", "keySecret", "merchant id", "payment provider", "api key", "e-payments", "lost key secret", "card deposits not switched on", "disconnect pok", "remove pok", "unlink pok", "stop card deposits", "automatic withdrawal", "auto withdraw", "withdraw", "accept card payments", "clients only see cash", "enable online payment", "link my bank cards", "card option missing", "setup pok keys", "change pok account"],
     suggested: true,
     summary: "Connect your studio's own POK merchant account so clients can pay deposits by card — every studio brings its own account, there's no shared platform account.",
     steps: [
@@ -2194,7 +2194,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Where card deposit money goes (POK fees, refunds, payouts)",
     route: "/payments",
-    keywords: ["pok fee", "card fee", "commission", "bank commission", "net amount", "frozen balance", "where is my money", "payout", "withdraw", "transfer to bank", "automatic withdrawal", "auto withdraw", "turn off automatic withdrawal", "recurring transfer", "negative balance", "refund cost", "fees", "total received"],
+    keywords: ["pok fee", "card fee", "commission", "bank commission", "net amount", "frozen balance", "where is my money", "payout", "withdraw", "transfer to bank", "automatic withdrawal", "auto withdraw", "turn off automatic withdrawal", "recurring transfer", "negative balance", "refund cost", "fees", "total received", "when do i get paid", "money not in bank", "how much pok takes", "cash out", "get money to bank", "got less than deposit", "card charges for studio"],
     summary: "Card deposits go from the client's card straight to your own POK account — TattooOS never holds or touches the money. POK charges you its card fee when a deposit is charged. Here's what happens at each step, what refunds cost, and where to check every figure.",
     steps: [
       "The client pays: POK charges the client's card for the deposit straight away, and the amount reaches your Balance in POK Business, minus POK's card fee. There's nothing for you to capture.",
@@ -2226,7 +2226,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Track deposits and payments",
     route: "/payments",
-    keywords: ["payment list", "cash pending", "paid", "capture", "on hold", "refund", "authorised", "held deposit", "partly refunded", "released", "kept", "receipt", "failed", "hold ended", "hold expired", "search payments", "find a payment", "filter", "date range", "export payments", "csv"],
+    keywords: ["payment list", "cash pending", "paid", "capture", "on hold", "refund", "authorised", "held deposit", "partly refunded", "released", "kept", "receipt", "failed", "hold ended", "hold expired", "search payments", "find a payment", "filter", "date range", "export payments", "csv", "who paid", "transactions", "money history", "give money back", "return deposit", "proof of payment", "incoming money"],
     summary: "Lists every payment recorded in your studio — card and cash — newest first, so you can find any payment and track what's been paid, is pending, or refunded.",
     steps: [
       "Head to Payments to see the list. The newest payments are at the top, sorted by the date they were paid. If one isn't paid yet, it goes by the date it was created.",
@@ -2264,7 +2264,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Card payments not settled yet",
     route: "/payments",
-    keywords: ["not settled", "unsettled", "reconciliation", "daily check", "on hold", "held deposit", "waiting for payment", "card provider", "last checked", "check overdue", "disagrees", "stuck payment"],
+    keywords: ["not settled", "unsettled", "reconciliation", "daily check", "on hold", "held deposit", "waiting for payment", "card provider", "last checked", "check overdue", "disagrees", "stuck payment", "money not arrived", "paid but shows unpaid", "payment stays pending", "pok mismatch", "money is blocked", "payment frozen"],
     summary: "\"Not settled yet\", at the top of Payments, lists the card payments that TattooOS's daily check with POK hasn't settled. It also says when each one was last checked.",
     steps: [
       "Head to Payments. \"Not settled yet\" is the box above the search and filters.",
@@ -2288,7 +2288,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Create a payment request manually",
     route: "/payments/new",
-    keywords: ["new payment", "record payment", "checkout link"],
+    keywords: ["new payment", "record payment", "checkout link", "ask client to pay", "send payment link", "charge a client", "request money", "client gave cash", "add deposit by hand"],
     summary: "Record a new deposit payment for an appointment, either by card or cash.",
     steps: [
       "Head to Payments and click \"New payment\".",
@@ -2311,7 +2311,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     id: "owner-cash-confirm",
     roles: [Owner, Artist],
     title: "Confirm a cash deposit was received",
-    keywords: ["cash received", "confirm payment"],
+    keywords: ["cash received", "confirm payment", "client paid cash", "got the money", "mark as paid", "paid in hand", "approve cash payment", "deposit still pending cash"],
     suggested: true,
     summary: "Mark a cash deposit as officially received once the client has physically paid.",
     steps: [
@@ -2328,7 +2328,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Edit your studio profile",
     route: "/studios/me",
-    keywords: ["studio settings", "studio name", "address", "street address", "nipt", "tax id", "business id", "timezone", "hours", "opening hours", "studio hours", "booking start times", "slot interval", "time slots", "currency", "country", "lek", "euro", "skipped nipt", "add nipt later", "pin on map", "keyboard map"],
+    keywords: ["studio settings", "studio name", "address", "street address", "nipt", "tax id", "business id", "timezone", "hours", "opening hours", "studio hours", "booking start times", "slot interval", "time slots", "currency", "country", "lek", "euro", "skipped nipt", "add nipt later", "pin on map", "keyboard map", "rename studio", "we moved", "change phone number", "wrong time showing", "closing time", "days we are open", "change shop info"],
     summary: "Edit your studio's public details: name, street address, phone and timezone. Your business tax ID (NIPT) is here too. Clients don't see it, but it's used for invoicing and verification.",
     steps: [
       "Head to Studio Settings. It's grouped by job, and \"Business details\" (this form, your studio URL and your social accounts) is open when you arrive. To open any other group, click its name: Public page, Hours and closures, Payments and artist pay, Online booking, Notifications, Integrations, Referral programme, Recent activity.",
@@ -2358,7 +2358,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Make your studio page ready",
     route: "/studios/me?section=public-page",
-    keywords: ["public page", "studio page", "booking page", "next open time", "no online booking", "logo", "cover photo", "banner", "header image", "description", "about", "upload logo", "remove logo", "replace photo", "view your page", "portfolio photos", "artist photos", "from price", "closed dates"],
+    keywords: ["public page", "studio page", "booking page", "next open time", "no online booking", "logo", "cover photo", "banner", "header image", "description", "about", "upload logo", "remove logo", "replace photo", "view your page", "portfolio photos", "artist photos", "from price", "closed dates", "bio", "about us text", "change studio picture", "background picture", "customize my page", "how my page looks"],
     summary: "Set the logo, cover photo and description on your studio's public page, and check what else clients see there.",
     steps: [
       "Head to Studio Settings and open \"Public page\".",
@@ -2383,7 +2383,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Your studio's currency",
     route: "/studios/me?section=money",
-    keywords: ["currency", "lek", "ALL", "euro", "EUR", "change currency", "locked currency", "card not available"],
+    keywords: ["currency", "lek", "ALL", "euro", "EUR", "change currency", "locked currency", "card not available", "€", "leke", "wrong money type", "prices in euros", "exchange rate", "use dollars"],
     summary: "Your studio prices, deposits, and payments in one currency — Albanian Lek (ALL) or Euro (EUR) — set on the Currency card in Studio Settings. It's ALL by default, and it locks the first time money is actually recorded.",
     steps: [
       "Go to Studio Settings and open \"Payments and artist pay\". The Currency card is the first one you'll see.",
@@ -2403,7 +2403,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner, Artist],
     title: "Verify your studio's or artist's social media accounts",
     route: "/studios/me?section=profile",
-    keywords: ["instagram", "tiktok", "facebook", "twitter", "x", "youtube", "verified badge", "social media", "verify account"],
+    keywords: ["instagram", "tiktok", "facebook", "twitter", "x", "youtube", "verified badge", "social media", "verify account", "insta", "link my ig", "blue tick", "connect fb", "green tick", "sync insta pictures"],
     summary: "Connect or verify Instagram, TikTok, Facebook, X, and YouTube accounts so clients see a green \"Verified\" checkmark next to your handle. It's proof that it's really your account, not something anyone could type into a form.",
     steps: [
       "For a studio: go to Studio Settings and find the \"Social Media\" card under \"Business details\". For your own artist profile: open \"My Portfolio\" and go to the \"Social\" tab. If you're an owner managing one of your artists, open that artist's profile from Artists and go to the \"Social\" tab. The same steps apply.",
@@ -2428,7 +2428,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     id: "owner-branding",
     roles: [Owner],
     title: "Turn off \"Powered by TattooOS\" branding",
-    keywords: ["remove branding", "white label"],
+    keywords: ["remove branding", "white label", "hide tattooos logo", "take off your name", "remove watermark", "only my studio name", "credit on emails", "logo on receipts"],
     summary: "This toggle controls whether TattooOS is credited on what your clients receive: the footer of their emails, the foot of their consent forms and receipts, the booking page they use when signed in, and the booking widget you embed on your own website.",
     steps: [
       "Head to Studio Settings and open \"Online booking\". You'll find the \"Platform branding\" card there.",
@@ -2446,7 +2446,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Take your studio off Discover (or put it back)",
     route: "/studios/me?section=booking",
-    keywords: ["discover listing", "unlist", "hide studio", "private studio", "not on discover", "studio map", "search engines", "google", "noindex", "visibility", "direct link only"],
+    keywords: ["discover listing", "unlist", "hide studio", "private studio", "not on discover", "studio map", "search engines", "google", "noindex", "visibility", "direct link only", "delist", "go invisible", "remove from map", "hide from strangers", "dont show my studio", "stop public listing", "hide from search"],
     summary: "One switch decides whether people who are browsing can find you: on Discover, in its search box's suggestions, on the Studio Map and in search engines. When it's off, your pages still work for everyone you send them to.",
     steps: [
       "Head to Studio Settings and open \"Online booking\". The \"Discover listing\" card is the last one there.",
@@ -2468,7 +2468,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     id: "owner-embed",
     roles: [Owner],
     title: "Get your booking widget embed code",
-    keywords: ["embed code", "website widget"],
+    keywords: ["embed code", "website widget", "add booking to website", "iframe", "wordpress", "wix", "book button on site", "booking form for site", "plugin"],
     summary: "Get a ready-made bit of code that puts your studio's booking widget on your own website.",
     steps: [
       "Head to Studio Settings and open \"Online booking\". The \"Booking widget\" card is the first one.",
@@ -2486,7 +2486,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     id: "owner-qr-code",
     roles: [Owner],
     title: "Download your studio's QR code",
-    keywords: ["qr code", "print marketing"],
+    keywords: ["qr code", "print marketing", "scan code", "scan to book", "barcode", "flyer", "poster", "window sticker", "printable code"],
     summary: "Get a QR code that takes people straight to your studio's booking page. Use it on business cards, storefronts, or social media.",
     steps: [
       "Head to Studio Settings and open \"Online booking\". You'll find the \"Marketing QR code\" card there.",
@@ -2502,7 +2502,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     id: "owner-referral",
     roles: [Owner],
     title: "Get your referral code",
-    keywords: ["invite a studio", "referral link", "free month", "44 days", "longer trial", "trial with a referral code"],
+    keywords: ["invite a studio", "referral link", "free month", "44 days", "longer trial", "trial with a referral code", "affiliate", "recommend tattooos", "bring another shop", "my invite code", "who used my code", "bonus days"],
     summary: "Share your link with other studios. A studio that signs up with your code gets 44 days free instead of 14.",
     steps: [
       "Head to Studio Settings and open \"Referral programme\".",
@@ -2521,7 +2521,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     id: "owner-developer-api",
     roles: [Owner],
     title: "Connect your own tools with the API",
-    keywords: ["api", "api key", "developer", "integration", "webhook", "export automatically", "accounting software", "zapier"],
+    keywords: ["api", "api key", "developer", "integration", "webhook", "export automatically", "accounting software", "zapier", "connect other software", "sync data", "google sheets", "programmer access", "secret token", "pull bookings automatically", "connect my system"],
     summary: "Generate an API key to connect your own tools directly to your studio's appointment, client, and revenue data. That could be accounting software, a spreadsheet, or a custom booking form on your website. It saves you exporting the data and typing it in again by hand.",
     steps: [
       "Head to Studio Settings and open \"Integrations\". You'll find the \"Developer — API access\" card there.",
@@ -2541,7 +2541,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     id: "owner-developer-webhooks",
     roles: [Owner],
     title: "Get notified instantly with webhooks",
-    keywords: ["webhook", "webhooks", "real-time", "notification", "integration", "zapier", "push", "event"],
+    keywords: ["webhook", "webhooks", "real-time", "notification", "integration", "zapier", "push", "event", "callback url", "send to my server", "automation", "n8n", "sync new bookings", "live updates to system", "http request"],
     summary: "Instead of your integration repeatedly checking the API for new appointments, give us a URL and we'll POST a signed event to it the instant a booking is created, cancelled, rescheduled, or a new client is added.",
     steps: [
       "Head to Studio Settings and open \"Integrations\". You'll find the \"Developer — Webhooks\" card there.",
@@ -2564,7 +2564,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Review sent notifications",
     route: "/notifications",
-    keywords: ["email log", "sms log", "delivery status", "notification preferences", "turn off notifications", "hold ended", "monthly summary email", "get ready reminder", "readiness reminder", "remind clients to get ready", "48 hours"],
+    keywords: ["email log", "sms log", "delivery status", "notification preferences", "turn off notifications", "hold ended", "monthly summary email", "get ready reminder", "readiness reminder", "remind clients to get ready", "48 hours", "did client get sms", "was email sent", "client didnt receive", "sent messages history", "check reminder went", "stop automatic emails"],
     summary: "See every email and SMS notification your studio has sent to clients, and whether each one was sent successfully. \"Sent\" means our email or text provider accepted it. We don't track whether it reached the client.",
     steps: [
       "Head to Notifications to see the full log.",
@@ -2588,7 +2588,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Understand your plan, trial, and billing",
     route: "/billing",
-    keywords: ["subscription", "invoices", "plan usage", "update card", "retry payment", "change card", "pok", "sms allowance", "campaign emails", "booking limit", "refund owed", "payment received", "payment confirmation", "receipt", "yearly refund", "bank transfer", "cash", "paid until", "month ended", "pay the next month", "change plan", "upgrade", "downgrade", "scheduled plan change", "tax invoice", "fiscal invoice", "nipt", "personal number", "business details", "billing address"],
+    keywords: ["subscription", "invoices", "plan usage", "update card", "retry payment", "change card", "pok", "sms allowance", "campaign emails", "booking limit", "refund owed", "payment received", "payment confirmation", "receipt", "yearly refund", "bank transfer", "cash", "paid until", "month ended", "pay the next month", "change plan", "upgrade", "downgrade", "scheduled plan change", "tax invoice", "fiscal invoice", "nipt", "personal number", "business details", "billing address", "pay tattooos", "cancel my membership", "stop paying monthly", "my monthly fee", "charged for the app", "sms used up", "when do i pay", "money back for plan"],
     summary: "See your studio's current subscription plan, its status, and how much you've used of your plan's limits. This is also where you change or manage your billing.",
     steps: [
       "Go to Billing to see your plan, status, and next renewal or trial end date.",
@@ -2633,7 +2633,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "What happens when you reach a plan limit",
     route: "/billing",
-    keywords: ["limit", "plan limit", "appointments a month", "storage full", "sms used up", "too many artists", "api paused", "free plan", "past due", "trialing"],
+    keywords: ["limit", "plan limit", "appointments a month", "storage full", "sms used up", "too many artists", "api paused", "free plan", "past due", "trialing", "maximum reached", "cant add appointment", "cant upload photos", "no space left", "out of texts", "quota", "usage cap"],
     summary: "Every plan has its limits. Your clients can always book, whatever your plan. What stops is on your side, and nothing is deleted.",
     steps: [
       "Open Billing to see what your plan includes and how much you've used.",
@@ -2653,7 +2653,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     id: "owner-data-export",
     roles: [Owner],
     title: "Take your data with you",
-    keywords: ["export", "export csv", "download my data", "take my data", "data portability", "leave", "leaving", "switch", "move to another system", "backup", "copy of my data", "cancel", "csv", "spreadsheet"],
+    keywords: ["export", "export csv", "download my data", "take my data", "data portability", "leave", "leaving", "switch", "move to another system", "backup", "copy of my data", "cancel", "csv", "spreadsheet", "excel", "client list", "for my accountant", "transfer my clients", "save to computer", "all client emails", "get my records out"],
     summary: "Download your studio's clients, appointments and payments as CSV files, which open in any spreadsheet. There are three exports today. This page says where each one is, what is in it, and what you can't download yet.",
     steps: [
       "Clients: go to Clients and click \"Export CSV\". The file lists every client, archived ones included: first name, last name, email, phone, assigned artist, the date they were added, and whether they agreed to marketing.",
@@ -2680,7 +2680,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "What happens if a payment fails",
     route: "/dashboard",
-    keywords: ["past due", "payment failed", "overdue", "declined card", "dunning", "billing reminder", "retry payment", "pok"],
+    keywords: ["past due", "payment failed", "overdue", "declined card", "dunning", "billing reminder", "retry payment", "pok", "card didnt work", "subscription not paid", "late on bill", "expired card", "yellow warning on top", "not enough money", "will studio be blocked"],
     summary: "If a card payment for your plan fails, your studio isn't suspended. It keeps working while POK tries the card again. Meanwhile, you see a banner and get reminder emails. A plan paid in cash or by bank transfer has seven days as well.",
     steps: [
       "As the owner, you see an amber banner at the top of every page. It says your last card payment didn't go through.",
@@ -2701,7 +2701,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Choose or change your subscription plan",
     route: "/billing/subscribe",
-    keywords: ["upgrade plan", "checkout", "monthly yearly", "pok", "secure payment page", "pay by card", "currency", "launch offer", "discount", "tax invoice", "nipt", "personal number", "business details"],
+    keywords: ["upgrade plan", "checkout", "monthly yearly", "pok", "secure payment page", "pay by card", "currency", "launch offer", "discount", "tax invoice", "nipt", "personal number", "business details", "buy premium", "renew membership", "monthly fee", "pay for tattooos", "annual payment", "buy a plan"],
     suggested: true,
     summary: "Choose or change your studio's subscription plan and pay by card.",
     steps: [
@@ -2737,7 +2737,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Revenue reports",
     route: "/reports",
-    keywords: ["revenue", "trend", "per artist", "earnings", "analytics", "export csv", "download revenue"],
+    keywords: ["revenue", "trend", "per artist", "earnings", "analytics", "export csv", "download revenue", "how much we made", "income", "turnover", "total sales", "money graph", "excel for bookkeeping", "best earning artist"],
     summary: "See your studio's revenue trend over the last 12 months and a breakdown of revenue by artist.",
     steps: [
       "Go to Reports to see the revenue trend chart, based on paid deposits over the last 12 months.",
@@ -2763,7 +2763,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Your monthly summary",
     route: "/reports",
-    keywords: ["monthly summary", "monthly report", "monthly email", "deposits kept", "no-show", "after hours", "booked while closed", "reminders sent", "value"],
+    keywords: ["monthly summary", "monthly report", "monthly email", "deposits kept", "no-show", "after hours", "booked while closed", "reminders sent", "value", "last month stats", "end of month email", "monthly recap", "night bookings", "how much app saved", "missed visits money"],
     summary: "On the 1st of each month TattooOS records three numbers for the month before (deposits kept, bookings made while you were closed, and reminders sent) and emails them to you. You'll find them on the Reports page too.",
     steps: [
       "On the 1st of each month, at 8:00 (Albania time), TattooOS records last month's numbers for your studio.",
@@ -2786,7 +2786,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Marketing email campaigns",
     route: "/campaigns",
-    keywords: ["marketing", "campaign", "email blast", "newsletter", "promo email", "no recent visit", "unsubscribe", "campaign email limit", "monthly limit", "emails left", "campaign not sent"],
+    keywords: ["marketing", "campaign", "email blast", "newsletter", "promo email", "no recent visit", "unsubscribe", "campaign email limit", "monthly limit", "emails left", "campaign not sent", "send email to everyone", "mass email", "message all clients", "advertise to clients", "announce a discount", "bulk mail", "bring old clients back"],
     summary: "Send a one-off marketing email to your clients who've opted in. It goes to all of them, or just to clients who haven't visited recently.",
     steps: [
       "Head to Campaigns and fill in a subject and message. Then choose an audience: all opted-in clients, or only those with no recent visit.",
@@ -2816,7 +2816,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Artist, Owner],
     title: "My Earnings",
     route: "/earnings",
-    keywords: ["earnings", "payout", "commission", "how much did I make", "revenue", "session split", "my cut", "my share", "booth rent", "flat fee", "lek", "euro"],
+    keywords: ["earnings", "payout", "commission", "how much did I make", "revenue", "session split", "my cut", "my share", "booth rent", "flat fee", "lek", "euro", "my pay", "my money", "my salary", "wage", "income", "paycheck", "what i earned"],
     summary: "See your share of each payment under how your studio pays you (your commission, booth rent, a flat fee per session, or salaried), with what the client paid beside it.",
     steps: [
       "Head to My Earnings. The top card shows your share for the last 30 days, labelled with your arrangement (for example \"60% commission\"). Beside it, you see what clients paid in the same period.",
@@ -2842,7 +2842,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Artist, Owner],
     title: "Waitlist",
     route: "/waitlist",
-    keywords: ["waitlist", "notify me", "slot opened", "auto notify", "waiting list", "24 hours", "claim window"],
+    keywords: ["waitlist", "notify me", "slot opened", "auto notify", "waiting list", "24 hours", "claim window", "fully booked", "no free dates", "cancellation spot", "queue", "standby list", "want earlier date", "free spot alert"],
     summary: "See every client waiting for a slot at your studio and track who's been notified.",
     steps: [
       "Go to Waitlist to see everyone waiting, filterable by status: Waiting, Notified, Booked, Expired, or Cancelled. Each preferred window is shown in your studio's time zone; the date someone joined is in your own.",
@@ -2862,7 +2862,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Booth rent",
     route: "/booth-rent",
-    keywords: ["booth rent", "rent schedule", "artist rent", "commission", "settle rent", "bookkeeping"],
+    keywords: ["booth rent", "rent schedule", "artist rent", "commission", "settle rent", "bookkeeping", "chair rent", "station rent", "artist pays for seat", "weekly rent", "who owes me rent", "monthly fee from artist", "mark rent paid"],
     summary: "Track what each artist owes for booth rent — a bookkeeping record only, not an automatic card charge.",
     steps: [
       "Head to Booth Rent and click \"New schedule\" to set a fixed rent amount, weekly or monthly, for an artist.",
@@ -2879,7 +2879,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Gift cards",
     route: "/gift-cards",
-    keywords: ["gift card", "gift certificate", "gift card balance", "void gift card"],
+    keywords: ["gift card", "gift certificate", "gift card balance", "void gift card", "voucher", "sell vouchers", "gift coupon", "tattoo as present", "present for friend", "gift option missing"],
     summary: "Clients can't buy gift cards online yet, so Gift Cards isn't in your menu.",
     steps: [
       "There's nothing to set up for now. This article will change when online sales open.",
@@ -2891,7 +2891,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Packages",
     route: "/packages",
-    keywords: ["package", "session package", "prepaid sessions", "multi-session bundle"],
+    keywords: ["package", "session package", "prepaid sessions", "multi-session bundle", "bundle deal", "buy several sessions", "pay many sessions together", "session pass", "sell bundles", "packages missing"],
     summary: "Clients can't buy packages online yet, so Packages isn't in your menu.",
     steps: [
       "There's nothing to set up for now. This article will change when online sales open.",
@@ -2906,7 +2906,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Message any artist or client",
     route: "/messages",
-    keywords: ["messages", "chat", "send a photo", "photos in messages", "picture", "message artist", "message client", "inbox", "which appointment", "appointment label", "older messages", "read", "seen", "search contact", "new line", "search messages", "unread", "close conversation", "not sent", "try again", "client details", "next appointment", "saved reply"],
+    keywords: ["messages", "chat", "send a photo", "photos in messages", "picture", "message artist", "message client", "inbox", "which appointment", "appointment label", "older messages", "read", "seen", "search contact", "new line", "search messages", "unread", "close conversation", "not sent", "try again", "client details", "next appointment", "saved reply", "dm", "msg", "text a client", "write to customer", "talk to my artist", "send pic", "contact customer"],
     summary: "Send a real-time message to any artist or client at your studio.",
     steps: [
       "Open Messages from the menu, or click \"Message [client name]\" on an appointment's detail page.",
@@ -2935,7 +2935,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Saved replies",
     route: "/messages",
-    keywords: ["saved replies", "quick reply", "template", "canned", "canned response", "snippet", "standard text", "save as reply"],
+    keywords: ["saved replies", "quick reply", "template", "canned", "canned response", "snippet", "standard text", "save as reply", "ready made message", "copy paste text", "prewritten answers", "same answer again", "message shortcut", "auto text"],
     summary: "Keep texts you send often, such as aftercare or prices, and put one in a message with a few clicks.",
     steps: [
       "Open a conversation in Messages and pick \"Saved replies\" under the message box.",
@@ -2955,7 +2955,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Admin],
     title: "Read the platform dashboard",
     route: "/platform",
-    keywords: ["platform overview", "mrr", "kpi"],
+    keywords: ["platform overview", "mrr", "kpi", "stats", "how much we earn", "total income", "key numbers", "admin home", "business overview", "are we growing"],
     suggested: true,
     summary: "See how the whole platform is doing at a glance: how many studios, how much revenue, and which studios need attention.",
     steps: [
@@ -2991,7 +2991,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Admin],
     title: "Oversee all studios",
     route: "/platform/studios",
-    keywords: ["studio list", "manage studios", "pages", "next page"],
+    keywords: ["studio list", "manage studios", "pages", "next page", "all shops", "find a shop", "look up salon", "directory", "registered businesses", "every tattoo shop"],
     suggested: true,
     summary: "Every studio on the platform in one list. You can search it, filter it, and manage each studio from here.",
     steps: [
@@ -3011,7 +3011,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Admin],
     title: "Open a single studio's detail",
     route: "/platform/studios",
-    keywords: ["studio detail", "owner info"],
+    keywords: ["studio detail", "owner info", "look up studio", "check one studio", "who owns it", "studio account info", "how many clients", "single studio profile"],
     summary: "The full profile of one studio: its info, owner, usage numbers, referral codes, and all the actions you can take on it.",
     steps: [
       "Check the studio info card (slug, city, registered date, branding setting, Discover listing, plan, subscription status).",
@@ -3031,7 +3031,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     id: "admin-suspend-studio",
     roles: [Admin],
     title: "Suspend or unsuspend a studio",
-    keywords: ["suspend", "lock out", "reactivate studio"],
+    keywords: ["suspend", "lock out", "reactivate studio", "ban a studio", "block a shop", "deactivate studio", "disable shop account", "freeze account", "unban", "unblock studio"],
     suggested: true,
     summary: "Temporarily lock a studio out of the platform without deleting anything, or restore access afterward.",
     steps: [
@@ -3054,7 +3054,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Admin],
     title: "Impersonate a studio for support",
     route: "/platform/studios",
-    keywords: ["impersonate", "view as", "support session", "troubleshoot", "sudo", "act as owner"],
+    keywords: ["impersonate", "view as", "support session", "troubleshoot", "sudo", "act as owner", "login as studio", "log in as owner", "see their account", "enter studio account", "see what they see", "access without password"],
     suggested: true,
     summary: "Open a temporary, read-only view of a studio the way its owner sees it. Use it to look into a support ticket (\"why can't this studio see appointment X\") without needing their password.",
     steps: [
@@ -3083,7 +3083,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Admin],
     title: "Platform alerts",
     route: "/notifications",
-    keywords: ["new studio", "registration alert", "notification bell", "email log", "platform alerts", "reminder", "first paying studio", "paying studios", "Resend", "email limit", "invoice reminder", "invoices to issue", "unpaid plan", "cash plan"],
+    keywords: ["new studio", "registration alert", "notification bell", "email log", "platform alerts", "reminder", "first paying studio", "paying studios", "Resend", "email limit", "invoice reminder", "invoices to issue", "unpaid plan", "cash plan", "new signup", "someone joined", "admin alerts", "bell icon", "studio didn't pay", "emails to admin", "tell me when registered"],
     summary: "Every time a new studio registers on the platform, you get an email and a bell notification. The bell one shows up live if you're connected; otherwise it's waiting for you next time you open the bell. You're reminded the same way at the first paying studio, at 10 paying studios, and when a day's emails get near Resend's free limit.",
     steps: [
       "Watch the bell in the header. When a new studio registers while you're logged in, the bell's unread count updates instantly, no refresh needed.",
@@ -3105,7 +3105,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Admin],
     title: "Manage subscription plans",
     route: "/platform/plans",
-    keywords: ["plan catalogue", "pricing", "pok plans", "provision", "card plans"],
+    keywords: ["plan catalogue", "pricing", "pok plans", "provision", "card plans", "list of plans", "delete plan", "tiers", "pok missing", "sync plans with pok", "retired plan", "card checkout setup"],
     summary: "This is the catalogue of subscription plans studios can sign up for, plus the POK card plans behind card checkout.",
     steps: [
       "Browse existing plans as cards (price, features, usage limits, number of subscribed studios).",
@@ -3133,7 +3133,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Admin],
     title: "Create or edit a plan",
     route: "/platform/plans/new",
-    keywords: ["plan price", "usage limits", "feature flags"],
+    keywords: ["plan price", "usage limits", "feature flags", "change price", "raise the price", "add new tier", "max artists", "sms limit", "yearly discount", "set plan features"],
     summary: "Create a new subscription plan or edit an existing one, including its price and usage limits.",
     steps: [
       "Enter the plan Name and how many months free yearly billing should give (used to suggest a yearly price).",
@@ -3157,7 +3157,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Admin],
     title: "Oversee all subscriptions",
     route: "/platform/subscriptions",
-    keywords: ["billing oversight", "subscription status", "dunning", "past due reminders", "exclude from dunning", "unpaid", "cash", "bank transfer", "record payment", "pok", "billed by", "re-sync", "resync"],
+    keywords: ["billing oversight", "subscription status", "dunning", "past due reminders", "exclude from dunning", "unpaid", "cash", "bank transfer", "record payment", "pok", "billed by", "re-sync", "resync", "who hasn't paid", "who owes money", "late payers", "renewal dates", "expiring plans", "paying customers list", "stop nagging emails"],
     suggested: true,
     summary: "See every studio's subscription status across the platform in one list, so you can review and manage billing situations one by one.",
     steps: [
@@ -3187,7 +3187,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Admin],
     title: "Issue the fiscal invoices (Invoices to issue)",
     route: "/platform/invoices",
-    keywords: ["fiscal invoice", "e-invoice", "tax invoice", "selfcare", "nivf", "nslf", "corrective invoice", "72 hours", "invoices to issue", "nipt", "personal number", "lek", "cash invoice", "bank transfer"],
+    keywords: ["fiscal invoice", "e-invoice", "tax invoice", "selfcare", "nivf", "nslf", "corrective invoice", "72 hours", "invoices to issue", "nipt", "personal number", "lek", "cash invoice", "bank transfer", "fatura", "vat invoice", "send bill", "tax office", "fiscalization", "accounting", "invoice deadline"],
     summary: "Every card payment, paid refund and paid manual activation needs a fiscal invoice, issued by hand on SelfCare. Cash payments are due at once; card and bank-transfer payments within 72 hours. This list shows each one and what to type, and it records the NIVF once it's issued.",
     steps: [
       "Open Billing → Invoices to issue in the admin menu. The number next to it is how many items are due or overdue.",
@@ -3215,7 +3215,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Admin],
     title: "See the launch offer step-ups",
     route: "/platform/launch-offer-step-ups",
-    keywords: ["launch offer", "step-up", "standard price", "offer ended", "price change notice"],
+    keywords: ["launch offer", "step-up", "standard price", "offer ended", "price change notice", "discount ending", "price goes up", "promo price ends", "intro price over", "moving to higher price", "early bird ending"],
     summary: "A read-only list of studios on a launch offer price that move to the standard price after the offer ends.",
     steps: [
       "Open Billing → Offer step-ups in the admin menu.",
@@ -3233,7 +3233,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     id: "admin-extend-trial",
     roles: [Admin],
     title: "Extend a studio's trial",
-    keywords: ["grant extension", "more trial days"],
+    keywords: ["grant extension", "more trial days", "more time", "trial ending", "prolong trial", "extra free week", "give free days", "trial is over", "delay trial end"],
     suggested: true,
     summary: "Give a studio extra time before its trial runs out, without requiring payment.",
     steps: [
@@ -3255,7 +3255,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     id: "admin-cancel-subscription",
     roles: [Admin],
     title: "Cancel a studio's subscription",
-    keywords: ["cancel subscription", "refund", "yearly refund", "full refund", "no refund", "override", "end subscription"],
+    keywords: ["cancel subscription", "refund", "yearly refund", "full refund", "no refund", "override", "end subscription", "stop studio plan", "terminate plan", "unsubscribe a studio", "studio wants to quit", "remove their plan", "close subscription", "stop monthly charge"],
     summary: "End a studio's subscription immediately, seeing exactly what it does, including any refund, before you confirm.",
     steps: [
       "Click \"Cancel Subscription\" on the studio (Studios list, Subscriptions list, or the studio's detail page). Each opens the same review.",
@@ -3276,7 +3276,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Admin],
     title: "Pay refunds owed, and follow up failed ones",
     route: "/platform",
-    keywords: ["failed refund", "refund failed", "stripe refund", "refund not received", "refunds to pay", "mark as paid", "bank transfer", "refund owed", "pok refund"],
+    keywords: ["failed refund", "refund failed", "stripe refund", "refund not received", "refunds to pay", "mark as paid", "bank transfer", "refund owed", "pok refund", "give money back", "send money back", "return money", "reimburse studio", "we owe money", "pay back studio", "studio waiting for money"],
     summary: "Pay the refunds owed by bank transfer after a POK card plan was cancelled, record each one, and follow up older Stripe refunds that didn't go through.",
     steps: [
       "Open the platform dashboard and scroll to \"Refunds\". The heading tells you how many are to pay and how old the oldest is.",
@@ -3298,7 +3298,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     id: "admin-activate-cash-sub",
     roles: [Admin],
     title: "Activate a subscription paid in cash or by bank transfer",
-    keywords: ["cash payment", "record payment", "next month", "renewal", "paid until", "bank transfer", "manual activation", "tax invoice", "cash invoice", "invoice details", "nipt", "personal number", "100,000"],
+    keywords: ["cash payment", "record payment", "next month", "renewal", "paid until", "bank transfer", "manual activation", "tax invoice", "cash invoice", "invoice details", "nipt", "personal number", "100,000", "studio paid me", "paid in hand", "wire transfer", "add payment manually", "turn on plan", "gave us money", "enable paid plan"],
     suggested: true,
     summary: "Record what a studio paid you outside the app, in cash or by bank transfer, instead of by card: the first month of a plan, and every month after it.",
     steps: [
@@ -3325,7 +3325,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Admin],
     title: "Manage platform referral codes",
     route: "/platform/referrals",
-    keywords: ["referral code", "generate code"],
+    keywords: ["referral code", "generate code", "invite code", "make a code", "disable code", "bonus days code", "recommendation code", "code for studio", "old code stopped"],
     summary: "Create and manage the referral codes studios use to invite other studios to join the platform.",
     steps: [
       "Click \"Generate Code\".",
@@ -3347,7 +3347,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Admin],
     title: "Read monthly industry reports",
     route: "/platform/reports",
-    keywords: ["analytics", "plan usage report"],
+    keywords: ["analytics", "plan usage report", "statistics pdf", "download stats", "monthly numbers", "market trends", "usage per studio", "who hits limits", "trial conversion"],
     summary: "Platform-wide, anonymized statistics (bookings, trial conversion, revenue growth) plus a live table of how each studio's usage compares to their plan limits.",
     steps: [
       "Browse previously generated monthly reports.",
@@ -3365,7 +3365,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Admin],
     title: "Read feedback submitted by owners",
     route: "/platform/feedback",
-    keywords: ["bug reports", "feature requests", "inbox", "support requests", "triage", "needs action", "assign", "read a chat", "visitor request"],
+    keywords: ["bug reports", "feature requests", "inbox", "support requests", "triage", "needs action", "assign", "read a chat", "visitor request", "tickets", "helpdesk", "answer users", "reply to owner", "messages from users", "user suggestions", "bug list"],
     suggested: true,
     summary: "The inbox where support requests, bug reports, feature requests and general feedback from studio users land, in two views: support work to answer, and product feedback to read.",
     steps: [
@@ -3392,7 +3392,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Admin],
     title: "Support figures",
     route: "/platform/support-figures",
-    keywords: ["support figures", "assistant", "chats a day", "unanswered questions", "ai cost", "thumbs", "support report", "content gaps"],
+    keywords: ["support figures", "assistant", "chats a day", "unanswered questions", "ai cost", "thumbs", "support report", "content gaps", "chatbot stats", "bot performance", "ai spending", "how many conversations", "ai budget", "bot couldn't answer", "helpdesk numbers"],
     summary: "How the assistant and the support requests are doing: chats, answers, requests to a person, and what it costs this month.",
     steps: [
       "Open Support figures from the platform nav, and pick 7, 30 or 90 days. Today is included, and days are UTC days.",
@@ -3413,7 +3413,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Admin],
     title: "Review Help search insights",
     route: "/platform/help-insights",
-    keywords: ["help search analytics", "zero-result queries", "missing documentation"],
+    keywords: ["help search analytics", "zero-result queries", "missing documentation", "what people search", "most searched", "search statistics", "failed searches", "missing articles", "unanswered questions", "searched words"],
     summary: "See what studio users searched for in Help, including which searches returned no results. Those are the clearest signal of missing or confusing documentation.",
     steps: [
       "Open Help Insights from the platform nav.",
@@ -3429,7 +3429,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Admin],
     title: "Check production health",
     route: "/platform/health",
-    keywords: ["health", "status", "uptime", "outage", "vault", "sealed", "hangfire", "background jobs", "failed jobs", "webhooks", "email failures", "sms failures", "grafana", "is production down"],
+    keywords: ["health", "status", "uptime", "outage", "vault", "sealed", "hangfire", "background jobs", "failed jobs", "webhooks", "email failures", "sms failures", "grafana", "is production down", "site down", "server crashed", "system broken", "emails not arriving", "texts not sending", "api errors", "everything stopped working"],
     summary: "One screen, phone-friendly, that says whether production is healthy and what is failing: the core services, background jobs, studio subscriptions, client card deposits, studio webhooks, and email and SMS.",
     steps: [
       "Open Health from the platform nav (under Observe).",
@@ -3455,7 +3455,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Admin],
     title: "See who's on the site right now",
     route: "/platform/traffic",
-    keywords: ["live traffic", "visitors", "analytics", "site traffic", "geography", "country", "real-time", "map", "ISP", "network"],
+    keywords: ["live traffic", "visitors", "analytics", "site traffic", "geography", "country", "real-time", "map", "ISP", "network", "who is online", "online users", "active users now", "how many people now", "visitor count", "where visitors from", "page views"],
     summary: "A real-time view of everyone currently browsing the platform — guests and signed-in users by role — plus a live world map and historical trends by country, network, device, and page.",
     steps: [
       "Open Live Traffic from the platform nav.",
@@ -3477,7 +3477,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Admin],
     title: "Review the platform audit log",
     route: "/platform/audit-log",
-    keywords: ["audit log", "admin actions", "compliance", "who did what"],
+    keywords: ["audit log", "admin actions", "compliance", "who did what", "activity history", "change history", "who changed it", "who deleted it", "track changes", "past actions", "who suspended them"],
     summary: "A searchable, cross-tenant log of every trust-sensitive action taken on the platform — studio suspensions, subscription changes, plans created, edited or deleted, referral codes generated or changed, industry reports queued, feedback reports updated, and more.",
     steps: [
       "Open Audit Log from the platform nav.",
@@ -3502,7 +3502,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Recent studio activity",
     route: "/studios/me?section=activity",
-    keywords: ["recent activity", "audit", "who did what"],
+    keywords: ["recent activity", "audit", "who did what", "activity history", "what happened lately", "who changed something", "studio log", "who cancelled", "track staff actions"],
     summary: "A read-only list of the most recent trust-sensitive actions taken on your studio (e.g. a client-cancelled appointment), shown on your Studio Settings page.",
     steps: [
       "Head to Studio Settings and open \"Recent activity\".",
@@ -3513,7 +3513,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     id: "artist-owner-send-feedback",
     roles: [Artist, Owner],
     title: "Send feedback",
-    keywords: ["feedback", "bug report", "feature request", "report a bug", "attachment", "screenshot", "photo"],
+    keywords: ["feedback", "bug report", "feature request", "report a bug", "attachment", "screenshot", "photo", "suggestion", "glitch", "something is broken", "not working", "missing function", "improve the app", "tell the developers"],
     summary: "Report a bug, request a feature, or share general feedback with the team, with an optional screenshot or photo attached.",
     steps: [
       "Open your account menu (your name or initial, top right) and choose \"Send feedback\", or open Help (the round button at the bottom right): \"Send feedback\" is its last item.",
@@ -3529,7 +3529,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     id: "client-report-artist-studio",
     roles: [Client],
     title: "Report an artist or studio",
-    keywords: ["report", "complaint", "abuse", "scam", "unsafe", "harassment", "discrimination", "misconduct", "trust and safety"],
+    keywords: ["report", "complaint", "abuse", "scam", "unsafe", "harassment", "discrimination", "misconduct", "trust and safety", "complain", "rude artist", "dirty needles", "flag a shop"],
     summary: "File a report about a serious issue with an artist or studio: scam, sexual misconduct, unsafe hygiene practices, harassment, discrimination, or poor service. Our platform team reviews it, and it's not shown publicly.",
     steps: [
       "Go to the studio's page or the artist's page and scroll below Reviews to \"Report this artist\" / \"Report this studio\".",
@@ -3549,7 +3549,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Support requests for your studio",
     route: "/support-requests",
-    keywords: ["support requests", "client question", "client complaint", "artist question", "message to my studio", "inbox", "someone wrote to us", "answer a client", "mark as resolved"],
+    keywords: ["support requests", "client question", "client complaint", "artist question", "message to my studio", "inbox", "someone wrote to us", "answer a client", "mark as resolved", "tickets", "customer complained", "reply to customer issue", "questions from staff", "number on menu", "new request email"],
     summary: "When a client or one of your artists asks your studio something from Help, it lands here. You read it, answer it and mark it as done.",
     steps: [
       "Open Manage studio → Support requests in the menu. The number next to it is how many are still open. While the group is closed, you see the number on the group.",
@@ -3575,7 +3575,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Review conduct reports",
     route: "/conduct-reports",
-    keywords: ["conduct reports", "client conduct", "trust and safety", "complaint", "misconduct", "escalated"],
+    keywords: ["conduct reports", "client conduct", "trust and safety", "complaint", "misconduct", "escalated", "client complained", "someone reported us", "complaints about my artist", "bad behaviour report", "report against my studio", "close a complaint"],
     summary: "These are the reports clients have filed about your studio or your artists. You review them under Manage studio → Client conduct, and the menu shows how many are open.",
     steps: [
       "Open Manage studio → Client conduct in the menu. While the group is closed, you see the number of open reports on it.",
@@ -3593,7 +3593,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Artist],
     title: "See reports filed about you",
     route: "/conduct-reports",
-    keywords: ["conduct reports", "reported", "complaint about me"],
+    keywords: ["conduct reports", "reported", "complaint about me", "someone complained", "complaints against me", "who reported me", "accused", "bad behaviour claim", "client grievance"],
     summary: "These are the reports clients have filed about you specifically: the category, the description, and which appointment each one is about.",
     steps: [
       "Open Conduct Reports from the nav. The page itself is headed \"Reports About Me\", and it lists only the reports filed about you.",
@@ -3609,7 +3609,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Admin],
     title: "Resolve conduct reports",
     route: "/platform/conduct-reports",
-    keywords: ["conduct reports", "trust and safety", "moderation", "misconduct"],
+    keywords: ["conduct reports", "trust and safety", "moderation", "misconduct", "complaints", "bad behaviour", "someone complained", "flagged artist", "reported studios"],
     summary: "This is the cross-tenant inbox for every conduct report filed on the platform. Filter by category, status, or studio, and resolve any report, whatever its severity.",
     steps: [
       "Open Conduct Reports from the platform nav.",

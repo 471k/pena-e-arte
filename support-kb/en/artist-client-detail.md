@@ -5,7 +5,7 @@ title: "View a client's profile and tattoo history"
 topic: "Clients"
 audiences: ["artist"]
 route: "/clients"
-keywords: ["client profile", "medical notes", "cross-studio"]
+keywords: ["client profile", "medical notes", "cross-studio", "past tattoos", "customer file", "birthday", "previous sessions", "health info", "where they're tattooed", "mark tattooed areas"]
 related: ["artist-client-notes", "artist-send-manual-reminder"]
 status: published
 ---

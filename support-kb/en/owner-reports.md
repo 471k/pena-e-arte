@@ -5,7 +5,7 @@ title: "Revenue reports"
 topic: "Reports and tools"
 audiences: ["owner"]
 route: "/reports"
-keywords: ["revenue", "trend", "per artist", "earnings", "analytics", "export csv", "download revenue"]
+keywords: ["revenue", "trend", "per artist", "earnings", "analytics", "export csv", "download revenue", "how much we made", "income", "turnover", "total sales", "money graph", "excel for bookkeeping", "best earning artist"]
 related: ["owner-monthly-summary", "owner-card-money-flow", "owner-payments"]
 status: published
 ---

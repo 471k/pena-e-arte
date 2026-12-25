@@ -5,7 +5,7 @@ title: "Find a studio or an artist"
 topic: "Look around"
 audiences: ["client"]
 route: "/discover"
-keywords: ["search", "find", "style", "city", "Albanian", "kërko", "japonez", "near me", "discover", "search box", "artist name", "no results", "suggestions", "understood as", "chips", "location", "distance", "radius", "anywhere", "sort", "nearest", "newest", "fresh", "healed", "flash", "map", "pin", "directions"]
+keywords: ["search", "find", "style", "city", "Albanian", "kërko", "japonez", "near me", "discover", "search box", "artist name", "no results", "suggestions", "understood as", "chips", "location", "distance", "radius", "anywhere", "sort", "nearest", "newest", "fresh", "healed", "flash", "map", "pin", "directions", "tattoo shop", "tattoo parlor", "tattooist", "tattooer", "where to get tattooed", "best tattoo places", "fine line"]
 related: ["client-studio-page", "client-book-appointment", "client-my-studios"]
 status: published
 ---

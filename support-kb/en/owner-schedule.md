@@ -5,7 +5,7 @@ title: "View the studio-wide schedule"
 topic: "Booking and appointments"
 audiences: ["owner"]
 route: "/schedule"
-keywords: ["studio calendar", "all appointments", "export csv", "download appointments", "filter by artist", "one artist", "whose schedule", "unassigned"]
+keywords: ["studio calendar", "all appointments", "export csv", "download appointments", "filter by artist", "one artist", "whose schedule", "unassigned", "agenda", "team timetable", "everyone's bookings", "who is busy", "weekly planner", "next week's clients"]
 related: ["owner-appointments-assign-artist"]
 status: published
 suggested: true

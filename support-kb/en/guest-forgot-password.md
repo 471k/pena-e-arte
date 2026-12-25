@@ -5,7 +5,7 @@ title: "Reset a forgotten password"
 topic: "Your account"
 audiences: ["guest"]
 route: "/forgot-password"
-keywords: ["forgot password", "reset password", "new password", "reset link", "can't sign in"]
+keywords: ["forgot password", "reset password", "new password", "reset link", "can't sign in", "forgot pass", "cant remember my password", "recover account", "link expired", "reset email not arriving", "lost my login"]
 related: ["guest-login"]
 status: published
 suggested: true

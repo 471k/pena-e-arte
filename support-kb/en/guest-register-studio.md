@@ -5,7 +5,7 @@ title: "Register your studio"
 topic: "Your account"
 audiences: ["guest"]
 route: "/register"
-keywords: ["register a studio", "sign up", "free trial", "new studio", "independent artist", "solo artist", "referral code", "nipt", "open a studio"]
+keywords: ["register a studio", "sign up", "free trial", "new studio", "independent artist", "solo artist", "referral code", "nipt", "open a studio", "add my shop", "create business account", "join as tattoo shop", "list my salon", "start using tattooos", "signup for owners"]
 related: ["guest-pricing", "guest-login", "guest-legal"]
 status: published
 suggested: true

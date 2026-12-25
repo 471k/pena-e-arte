@@ -5,7 +5,7 @@ title: "Review the platform audit log"
 topic: "Watching the platform"
 audiences: ["admin"]
 route: "/platform/audit-log"
-keywords: ["audit log", "admin actions", "compliance", "who did what"]
+keywords: ["audit log", "admin actions", "compliance", "who did what", "activity history", "change history", "who changed it", "who deleted it", "track changes", "past actions", "who suspended them"]
 related: ["admin-impersonation"]
 status: published
 ---

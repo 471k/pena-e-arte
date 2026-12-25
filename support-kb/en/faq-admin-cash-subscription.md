@@ -3,6 +3,7 @@ id: faq-admin-cash-subscription
 type: faq
 title: "How do I activate a studio's subscription if they paid by cash?"
 audiences: ["admin"]
+keywords: ["paid in hand", "offline payment", "wire transfer", "paid me directly", "turn on their plan", "renew manually", "mark as paid"]
 related: ["admin-activate-cash-sub"]
 status: published
 ---

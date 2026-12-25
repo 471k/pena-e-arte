@@ -4,7 +4,7 @@ type: article
 title: "Confirm a cash deposit was received"
 topic: "Payments and deposits"
 audiences: ["owner", "artist"]
-keywords: ["cash received", "confirm payment"]
+keywords: ["cash received", "confirm payment", "client paid cash", "got the money", "mark as paid", "paid in hand", "approve cash payment", "deposit still pending cash"]
 status: published
 suggested: true
 ---

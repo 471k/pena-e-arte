@@ -4,7 +4,7 @@ type: article
 title: "Download your studio's QR code"
 topic: "Your public page"
 audiences: ["owner"]
-keywords: ["qr code", "print marketing"]
+keywords: ["qr code", "print marketing", "scan code", "scan to book", "barcode", "flyer", "poster", "window sticker", "printable code"]
 status: published
 ---
 

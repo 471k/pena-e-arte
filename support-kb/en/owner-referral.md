@@ -4,7 +4,7 @@ type: article
 title: "Get your referral code"
 topic: "Plan and billing"
 audiences: ["owner"]
-keywords: ["invite a studio", "referral link", "free month", "44 days", "longer trial", "trial with a referral code"]
+keywords: ["invite a studio", "referral link", "free month", "44 days", "longer trial", "trial with a referral code", "affiliate", "recommend tattooos", "bring another shop", "my invite code", "who used my code", "bonus days"]
 related: ["owner-billing"]
 status: published
 ---

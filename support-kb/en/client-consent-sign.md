@@ -5,7 +5,7 @@ title: "Sign a consent form"
 topic: "Forms"
 audiences: ["client"]
 route: "/forms/consent/new"
-keywords: ["digital signature", "sign consent", "agreement"]
+keywords: ["digital signature", "sign consent", "agreement", "waiver", "release form", "e-sign", "sign the paper", "permission to tattoo", "sign before session"]
 related: ["client-consent-list"]
 status: published
 suggested: true

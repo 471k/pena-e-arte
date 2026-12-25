@@ -5,10 +5,10 @@ title: "Create and manage promo codes"
 topic: "Payments and deposits"
 audiences: ["owner"]
 route: "/promo-codes"
-keywords: ["discount code", "promo code", "coupon", "deposit discount", "marketing offer"]
+keywords: ["discount code", "promo code", "coupon", "deposit discount", "marketing offer", "percent off", "special offer", "sale", "cheaper for client", "black friday", "lower price code", "promotion"]
 manualIds: ["owner-create-promo-code", "owner-promo-code-detail"]
 status: published
-targets: ["add-promo-code"]
+targets: ["new-code"]
 ---
 
 ## Summary

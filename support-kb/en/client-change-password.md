@@ -5,7 +5,7 @@ title: "Change your password"
 topic: "Your account"
 audiences: ["client", "artist", "owner", "admin"]
 route: "/account/change-password"
-keywords: ["password", "account security"]
+keywords: ["password", "account security", "change pass", "pwd", "new passcode", "someone knows my password", "stronger password", "update login code"]
 related: ["client-change-email", "client-signed-in-devices"]
 status: published
 ---

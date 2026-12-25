@@ -5,7 +5,7 @@ title: "Pay refunds owed, and follow up failed ones"
 topic: "Studios and subscriptions"
 audiences: ["admin"]
 route: "/platform"
-keywords: ["failed refund", "refund failed", "stripe refund", "refund not received", "refunds to pay", "mark as paid", "bank transfer", "refund owed", "pok refund"]
+keywords: ["failed refund", "refund failed", "stripe refund", "refund not received", "refunds to pay", "mark as paid", "bank transfer", "refund owed", "pok refund", "give money back", "send money back", "return money", "reimburse studio", "we owe money", "pay back studio", "studio waiting for money"]
 status: published
 ---
 

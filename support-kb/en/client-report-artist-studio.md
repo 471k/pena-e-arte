@@ -4,7 +4,7 @@ type: article
 title: "Report an artist or studio"
 topic: "Look around"
 audiences: ["client"]
-keywords: ["report", "complaint", "abuse", "scam", "unsafe", "harassment", "discrimination", "misconduct", "trust and safety"]
+keywords: ["report", "complaint", "abuse", "scam", "unsafe", "harassment", "discrimination", "misconduct", "trust and safety", "complain", "rude artist", "dirty needles", "flag a shop"]
 related: ["client-leave-review"]
 manualIds: ["client-report"]
 status: published

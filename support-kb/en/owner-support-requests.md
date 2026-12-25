@@ -5,7 +5,7 @@ title: "Support requests for your studio"
 topic: "Your studio and team"
 audiences: ["owner"]
 route: "/support-requests"
-keywords: ["support requests", "client question", "client complaint", "artist question", "message to my studio", "inbox", "someone wrote to us", "answer a client", "mark as resolved"]
+keywords: ["support requests", "client question", "client complaint", "artist question", "message to my studio", "inbox", "someone wrote to us", "answer a client", "mark as resolved", "tickets", "customer complained", "reply to customer issue", "questions from staff", "number on menu", "new request email"]
 related: ["talk-to-a-person", "owner-conduct-reports"]
 status: published
 ---

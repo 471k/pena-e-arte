@@ -3,6 +3,7 @@ id: faq-contact-support
 type: faq
 title: "How do I reach TattooOS support?"
 audiences: ["client", "artist", "owner"]
+keywords: ["customer service", "contact tattooos", "complain to tattooos", "open a ticket", "where is their answer", "write to the team", "customer care"]
 status: published
 ---
 

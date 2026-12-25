@@ -5,7 +5,7 @@ title: "Create or edit a plan"
 topic: "Studios and subscriptions"
 audiences: ["admin"]
 route: "/platform/plans/new"
-keywords: ["plan price", "usage limits", "feature flags"]
+keywords: ["plan price", "usage limits", "feature flags", "change price", "raise the price", "add new tier", "max artists", "sms limit", "yearly discount", "set plan features"]
 status: published
 ---
 

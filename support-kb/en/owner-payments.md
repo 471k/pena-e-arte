@@ -5,7 +5,7 @@ title: "Track deposits and payments"
 topic: "Payments and deposits"
 audiences: ["owner"]
 route: "/payments"
-keywords: ["payment list", "cash pending", "paid", "capture", "on hold", "refund", "authorised", "held deposit", "partly refunded", "released", "kept", "receipt", "failed", "hold ended", "hold expired", "search payments", "find a payment", "filter", "date range", "export payments", "csv"]
+keywords: ["payment list", "cash pending", "paid", "capture", "on hold", "refund", "authorised", "held deposit", "partly refunded", "released", "kept", "receipt", "failed", "hold ended", "hold expired", "search payments", "find a payment", "filter", "date range", "export payments", "csv", "who paid", "transactions", "money history", "give money back", "return deposit", "proof of payment", "incoming money"]
 related: ["owner-unsettled-payments", "owner-card-money-flow", "owner-connect-pok", "owner-payment-create"]
 manualIds: ["owner-payment-detail"]
 status: published

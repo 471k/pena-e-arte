@@ -5,7 +5,7 @@ title: "Understand your solo studio and the Free plan"
 topic: "Your studio and team"
 audiences: ["owner"]
 route: "/dashboard"
-keywords: ["solo", "independent artist", "solo studio", "free plan", "no NIPT", "no business registration", "sign up as artist"]
+keywords: ["solo", "independent artist", "solo studio", "free plan", "no NIPT", "no business registration", "sign up as artist", "freelancer", "i work alone", "self employed", "no company", "free version limits", "storage full", "monthly booking limit"]
 related: ["owner-publish-studio", "owner-solo-upgrade", "owner-become-artist", "owner-billing"]
 status: published
 ---

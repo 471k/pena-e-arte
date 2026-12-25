@@ -5,7 +5,7 @@ title: "Understand your plan, trial, and billing"
 topic: "Plan and billing"
 audiences: ["owner"]
 route: "/billing"
-keywords: ["subscription", "invoices", "plan usage", "update card", "retry payment", "change card", "pok", "sms allowance", "campaign emails", "booking limit", "refund owed", "payment received", "payment confirmation", "receipt", "yearly refund", "bank transfer", "cash", "paid until", "month ended", "pay the next month", "change plan", "upgrade", "downgrade", "scheduled plan change", "tax invoice", "fiscal invoice", "nipt", "personal number", "business details", "billing address"]
+keywords: ["subscription", "invoices", "plan usage", "update card", "retry payment", "change card", "pok", "sms allowance", "campaign emails", "booking limit", "refund owed", "payment received", "payment confirmation", "receipt", "yearly refund", "bank transfer", "cash", "paid until", "month ended", "pay the next month", "change plan", "upgrade", "downgrade", "scheduled plan change", "tax invoice", "fiscal invoice", "nipt", "personal number", "business details", "billing address", "pay tattooos", "cancel my membership", "stop paying monthly", "my monthly fee", "charged for the app", "sms used up", "when do i pay", "money back for plan"]
 related: ["owner-subscribe", "owner-past-due", "owner-data-export", "owner-developer-api", "owner-developer-webhooks"]
 status: published
 ---

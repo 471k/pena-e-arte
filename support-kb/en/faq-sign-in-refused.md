@@ -3,6 +3,7 @@ id: faq-sign-in-refused
 type: faq
 title: "Why does it say \"Email or password is wrong\"?"
 audiences: ["client", "artist", "owner", "admin"]
+keywords: ["incorrect password", "invalid credentials", "password not working", "login failed", "cant log in", "rejects my login"]
 related: ["client-change-password"]
 status: published
 ---

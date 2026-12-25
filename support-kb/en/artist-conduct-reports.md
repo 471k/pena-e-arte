@@ -5,7 +5,7 @@ title: "See reports filed about you"
 topic: "Your studio and team"
 audiences: ["artist"]
 route: "/conduct-reports"
-keywords: ["conduct reports", "reported", "complaint about me"]
+keywords: ["conduct reports", "reported", "complaint about me", "someone complained", "complaints against me", "who reported me", "accused", "bad behaviour claim", "client grievance"]
 status: published
 ---
 

@@ -3,6 +3,7 @@ id: faq-deposit-statuses
 type: faq
 title: "What do the different deposit statuses mean?"
 audiences: ["owner", "artist", "client"]
+keywords: ["deposit says pending", "what means kept", "money on hold", "where is my refund", "deposit released meaning", "payment status", "partial refund"]
 related: ["owner-payments"]
 manualIds: ["ref-deposit-statuses"]
 status: published

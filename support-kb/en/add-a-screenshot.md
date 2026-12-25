@@ -4,7 +4,7 @@ type: article
 title: "Add a screenshot and cover private details"
 topic: "Getting around"
 audiences: ["guest", "client", "artist", "owner", "admin"]
-keywords: ["screenshot", "screen shot", "picture", "photo", "image", "attach", "attachment", "upload", "blur", "black out", "hide names", "cover", "redact", "private", "show you a problem"]
+keywords: ["screenshot", "screen shot", "picture", "photo", "image", "attach", "attachment", "upload", "blur", "black out", "hide names", "cover", "redact", "private", "show you a problem", "send a photo to support", "print screen", "screen capture", "hide my number", "censor", "paste an image", "scribble over info"]
 related: ["talk-to-a-person"]
 status: published
 ---

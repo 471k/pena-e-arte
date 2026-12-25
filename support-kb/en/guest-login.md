@@ -5,7 +5,7 @@ title: "Sign in"
 topic: "Your account"
 audiences: ["guest"]
 route: "/login"
-keywords: ["log in", "login", "sign in", "password", "google", "keep me signed in", "too many tries", "wrong password"]
+keywords: ["log in", "login", "sign in", "password", "google", "keep me signed in", "too many tries", "wrong password", "log into my account", "signin", "enter my account", "where to login", "access my profile", "studio owner login"]
 related: ["guest-forgot-password", "guest-register-client", "guest-register-studio"]
 status: published
 ---

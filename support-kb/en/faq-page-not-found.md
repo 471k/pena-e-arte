@@ -3,6 +3,7 @@ id: faq-page-not-found
 type: faq
 title: "Why do I see \"Page not found\"?"
 audiences: ["client", "artist", "owner", "admin"]
+keywords: ["404", "broken link", "link not working", "dead link", "missing page error", "url goes nowhere"]
 status: published
 ---
 

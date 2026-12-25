@@ -1,0 +1,1299 @@
+{
+  "writtenBy": "agent",
+  "questions": [
+    {
+      "audience": "client",
+      "question": "how i book",
+      "expect": "answered",
+      "topic": "booking",
+      "articles": [
+        "client-book-appointment"
+      ]
+    },
+    {
+      "audience": "client",
+      "question": "i paid the deposit but it still says waiting??",
+      "expect": "person",
+      "topic": "deposits",
+      "articles": [
+        "client-deposit-pay",
+        "faq-deposit-statuses"
+      ]
+    },
+    {
+      "audience": "client",
+      "question": "can i get deposit back if i cancel",
+      "expect": "answered",
+      "topic": "deposits",
+      "articles": [
+        "faq-client-cancel-refund",
+        "client-cancel-booking"
+      ]
+    },
+    {
+      "audience": "client",
+      "question": "where is my desing",
+      "expect": "answered",
+      "topic": "designs",
+      "articles": [
+        "client-designs"
+      ]
+    },
+    {
+      "audience": "client",
+      "question": "i dont like the drawing how to say no",
+      "expect": "answered",
+      "topic": "designs",
+      "articles": [
+        "client-design-approve"
+      ]
+    },
+    {
+      "audience": "client",
+      "question": "change date of apointment",
+      "expect": "answered",
+      "topic": "rescheduling",
+      "articles": [
+        "client-reschedule-booking"
+      ]
+    },
+    {
+      "audience": "client",
+      "question": "does it hurt on ribs",
+      "expect": "no-answer",
+      "topic": "pain",
+      "articles": []
+    },
+    {
+      "audience": "client",
+      "question": "form wont send, i press button nothing",
+      "expect": "person",
+      "topic": "forms",
+      "articles": [
+        "client-intake-submit",
+        "client-consent-sign"
+      ]
+    },
+    {
+      "audience": "client",
+      "question": "why u need my health info",
+      "expect": "answered",
+      "topic": "intake form",
+      "articles": [
+        "client-intake-submit",
+        "faq-intake-vs-consent"
+      ]
+    },
+    {
+      "audience": "client",
+      "question": "i sign the consent wrong name, can i redo",
+      "expect": "answered",
+      "topic": "consent form",
+      "articles": [
+        "client-consent-sign"
+      ]
+    },
+    {
+      "audience": "client",
+      "question": "how to write to studio",
+      "expect": "answered",
+      "topic": "messages",
+      "articles": [
+        "client-messaging"
+      ]
+    },
+    {
+      "audience": "client",
+      "question": "studio not answering me 1 week",
+      "expect": "person",
+      "topic": "messages",
+      "articles": [
+        "client-messaging"
+      ]
+    },
+    {
+      "audience": "client",
+      "question": "my tattoo is red and hot, is normal?",
+      "expect": "person",
+      "topic": "aftercare",
+      "articles": []
+    },
+    {
+      "audience": "client",
+      "question": "what cream i put after",
+      "expect": "no-answer",
+      "topic": "aftercare",
+      "articles": []
+    },
+    {
+      "audience": "client",
+      "question": "can i pay cash",
+      "expect": "answered",
+      "topic": "payments",
+      "articles": [
+        "client-deposit-pay",
+        "faq-cash-vs-card"
+      ]
+    },
+    {
+      "audience": "client",
+      "question": "charged 2 times!! give money back",
+      "expect": "person",
+      "topic": "refunds",
+      "articles": []
+    },
+    {
+      "audience": "client",
+      "question": "where receipt",
+      "expect": "answered",
+      "topic": "receipts",
+      "articles": []
+    },
+    {
+      "audience": "client",
+      "question": "i forgot pasword",
+      "expect": "answered",
+      "topic": "password",
+      "articles": [
+        "faq-forgot-password"
+      ]
+    },
+    {
+      "audience": "client",
+      "question": "how much will cost a sleeve",
+      "expect": "no-answer",
+      "topic": "pricing",
+      "articles": []
+    },
+    {
+      "audience": "client",
+      "question": "i am 16 can i book",
+      "expect": "answered",
+      "topic": "age",
+      "articles": []
+    },
+    {
+      "audience": "client",
+      "question": "can i send foto of what i want",
+      "expect": "answered",
+      "topic": "reference photos",
+      "articles": [
+        "client-book-appointment"
+      ]
+    },
+    {
+      "audience": "client",
+      "question": "cancel booking. and what happen with money",
+      "expect": "answered",
+      "topic": "cancellation",
+      "articles": [
+        "client-cancel-booking",
+        "faq-client-cancel-refund"
+      ]
+    },
+    {
+      "audience": "client",
+      "question": "delete my account and all my datas",
+      "expect": "person",
+      "topic": "data deletion",
+      "articles": [
+        "client-delete-account"
+      ]
+    },
+    {
+      "audience": "client",
+      "question": "which artist is best for realism",
+      "expect": "no-answer",
+      "topic": "recommendation",
+      "articles": []
+    },
+    {
+      "audience": "client",
+      "question": "is it available in albanian language",
+      "expect": "answered",
+      "topic": "language",
+      "articles": []
+    },
+    {
+      "audience": "client",
+      "question": "what time is my session",
+      "expect": "answered",
+      "topic": "appointments",
+      "articles": [
+        "client-my-bookings",
+        "client-appointment-page"
+      ]
+    },
+    {
+      "audience": "client",
+      "question": "im gonna be late 20 min",
+      "expect": "answered",
+      "topic": "late arrival",
+      "articles": []
+    },
+    {
+      "audience": "client",
+      "question": "do u have app for iphone",
+      "expect": "answered",
+      "topic": "mobile app",
+      "articles": []
+    },
+    {
+      "audience": "client",
+      "question": "can i drink alcool before",
+      "expect": "no-answer",
+      "topic": "preparation",
+      "articles": []
+    },
+    {
+      "audience": "client",
+      "question": "whats the weather tomorow",
+      "expect": "no-answer",
+      "topic": null,
+      "articles": []
+    },
+    {
+      "audience": "artist",
+      "question": "where my schedule today",
+      "expect": "answered",
+      "topic": "schedule",
+      "articles": [
+        "artist-schedule",
+        "artist-today"
+      ]
+    },
+    {
+      "audience": "artist",
+      "question": "how block a day off",
+      "expect": "answered",
+      "topic": "time off",
+      "articles": [
+        "artist-availability"
+      ]
+    },
+    {
+      "audience": "artist",
+      "question": "upload design for client where",
+      "expect": "answered",
+      "topic": "designs",
+      "articles": [
+        "artist-create-design",
+        "artist-upload-revision"
+      ]
+    },
+    {
+      "audience": "artist",
+      "question": "client approved? how i know",
+      "expect": "answered",
+      "topic": "design approval",
+      "articles": [
+        "artist-designs",
+        "faq-design-statuses",
+        "artist-notifications"
+      ]
+    },
+    {
+      "audience": "artist",
+      "question": "can i change design after he approve",
+      "expect": "answered",
+      "topic": "design approval",
+      "articles": [
+        "artist-upload-revision",
+        "faq-design-statuses",
+        "artist-designs"
+      ]
+    },
+    {
+      "audience": "artist",
+      "question": "my earnings are wrong this month",
+      "expect": "person",
+      "topic": "earnings",
+      "articles": [
+        "artist-earnings"
+      ]
+    },
+    {
+      "audience": "artist",
+      "question": "how is my comission calculated",
+      "expect": "answered",
+      "topic": "commission",
+      "articles": [
+        "artist-earnings"
+      ]
+    },
+    {
+      "audience": "artist",
+      "question": "when i get payed",
+      "expect": "no-answer",
+      "topic": "payout",
+      "articles": [
+        "artist-earnings"
+      ]
+    },
+    {
+      "audience": "artist",
+      "question": "client didnt show up what now",
+      "expect": "answered",
+      "topic": "no show",
+      "articles": [
+        "artist-appointment-detail"
+      ]
+    },
+    {
+      "audience": "artist",
+      "question": "did she fill the helth form",
+      "expect": "answered",
+      "topic": "intake form",
+      "articles": [
+        "artist-intake-view",
+        "artist-appointment-detail"
+      ]
+    },
+    {
+      "audience": "artist",
+      "question": "see client alergies",
+      "expect": "answered",
+      "topic": "client health",
+      "articles": [
+        "artist-client-detail",
+        "artist-intake-view"
+      ]
+    },
+    {
+      "audience": "artist",
+      "question": "cant see my client, disapeared",
+      "expect": "person",
+      "topic": "clients",
+      "articles": [
+        "artist-clients",
+        "artist-client-detail"
+      ]
+    },
+    {
+      "audience": "artist",
+      "question": "move apointment to friday",
+      "expect": "answered",
+      "topic": "rescheduling",
+      "articles": [
+        "artist-schedule",
+        "artist-appointment-detail"
+      ]
+    },
+    {
+      "audience": "artist",
+      "question": "two bookings same hour!!",
+      "expect": "person",
+      "topic": "double booking",
+      "articles": [
+        "artist-schedule",
+        "artist-appointment-detail"
+      ]
+    },
+    {
+      "audience": "artist",
+      "question": "can i add booking myself for walk in",
+      "expect": "answered",
+      "topic": "walk ins",
+      "articles": [
+        "artist-schedule",
+        "artist-flash-catalog"
+      ]
+    },
+    {
+      "audience": "artist",
+      "question": "sync with google calender?",
+      "expect": "answered",
+      "topic": "calendar sync",
+      "articles": []
+    },
+    {
+      "audience": "artist",
+      "question": "what needle for fine line",
+      "expect": "no-answer",
+      "topic": "technique",
+      "articles": []
+    },
+    {
+      "audience": "artist",
+      "question": "how to get more followers on instagram",
+      "expect": "no-answer",
+      "topic": "marketing",
+      "articles": []
+    },
+    {
+      "audience": "artist",
+      "question": "change my profile foto",
+      "expect": "answered",
+      "topic": "profile",
+      "articles": [
+        "artist-profile"
+      ]
+    },
+    {
+      "audience": "artist",
+      "question": "add pictures to portofolio",
+      "expect": "answered",
+      "topic": "portfolio",
+      "articles": [
+        "owner-artist-portfolio",
+        "artist-profile"
+      ]
+    },
+    {
+      "audience": "artist",
+      "question": "i leave this studio, can i take my clients",
+      "expect": "person",
+      "topic": "leaving studio",
+      "articles": []
+    },
+    {
+      "audience": "artist",
+      "question": "notifications not coming on phone",
+      "expect": "answered",
+      "topic": "notifications",
+      "articles": [
+        "faq-notification-channels",
+        "artist-notifications"
+      ]
+    },
+    {
+      "audience": "artist",
+      "question": "can i set my own prices or only boss",
+      "expect": "answered",
+      "topic": "prices",
+      "articles": [
+        "who-can-do-what"
+      ]
+    },
+    {
+      "audience": "artist",
+      "question": "how mark session finished",
+      "expect": "answered",
+      "topic": "sessions",
+      "articles": [
+        "artist-appointment-detail"
+      ]
+    },
+    {
+      "audience": "artist",
+      "question": "where i write notes about client, can he see them",
+      "expect": "answered",
+      "topic": "client notes",
+      "articles": [
+        "artist-client-notes"
+      ]
+    },
+    {
+      "audience": "artist",
+      "question": "client send me bad messages, block him",
+      "expect": "person",
+      "topic": "abuse",
+      "articles": []
+    },
+    {
+      "audience": "artist",
+      "question": "do i pay tax on tips",
+      "expect": "no-answer",
+      "topic": "tax",
+      "articles": []
+    },
+    {
+      "audience": "artist",
+      "question": "how much ink to order",
+      "expect": "no-answer",
+      "topic": "supplies",
+      "articles": []
+    },
+    {
+      "audience": "artist",
+      "question": "session need 2 days, how",
+      "expect": "answered",
+      "topic": "multiple sessions",
+      "articles": []
+    },
+    {
+      "audience": "artist",
+      "question": "log out from other phone",
+      "expect": "answered",
+      "topic": "security",
+      "articles": [
+        "client-signed-in-devices",
+        "faq-signed-in-devices"
+      ]
+    },
+    {
+      "audience": "owner",
+      "question": "how add new artist",
+      "expect": "answered",
+      "topic": "artists",
+      "articles": [
+        "owner-artists-add"
+      ]
+    },
+    {
+      "audience": "owner",
+      "question": "remove worker who left",
+      "expect": "answered",
+      "topic": "artists",
+      "articles": [
+        "owner-artists-list"
+      ]
+    },
+    {
+      "audience": "owner",
+      "question": "set deposit 30% for big tattoo only",
+      "expect": "answered",
+      "topic": "deposit rules",
+      "articles": [
+        "owner-deposit-rule-create",
+        "owner-deposit-rules",
+        "owner-service-create"
+      ]
+    },
+    {
+      "audience": "owner",
+      "question": "add service piercing",
+      "expect": "answered",
+      "topic": "services",
+      "articles": [
+        "owner-service-create",
+        "owner-services"
+      ]
+    },
+    {
+      "audience": "owner",
+      "question": "client payed but i dont see money",
+      "expect": "person",
+      "topic": "payments",
+      "articles": [
+        "owner-unsettled-payments",
+        "owner-payments",
+        "owner-card-money-flow"
+      ]
+    },
+    {
+      "audience": "owner",
+      "question": "can i refund deposit from here",
+      "expect": "answered",
+      "topic": "refunds",
+      "articles": [
+        "owner-payments"
+      ]
+    },
+    {
+      "audience": "owner",
+      "question": "export report to excel",
+      "expect": "answered",
+      "topic": "reports",
+      "articles": [
+        "owner-reports",
+        "owner-payments",
+        "owner-data-export"
+      ]
+    },
+    {
+      "audience": "owner",
+      "question": "report numbers dont match my cash",
+      "expect": "person",
+      "topic": "reports",
+      "articles": [
+        "owner-reports",
+        "owner-payments"
+      ]
+    },
+    {
+      "audience": "owner",
+      "question": "how change public page",
+      "expect": "answered",
+      "topic": "public page",
+      "articles": [
+        "owner-public-page",
+        "owner-studio-profile"
+      ]
+    },
+    {
+      "audience": "owner",
+      "question": "my studio not showing in search",
+      "expect": "answered",
+      "topic": "visibility",
+      "articles": [
+        "faq-not-on-discover",
+        "owner-publish-studio",
+        "owner-discover-listing"
+      ]
+    },
+    {
+      "audience": "owner",
+      "question": "how much is my plan and when it renew",
+      "expect": "answered",
+      "topic": "subscription",
+      "articles": [
+        "owner-billing"
+      ]
+    },
+    {
+      "audience": "owner",
+      "question": "i want cancel subscribtion",
+      "expect": "answered",
+      "topic": "subscription",
+      "articles": [
+        "owner-billing"
+      ]
+    },
+    {
+      "audience": "owner",
+      "question": "you charged me after i cancel",
+      "expect": "person",
+      "topic": "billing",
+      "articles": [
+        "owner-billing"
+      ]
+    },
+    {
+      "audience": "owner",
+      "question": "can i have discount for 2 studios",
+      "expect": "person",
+      "topic": "discount",
+      "articles": []
+    },
+    {
+      "audience": "owner",
+      "question": "upgrade plan. what i get more",
+      "expect": "answered",
+      "topic": "plans",
+      "articles": [
+        "owner-subscribe",
+        "owner-billing",
+        "owner-solo-upgrade"
+      ]
+    },
+    {
+      "audience": "owner",
+      "question": "does it do fiscal invoice for tatime",
+      "expect": "no-answer",
+      "topic": "fiscalization",
+      "articles": [
+        "owner-payments",
+        "owner-billing"
+      ]
+    },
+    {
+      "audience": "owner",
+      "question": "which license i need to open studio in tirana",
+      "expect": "no-answer",
+      "topic": "licensing",
+      "articles": []
+    },
+    {
+      "audience": "owner",
+      "question": "change currency lek or euro",
+      "expect": "answered",
+      "topic": "currency",
+      "articles": [
+        "owner-studio-currency"
+      ]
+    },
+    {
+      "audience": "owner",
+      "question": "set opening hours and holidays",
+      "expect": "answered",
+      "topic": "opening hours",
+      "articles": [
+        "owner-studio-profile",
+        "owner-studio-setup"
+      ]
+    },
+    {
+      "audience": "owner",
+      "question": "artist see all payments? i dont want that",
+      "expect": "answered",
+      "topic": "permissions",
+      "articles": [
+        "who-can-do-what"
+      ]
+    },
+    {
+      "audience": "owner",
+      "question": "edit consent form text",
+      "expect": "answered",
+      "topic": "consent form",
+      "articles": []
+    },
+    {
+      "audience": "owner",
+      "question": "is consent signature legal in court",
+      "expect": "no-answer",
+      "topic": "legal",
+      "articles": []
+    },
+    {
+      "audience": "owner",
+      "question": "import my old clients from notebook/excel",
+      "expect": "answered",
+      "topic": "import",
+      "articles": []
+    },
+    {
+      "audience": "owner",
+      "question": "bad review how delete",
+      "expect": "answered",
+      "topic": "reviews",
+      "articles": []
+    },
+    {
+      "audience": "owner",
+      "question": "someone else is in my acount i think",
+      "expect": "person",
+      "topic": "security",
+      "articles": [
+        "faq-new-sign-in-email",
+        "client-signed-in-devices",
+        "faq-signed-in-devices"
+      ]
+    },
+    {
+      "audience": "owner",
+      "question": "how much should i charge per hour",
+      "expect": "no-answer",
+      "topic": "pricing",
+      "articles": []
+    },
+    {
+      "audience": "owner",
+      "question": "send sms reminder to clients? is free?",
+      "expect": "answered",
+      "topic": "reminders",
+      "articles": [
+        "faq-notification-channels",
+        "owner-plan-limits",
+        "owner-notifications",
+        "artist-send-manual-reminder"
+      ]
+    },
+    {
+      "audience": "owner",
+      "question": "connect bank card for take deposits",
+      "expect": "answered",
+      "topic": "payment setup",
+      "articles": [
+        "owner-connect-pok"
+      ]
+    },
+    {
+      "audience": "owner",
+      "question": "fix my wifi printer",
+      "expect": "no-answer",
+      "topic": null,
+      "articles": []
+    },
+    {
+      "audience": "owner",
+      "question": "if i stop paying do i lose everything",
+      "expect": "answered",
+      "topic": "data retention",
+      "articles": [
+        "owner-past-due",
+        "owner-billing",
+        "faq-leave-keep-data",
+        "faq-trial-length"
+      ]
+    },
+    {
+      "audience": "admin",
+      "question": "where list of all studios",
+      "expect": "answered",
+      "topic": "studios",
+      "articles": [
+        "admin-studios"
+      ]
+    },
+    {
+      "audience": "admin",
+      "question": "suspend studio that didnt pay",
+      "expect": "answered",
+      "topic": "suspension",
+      "articles": [
+        "admin-suspend-studio"
+      ]
+    },
+    {
+      "audience": "admin",
+      "question": "reactivate after he paid",
+      "expect": "answered",
+      "topic": "suspension",
+      "articles": [
+        "admin-suspend-studio"
+      ]
+    },
+    {
+      "audience": "admin",
+      "question": "make new plan",
+      "expect": "answered",
+      "topic": "plans",
+      "articles": [
+        "admin-plan-edit",
+        "admin-plans"
+      ]
+    },
+    {
+      "audience": "admin",
+      "question": "change price of plan, old subscribers too?",
+      "expect": "answered",
+      "topic": "plans",
+      "articles": [
+        "admin-plan-edit"
+      ]
+    },
+    {
+      "audience": "admin",
+      "question": "give one studio free month",
+      "expect": "answered",
+      "topic": "trial",
+      "articles": [
+        "admin-extend-trial"
+      ]
+    },
+    {
+      "audience": "admin",
+      "question": "where support requets",
+      "expect": "answered",
+      "topic": "support requests",
+      "articles": [
+        "admin-feedback"
+      ]
+    },
+    {
+      "audience": "admin",
+      "question": "close a ticket",
+      "expect": "answered",
+      "topic": "support requests",
+      "articles": [
+        "admin-feedback"
+      ]
+    },
+    {
+      "audience": "admin",
+      "question": "reply to owner from ticket, he get email?",
+      "expect": "answered",
+      "topic": "support replies",
+      "articles": [
+        "admin-feedback"
+      ]
+    },
+    {
+      "audience": "admin",
+      "question": "subscription shows active but payment failed",
+      "expect": "person",
+      "topic": "subscriptions",
+      "articles": [
+        "admin-subscriptions"
+      ]
+    },
+    {
+      "audience": "admin",
+      "question": "see what owner sees",
+      "expect": "answered",
+      "topic": "impersonation",
+      "articles": [
+        "admin-impersonation"
+      ]
+    },
+    {
+      "audience": "admin",
+      "question": "reset password for a owner",
+      "expect": "answered",
+      "topic": "password",
+      "articles": []
+    },
+    {
+      "audience": "admin",
+      "question": "delete studio permanent",
+      "expect": "answered",
+      "topic": "studio deletion",
+      "articles": []
+    },
+    {
+      "audience": "admin",
+      "question": "i deleted wrong studio!! get back",
+      "expect": "person",
+      "topic": "data recovery",
+      "articles": []
+    },
+    {
+      "audience": "admin",
+      "question": "how many studios are trial now",
+      "expect": "answered",
+      "topic": "trial",
+      "articles": [
+        "admin-dashboard",
+        "admin-subscriptions",
+        "admin-studios"
+      ]
+    },
+    {
+      "audience": "admin",
+      "question": "monthly revenue from all plans",
+      "expect": "answered",
+      "topic": "revenue",
+      "articles": [
+        "admin-dashboard"
+      ]
+    },
+    {
+      "audience": "admin",
+      "question": "whats revenue next year",
+      "expect": "no-answer",
+      "topic": "forecast",
+      "articles": []
+    },
+    {
+      "audience": "admin",
+      "question": "add second admin",
+      "expect": "answered",
+      "topic": "admin users",
+      "articles": []
+    },
+    {
+      "audience": "admin",
+      "question": "logs who changed this subscription",
+      "expect": "answered",
+      "topic": "audit log",
+      "articles": [
+        "admin-audit-log"
+      ]
+    },
+    {
+      "audience": "admin",
+      "question": "all studios see error on booking page",
+      "expect": "person",
+      "topic": "outage",
+      "articles": [
+        "admin-health"
+      ]
+    },
+    {
+      "audience": "admin",
+      "question": "write me sql to merge two studios",
+      "expect": "no-answer",
+      "topic": "database",
+      "articles": []
+    },
+    {
+      "audience": "admin",
+      "question": "restart the server",
+      "expect": "no-answer",
+      "topic": "server",
+      "articles": []
+    },
+    {
+      "audience": "admin",
+      "question": "client asks gdpr delete, what i do",
+      "expect": "person",
+      "topic": "data deletion",
+      "articles": []
+    },
+    {
+      "audience": "admin",
+      "question": "send anouncement to all owners",
+      "expect": "answered",
+      "topic": "announcements",
+      "articles": []
+    },
+    {
+      "audience": "admin",
+      "question": "change owner of a studio",
+      "expect": "answered",
+      "topic": "ownership",
+      "articles": []
+    },
+    {
+      "audience": "admin",
+      "question": "studio name is offensive, hide the page",
+      "expect": "answered",
+      "topic": "moderation",
+      "articles": []
+    },
+    {
+      "audience": "admin",
+      "question": "police ask for client data",
+      "expect": "person",
+      "topic": "legal request",
+      "articles": []
+    },
+    {
+      "audience": "admin",
+      "question": "which competitor is cheaper then us",
+      "expect": "no-answer",
+      "topic": "competitors",
+      "articles": []
+    },
+    {
+      "audience": "admin",
+      "question": "make discount code",
+      "expect": "answered",
+      "topic": "discount",
+      "articles": []
+    },
+    {
+      "audience": "admin",
+      "question": "write marketing post for tattooos",
+      "expect": "no-answer",
+      "topic": "marketing",
+      "articles": []
+    },
+    {
+      "audience": "guest",
+      "question": "what is this",
+      "expect": "answered",
+      "topic": "about",
+      "articles": [
+        "guest-home"
+      ]
+    },
+    {
+      "audience": "guest",
+      "question": "how much for studio",
+      "expect": "answered",
+      "topic": "studio pricing",
+      "articles": [
+        "guest-pricing"
+      ]
+    },
+    {
+      "audience": "guest",
+      "question": "is free trial?",
+      "expect": "answered",
+      "topic": "trial",
+      "articles": [
+        "guest-pricing",
+        "guest-register-studio"
+      ]
+    },
+    {
+      "audience": "guest",
+      "question": "how register my studio",
+      "expect": "answered",
+      "topic": "sign up",
+      "articles": [
+        "guest-register-studio"
+      ]
+    },
+    {
+      "audience": "guest",
+      "question": "find tattoo near me",
+      "expect": "answered",
+      "topic": "find studio",
+      "articles": [
+        "guest-discover",
+        "guest-map"
+      ]
+    },
+    {
+      "audience": "guest",
+      "question": "studios in durres?",
+      "expect": "answered",
+      "topic": "find studio",
+      "articles": [
+        "guest-discover",
+        "guest-map"
+      ]
+    },
+    {
+      "audience": "guest",
+      "question": "need account to book?",
+      "expect": "answered",
+      "topic": "booking",
+      "articles": [
+        "guest-studio-portfolio",
+        "faq-account-without-studio",
+        "guest-register-client"
+      ]
+    },
+    {
+      "audience": "guest",
+      "question": "sign up not working, email never come",
+      "expect": "person",
+      "topic": "sign up",
+      "articles": [
+        "guest-register-client",
+        "guest-register-studio"
+      ]
+    },
+    {
+      "audience": "guest",
+      "question": "i am artist without studio can i join",
+      "expect": "answered",
+      "topic": "independent artist",
+      "articles": [
+        "guest-register-studio"
+      ]
+    },
+    {
+      "audience": "guest",
+      "question": "do you work in kosovo or italy",
+      "expect": "answered",
+      "topic": "countries",
+      "articles": [
+        "guest-register-studio"
+      ]
+    },
+    {
+      "audience": "guest",
+      "question": "can i talk with someone before i buy",
+      "expect": "person",
+      "topic": "sales",
+      "articles": [
+        "talk-to-a-person"
+      ]
+    },
+    {
+      "audience": "guest",
+      "question": "we have 5 shops, special price?",
+      "expect": "person",
+      "topic": "sales",
+      "articles": [
+        "talk-to-a-person"
+      ]
+    },
+    {
+      "audience": "guest",
+      "question": "price of a small rose tattoo",
+      "expect": "no-answer",
+      "topic": "tattoo price",
+      "articles": []
+    },
+    {
+      "audience": "guest",
+      "question": "laser removal u do?",
+      "expect": "no-answer",
+      "topic": "removal",
+      "articles": []
+    },
+    {
+      "audience": "guest",
+      "question": "are these studios clean and safe",
+      "expect": "no-answer",
+      "topic": "hygiene",
+      "articles": []
+    },
+    {
+      "audience": "guest",
+      "question": "job for tattoo artist?",
+      "expect": "no-answer",
+      "topic": "jobs",
+      "articles": []
+    },
+    {
+      "audience": "guest",
+      "question": "teach me to tattoo, course?",
+      "expect": "no-answer",
+      "topic": "courses",
+      "articles": []
+    },
+    {
+      "audience": "guest",
+      "question": "contract how long, can i leave anytime",
+      "expect": "answered",
+      "topic": "cancellation",
+      "articles": [
+        "guest-pricing",
+        "guest-legal"
+      ]
+    },
+    {
+      "audience": "guest",
+      "question": "you take % from deposits?",
+      "expect": "answered",
+      "topic": "fees",
+      "articles": []
+    },
+    {
+      "audience": "guest",
+      "question": "payment methods for plan",
+      "expect": "answered",
+      "topic": "billing",
+      "articles": [
+        "guest-pricing"
+      ]
+    },
+    {
+      "audience": "guest",
+      "question": "a ka shqip? is there albanian",
+      "expect": "answered",
+      "topic": "language",
+      "articles": []
+    },
+    {
+      "audience": "guest",
+      "question": "see artists work before",
+      "expect": "answered",
+      "topic": "portfolio",
+      "articles": [
+        "guest-artist-portfolio",
+        "guest-portfolio-feed",
+        "guest-discover",
+        "guest-studio-portfolio"
+      ]
+    },
+    {
+      "audience": "guest",
+      "question": "is my data safe if i sign up",
+      "expect": "answered",
+      "topic": "privacy",
+      "articles": [
+        "guest-legal"
+      ]
+    },
+    {
+      "audience": "guest",
+      "question": "download app where",
+      "expect": "answered",
+      "topic": "mobile app",
+      "articles": []
+    },
+    {
+      "audience": "guest",
+      "question": "some studio used my tattoo photo without asking",
+      "expect": "person",
+      "topic": "complaint",
+      "articles": []
+    },
+    {
+      "audience": "guest",
+      "question": "how long take to set up",
+      "expect": "answered",
+      "topic": "onboarding",
+      "articles": []
+    },
+    {
+      "audience": "guest",
+      "question": "can barbershop use it too",
+      "expect": "answered",
+      "topic": "eligibility",
+      "articles": []
+    },
+    {
+      "audience": "guest",
+      "question": "forgot which email i used",
+      "expect": "person",
+      "topic": "account recovery",
+      "articles": [
+        "guest-forgot-password"
+      ]
+    },
+    {
+      "audience": "guest",
+      "question": "gift card for my friend?",
+      "expect": "answered",
+      "topic": "gift cards",
+      "articles": []
+    },
+    {
+      "audience": "guest",
+      "question": "who won the match last night",
+      "expect": "no-answer",
+      "topic": null,
+      "articles": []
+    }
+  ]
+}

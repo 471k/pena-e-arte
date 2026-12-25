@@ -5,7 +5,7 @@ title: "Read feedback submitted by owners"
 topic: "Support"
 audiences: ["admin"]
 route: "/platform/feedback"
-keywords: ["bug reports", "feature requests", "inbox", "support requests", "triage", "needs action", "assign", "read a chat", "visitor request"]
+keywords: ["bug reports", "feature requests", "inbox", "support requests", "triage", "needs action", "assign", "read a chat", "visitor request", "tickets", "helpdesk", "answer users", "reply to owner", "messages from users", "user suggestions", "bug list"]
 related: ["admin-support-figures"]
 status: published
 suggested: true

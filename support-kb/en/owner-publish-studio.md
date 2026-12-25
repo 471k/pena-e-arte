@@ -5,7 +5,7 @@ title: "Publish your studio on the Map and in Discover"
 topic: "Your public page"
 audiences: ["owner"]
 route: "/studios/me?section=profile"
-keywords: ["publish", "unpublished", "not on map", "studio map", "discover", "isPublished", "visibility", "location"]
+keywords: ["publish", "unpublished", "not on map", "studio map", "discover", "isPublished", "visibility", "location", "go live", "clients can't find us", "studio not showing up", "missing from map", "studio is invisible", "add my city"]
 related: ["owner-solo-studio", "owner-studio-profile", "owner-discover-listing"]
 status: published
 suggested: true

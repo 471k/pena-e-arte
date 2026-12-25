@@ -3,6 +3,7 @@ id: faq-portable-profile
 type: faq
 title: "Can a new studio see my tattoo history from another studio?"
 audiences: ["client"]
+keywords: ["old tattoos visible", "privacy between shops", "hide my past work", "share my records", "can others see my info", "moving to another salon"]
 related: ["client-profile"]
 status: published
 ---

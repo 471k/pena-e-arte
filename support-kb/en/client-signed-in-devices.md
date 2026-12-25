@@ -5,7 +5,7 @@ title: "See and sign out your devices"
 topic: "Your account"
 audiences: ["client", "artist", "owner", "admin"]
 route: "/account/devices"
-keywords: ["devices", "sessions", "signed in", "sign out everywhere", "log out other devices", "account security", "new sign-in email", "sign-in alert"]
+keywords: ["devices", "sessions", "signed in", "sign out everywhere", "log out other devices", "account security", "new sign-in email", "sign-in alert", "hacked", "someone using my account", "lost my phone", "stolen laptop", "still logged in", "friend's computer", "logout everywhere", "unknown login"]
 related: ["client-change-password"]
 status: published
 ---

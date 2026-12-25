@@ -5,10 +5,10 @@ title: "Manage your service catalog"
 topic: "Payments and deposits"
 audiences: ["owner"]
 route: "/services"
-keywords: ["service catalog", "services", "session duration", "service deposit", "new tattoo session", "touch-up", "consultation", "booking service"]
+keywords: ["service catalog", "services", "session duration", "service deposit", "new tattoo session", "touch-up", "consultation", "booking service", "price list", "edit prices", "what we offer", "remove a service", "change how long", "types of tattoo"]
 related: ["owner-service-create", "owner-deposit-rules", "client-book-appointment"]
 status: published
-targets: ["add-service"]
+targets: ["new-service"]
 ---
 
 ## Summary

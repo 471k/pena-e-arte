@@ -5,7 +5,7 @@ title: "Find your submitted intake forms"
 topic: "Forms"
 audiences: ["client"]
 route: "/forms/intake"
-keywords: ["intake history", "draft form", "submitted"]
+keywords: ["intake history", "draft form", "submitted", "my questionnaire", "did my form send", "what i filled in", "check my answers", "sent health forms", "unfinished form"]
 related: ["client-intake-submit"]
 manualIds: ["client-intake-detail"]
 status: published

@@ -5,7 +5,7 @@ title: "Confirm your email address"
 topic: "Your account"
 audiences: ["client"]
 route: "/verify-email"
-keywords: ["email verification", "confirm email", "verify email", "not confirmed yet", "send the link again", "bookings missing"]
+keywords: ["email verification", "confirm email", "verify email", "not confirmed yet", "send the link again", "bookings missing", "activation link", "verification mail", "activate my account", "didn't get confirmation mail", "link expired", "old appointments not showing", "resend code"]
 status: published
 ---
 

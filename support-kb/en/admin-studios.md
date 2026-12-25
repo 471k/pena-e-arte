@@ -5,7 +5,7 @@ title: "Oversee all studios"
 topic: "Studios and subscriptions"
 audiences: ["admin"]
 route: "/platform/studios"
-keywords: ["studio list", "manage studios", "pages", "next page"]
+keywords: ["studio list", "manage studios", "pages", "next page", "all shops", "find a shop", "look up salon", "directory", "registered businesses", "every tattoo shop"]
 status: published
 suggested: true
 ---

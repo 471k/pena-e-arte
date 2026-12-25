@@ -5,7 +5,7 @@ title: "After you book as a guest"
 topic: "Booking and appointments"
 audiences: ["client"]
 route: "/book"
-keywords: ["guest checkout", "no account", "set password", "password reset", "verify email", "manage booking", "forgot password", "guest booking"]
+keywords: ["guest checkout", "no account", "set password", "password reset", "verify email", "manage booking", "forgot password", "guest booking", "booked without registering", "what happens after booking", "booked without signing up", "no confirmation email", "activation link", "where is my request"]
 related: ["client-book-appointment"]
 status: published
 ---

@@ -29,7 +29,7 @@ const HOW_TO = reply({
     { kind: "steps", items: [[span("Open "), span("Clients", true, "/clients"), span(".")], [span("Pick "), span("New Client", true), span(".")], [span("Fill in the name and save.")]] },
     { kind: "paragraph", items: [[span("Want me to show you where it is?")]] },
   ],
-  sources: [{ articleId: "owner-clients-list", title: "Manage your clients" }], suggestedRoute: "/clients", suggestedTarget: "add-client",
+  sources: [{ articleId: "owner-clients-list", title: "Manage your clients" }], suggestedRoute: "/clients", suggestedTarget: "new-client",
 });
 const NO_ANSWER = reply({
   id: "m2", outcome: "no-answer", reply: "noAnswer", handoff: true,
@@ -92,9 +92,10 @@ test("asks, reads, opens the article, is shown the place, votes and reaches a pe
 
   await chat.getByRole("button", { name: "Show me" }).click();
   await expect(page).toHaveURL(/\/clients$/);
-  const target = page.locator('[data-support-target="add-client"]');
+  const target = page.locator('[data-support-target="new-client"]');
   await expect(target).toHaveAttribute("data-support-shown", "");
-  expect(await target.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe("solid");
+  // Asked until it holds: an empty list swaps this button for another one once it has loaded, and the outline follows it.
+  await expect(target).toHaveCSS("outline-style", "solid");
   await expect(target).not.toHaveAttribute("data-support-shown", { timeout: 9_000 });
 
   // The window lay over the button it showed, so it stepped aside. The chat is as it was.
@@ -134,6 +135,53 @@ test("with the keyboard only", async ({ page }) => {
   await expect(chat).toHaveCount(0);
 });
 
+/** Tab, or Shift+Tab, until the control has the focus: what somebody without a mouse does. */
+async function tabTo(page: Page, control: Locator, key: "Tab" | "Shift+Tab" = "Tab"): Promise<void> {
+  for (let i = 0; i < 40; i++) {
+    if (await control.evaluate((el) => el === document.activeElement).catch(() => false)) return;
+    await page.keyboard.press(key);
+  }
+  await expect(control, "reached with the keyboard").toBeFocused();
+}
+
+test("the whole way with the keyboard only: the button, a question, a person, and back", async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
+  await prepare(page, { answers: [NO_ANSWER] });
+  const sent: unknown[] = [];
+  await page.route("**/api/v1/feedback/mine*", (route) => route.fulfill(json([])));
+  await page.route("**/api/v1/support/requests", (route) => {
+    sent.push(route.request().postDataJSON());
+    return route.fulfill(json({ id: "1a2b3c4d-0000-4000-8000-000000000000", reference: "SR-1A2B3C4D", routedTo: "PlatformAdmin" }, 201));
+  });
+  await signIn(page);
+  await page.goto("/payments");
+  const button = page.getByRole("button", { name: "Open help" });
+  await expect(button).toBeVisible();
+  await tabTo(page, button, "Shift+Tab");
+  await page.keyboard.press("Enter");
+  await expect(box(page)).toBeFocused();
+
+  await page.keyboard.type("what colour is the moon");
+  await page.keyboard.press("Enter");
+  const pass = chatWindow(page).getByRole("button", { name: "Send it to a person" });
+  await expect(pass).toBeVisible();
+  await tabTo(page, pass, "Shift+Tab");
+  await page.keyboard.press("Enter");
+
+  const form = page.getByRole("dialog", { name: "Talk to a person" });
+  await expect(form.getByLabel("Message")).toHaveValue("what colour is the moon");
+  await tabTo(page, form.getByLabel("What's it about?"));
+  await page.keyboard.type("Something else");
+  await tabTo(page, form.getByRole("button", { name: "Send message" }));
+  await page.keyboard.press("Enter");
+  await expect(form.getByText(/^Sent\./)).toBeVisible();
+  expect(sent).toHaveLength(1);
+
+  await page.keyboard.press("Escape");
+  await expect(form).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Open help" })).toBeFocused();
+});
+
 test("on a phone the chat fills the screen, leaves room for the box, and Show me closes it first", async ({ page }) => {
   await page.setViewportSize(PHONE);
   await prepare(page);
@@ -146,7 +194,7 @@ test("on a phone the chat fills the screen, leaves room for the box, and Show me
   expect(send.y + send.height).toBeLessThanOrEqual(PHONE.height);
   await chat.getByRole("button", { name: "Show me" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.locator('[data-support-target="add-client"]')).toHaveAttribute("data-support-shown", "");
+  await expect(page.locator('[data-support-target="new-client"]')).toHaveAttribute("data-support-shown", "");
 });
 
 test("a hostile answer does nothing and stays inside the window", async ({ page }) => {
