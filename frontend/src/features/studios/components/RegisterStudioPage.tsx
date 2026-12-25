@@ -57,7 +57,7 @@ export function RegisterStudioPage() {
   const { step } = studioSignUp;
 
   return (
-    <div className="@container flex min-h-screen flex-col bg-background text-foreground">
+    <div className="@container flex min-h-screen flex-col bg-background text-foreground pb-[var(--cookie-bar-h,0px)]">
       <GuestAuthHeader />
 
       {/* The page's side padding is px, not rem, so at 200% text it does not double and squeeze the form on a 320px phone. */}

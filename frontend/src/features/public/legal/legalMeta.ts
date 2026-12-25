@@ -12,4 +12,7 @@ export const LEGAL_VERSION_HISTORY: ReadonlyArray<{ version: string; lastUpdated
 
 export const LEGAL_VERSION = "2";
 export const LEGAL_LAST_UPDATED = "16 December 2026";
+/** The Privacy Policy's own date, from the day its Meta (advertising) texts were published (META-PIXEL). Null until then:
+ *  the page shows LEGAL_LAST_UPDATED like the other three. The Terms keep theirs (Legal, 24 Dec 2026). */
+export const PRIVACY_LAST_UPDATED: string | null = null;
 export const LEGAL_CONTACT_EMAIL = "support@tattooos.co";

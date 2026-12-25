@@ -32,7 +32,7 @@ export function AccountPageLayout({ title, intro, art, children }: AccountPageLa
   }, [title]);
 
   return (
-    <div className="@container flex min-h-screen flex-col bg-background text-foreground">
+    <div className="@container flex min-h-screen flex-col bg-background text-foreground pb-[var(--cookie-bar-h,0px)]">
       <SkipToContent />
       <GuestAuthHeader />
       <main id={MAIN_CONTENT_ID} tabIndex={-1} className={`${CONTAINER} flex flex-1 gap-20 pt-8 pb-10 focus:outline-hidden min-[900px]:pt-12`}>

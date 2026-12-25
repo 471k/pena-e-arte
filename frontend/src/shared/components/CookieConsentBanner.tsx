@@ -1,8 +1,11 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactElement } from "react";
 import { Cookie } from "lucide-react";
+import { saveAdChoice, useAdChoice, type AdChoice } from "@/shared/ads/adConsent";
+import { adPixelId } from "@/shared/ads/adPixelId";
+import { closeCookieSettings, useCookieSettingsOpener } from "@/shared/ads/cookieSettings";
 import { Button } from "@/shared/components/ui/button";
 import { usePublishedHeight } from "@/shared/hooks/usePublishedHeight";
-import { COOKIE_NOTICE_ACCEPTED_EVENT, COOKIE_NOTICE_KEY } from "@/shared/utils/cookieNotice";
+import { acceptCookieNotice, COOKIE_BAR_HEIGHT_VAR, COOKIE_NOTICE_KEY } from "@/shared/utils/cookieNotice";
 
 /** Whether to leave the bar away. What may only happen after a yes asks hasAcceptedCookieNotice (cookieNotice.ts) instead. */
 function hasConsented(): boolean {
@@ -13,11 +16,17 @@ function hasConsented(): boolean {
   }
 }
 
-/** The bar's measured height while it shows. The signed-in layouts' content areas pad by it, and the bars fixed to
- *  the bottom (the public pages' QuickBookBar, the plan editor's mobile actions) sit on top of the notice by it. */
-export const COOKIE_BAR_HEIGHT_VAR = "--cookie-bar-h";
+/**
+ * With Meta's pixel, the real choice between essential and ad cookies (AdCookieNotice). Without it, or on a studio's own
+ * website (/embed, where our ads are no business of the visitor), the plain notice: then we set essential cookies only.
+ */
+export function CookieConsentBanner(): ReactElement {
+  // Read once is enough: the embed page never leads anywhere inside the app.
+  const isEmbed: boolean = /^\/embed(\/|$)/i.test(window.location.pathname);
+  return adPixelId() && !isEmbed ? <AdCookieNotice /> : <EssentialCookieNotice />;
+}
 
-export function CookieConsentBanner() {
+function EssentialCookieNotice(): ReactElement | null {
   const [visible, setVisible] = useState(() => !hasConsented());
   const barRef = useRef<HTMLDivElement>(null);
 
@@ -28,13 +37,8 @@ export function CookieConsentBanner() {
   usePublishedHeight(barRef, COOKIE_BAR_HEIGHT_VAR, visible);
 
   function accept() {
-    try {
-      localStorage.setItem(COOKIE_NOTICE_KEY, "accepted");
-    } catch {
-      // ignore — banner will simply reappear next visit
-    }
+    acceptCookieNotice();
     setVisible(false);
-    window.dispatchEvent(new Event(COOKIE_NOTICE_ACCEPTED_EVENT));
   }
 
   if (!visible) return null;
@@ -65,16 +69,79 @@ export function CookieConsentBanner() {
             Privacy Policy
           </a>{" "}
           for details.
-          {/* NOTE: TattooOS currently sets NO non-essential (analytics/marketing) cookies,
-              so an accept-all banner is accurate today. If any analytics or marketing cookie
-              is ever added, this banner MUST gain a real category-level opt-in (essential vs.
-              analytics vs. marketing) at that point — do not add categories before then. */}
+          {/* Accurate because this notice shows only where the site sets no other cookies. Where it has Meta's,
+              AdCookieNotice asks: that is the real opt-in this comment used to call for (META-PIXEL). */}
         </p>
       </div>
       {/* A quiet button (D3): the bar is a notice, not the page's main action. Words unchanged. */}
       <Button size="sm" variant="outline" onClick={accept} className="shrink-0 self-end sm:self-auto">
         Got it
       </Button>
+    </div>
+  );
+}
+
+/**
+ * The cookie notice where the site has Meta's pixel (META-PIXEL): a real choice, asked until it is answered and again after
+ * 180 days. The words are Legal's (24 Dec 2026), one for one. Both answers look the same and there is no ✕, because closing
+ * it without an answer would be a third, unclear one. "Cookie settings" in the footer opens it again.
+ */
+function AdCookieNotice(): ReactElement | null {
+  const choice = useAdChoice();
+  const opener = useCookieSettingsOpener();
+  const bar = useRef<HTMLDivElement>(null);
+  const isShown: boolean = choice === null || opener !== null;
+  usePublishedHeight(bar, COOKIE_BAR_HEIGHT_VAR, isShown);
+
+  // Acceptable useEffect: focus, not data. Only when someone asked for it; on a first visit the page keeps the focus.
+  useEffect(() => {
+    if (opener) bar.current?.focus();
+  }, [opener]);
+
+  if (!isShown) return null;
+
+  function choose(next: AdChoice): void {
+    saveAdChoice(next);
+    acceptCookieNotice(); // either answer accepts the essential cookies, which the help window's chat waits for
+    closeCookieSettings();
+  }
+
+  function handleKeyDown(event: KeyboardEvent): void {
+    if (event.key === "Escape") closeCookieSettings();
+  }
+
+  return (
+    <div
+      ref={bar}
+      role="region"
+      aria-label="Cookie consent"
+      data-cookie-banner="" // index.css gives it the page's palette by this
+      tabIndex={-1}
+      onKeyDown={handleKeyDown}
+      className="fixed bottom-0 inset-x-0 z-50 max-h-[85dvh] overflow-y-auto border-t bg-background/95 backdrop-blur px-4 py-3
+                 flex flex-col gap-3 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring
+                 md:flex-row md:items-center md:justify-between md:gap-6"
+    >
+      <div className="flex items-start gap-2 max-w-3xl text-xs text-muted-foreground">
+        <Cookie className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+        <div className="min-w-0 space-y-1">
+          <p>
+            We use essential cookies to keep you signed in and remember your preferences. If you agree, we also use Meta’s
+            cookies to see whether our ads bring studios here. See our{" "}
+            {/* A plain link: the notice stands outside the router. */}
+            <a href="/privacy" className="underline underline-offset-2 hover:text-foreground">Privacy Policy</a>.
+          </p>
+          {opener && <p className="font-medium text-foreground">Ad cookies are {choice === "allow" ? "allowed" : "off"} now.</p>}
+        </div>
+      </div>
+      {/* A grid, so both are the same size also where one label needs two lines (M7). */}
+      <div className="grid auto-rows-fr grid-cols-[repeat(auto-fit,minmax(min(10rem,100%),1fr))] gap-2 md:shrink-0 md:grid-cols-2">
+        {([["allow", "Allow ad cookies"], ["essential", "Essential only"]] as const).map(([answer, label]) => (
+          <Button key={answer} variant="outline" wrapLabel className="h-full min-h-11" onClick={() => choose(answer)}>
+            {label}
+          </Button>
+        ))}
+      </div>
     </div>
   );
 }

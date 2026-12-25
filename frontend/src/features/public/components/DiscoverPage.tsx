@@ -305,7 +305,7 @@ export function DiscoverPage(): ReactElement {
 
   // ── Render ────────────────────────────────────────────────────────────────
   return (
-    <div className="@container min-h-screen bg-background flex flex-col">
+    <div className="@container min-h-screen bg-background flex flex-col pb-[var(--cookie-bar-h,0px)]">
       <DiscoverMeta />
 
       {/* ── Sticky header ───────────────────────────────────────────────── */}

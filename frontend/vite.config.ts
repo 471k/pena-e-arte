@@ -5,6 +5,8 @@ import { defineConfig } from "vitest/config";
 import { appVersionPlugin } from "./scripts/app-version-plugin.ts";
 
 export default defineConfig({
+  // A second dev server beside the first one needs its own cache, or the two rewrite each other's (playwright.config.ts).
+  cacheDir: process.env.VITE_CACHE_DIR ?? "node_modules/.vite",
   // appVersionPlugin: bakes the build's commit id and build id (a hash of the built files, REL2) into the bundle
   // and writes the same two to /version.json, so an open tab can tell that a newer version is live (REL1). "" and
   // no file without APP_COMMIT_SHA.
