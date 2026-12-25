@@ -5,7 +5,7 @@ title: "Using the assistant"
 topic: "Getting around"
 audiences: ["guest", "client", "artist", "owner", "admin"]
 keywords: ["assistant", "ai", "chat", "bot", "chatbot", "ask a question", "robot", "help chat", "show me", "deleted after 7 days"]
-related: ["navigation-sidebar", "choose-light-or-dark"]
+related: ["talk-to-a-person", "navigation-sidebar"]
 status: draft
 ---
 

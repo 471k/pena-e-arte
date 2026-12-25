@@ -6,7 +6,9 @@ using Pena_e_Arte.Application.Files;
 using Pena_e_Arte.Application.Messaging.Commands;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Responses;
+using Pena_e_Arte.Domain.Constants;
 using Pena_e_Arte.Domain.Entities;
+using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
 
@@ -120,8 +122,31 @@ public class ExportMyDataHandler(IAppDbContext db, ICurrentUser currentUser, IR2
                 conversationsByStudio[client.StudioId].ToList()));
         }
 
-        return new ClientDataExportResponse(FileNote, sections, await ReadAssistantChatsAsync(ct));
+        return new ClientDataExportResponse(FileNote, sections, await ReadAssistantChatsAsync(ct), await ReadSupportRequestsAsync(ct));
     }
+
+    /// <summary>The caller's support requests as a client (SUPPORT-ASSISTANT 17.1), newest first: by their own user id, in every
+    /// studio and without one. What they wrote as an artist or an owner belongs to that work. AdminNote is never read.</summary>
+    private async Task<List<ClientDataExportSupportRequest>> ReadSupportRequestsAsync(CancellationToken ct)
+    {
+        Guid me = currentUser.UserId;
+        List<FeedbackReport> requests = await db.FeedbackReports.AsNoTracking()
+            .Include(r => r.Messages)
+            .Where(r => r.SubmitterUserId == me && r.SubmitterRole == "client" && r.Type == FeedbackType.SupportRequest)
+            .OrderByDescending(r => r.CreatedAt)
+            .ToListAsync(ct);
+        return requests
+            .Select(r => new ClientDataExportSupportRequest(
+                SupportReference.For(r.Id), r.CreatedAt, r.RoutedTo == SupportRoute.StudioOwner ? r.StudioName : Team,
+                r.Status.ToString(), r.Body, r2.GetReadUrls(r.AttachmentUrls),
+                r.Messages.OrderBy(m => m.CreatedAt)
+                    .Select(m => new ClientDataExportSupportReply(
+                        m.CreatedAt, m.AuthorUserId == me ? "you" : m.AuthorRole == "admin" ? Team : "studio", m.Body))
+                    .ToList()))
+            .ToList();
+    }
+
+    private const string Team = "TattooOS team";
 
     /// <summary>The caller's chats with the assistant (SUPPORT-ASSISTANT): by their own user id, no studio involved.</summary>
     private async Task<List<ClientDataExportAssistantChat>> ReadAssistantChatsAsync(CancellationToken ct)

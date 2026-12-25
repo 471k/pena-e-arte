@@ -1,34 +1,62 @@
 using Microsoft.Extensions.Logging;
+using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Domain.Constants;
 using Pena_e_Arte.Domain.Entities;
+using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Interfaces;
 
 namespace Pena_e_Arte.Application.Feedback;
 
 /// <summary>
-/// Emails the TattooOS team about a new support request, in the shape of <c>ConductReportNotifier</c>: straight to
-/// <see cref="PlatformContacts.SupportEmail"/>, after the request is saved, and a failed email never fails the request.
+/// Saves a new support request and emails whoever reads it, the TattooOS team or the studio's owner, in the shape of
+/// <c>ConductReportNotifier</c>: after the request is saved, and a failed email never fails the request.
 /// </summary>
 internal static class SupportRequestNotifier
 {
-    /// <returns>Whether the email went out.</returns>
-    public static async Task<bool> TrySendNewRequestAsync(
-        INotificationService notifications, IAppSettings appSettings, FeedbackReport report, ILogger logger)
+    /// <param name="ownerEmail">The studio's owner. Used only when the request goes to them.</param>
+    public static async Task SaveAndTellReaderAsync(
+        IAppDbContext db, INotificationService notifications, IAppSettings appSettings, TimeProvider clock,
+        FeedbackReport report, string? ownerEmail, ILogger logger, CancellationToken ct)
     {
-        SupportRequestEmail email = SupportRequestEmails.NewRequest(
-            report.Id, report.SubmitterRole, report.StudioName, appSettings.BaseUrl);
+        // The time is saved with the request, so a reply written at once doesn't send a second email (SupportReplyEmailJob).
+        report.SetSupportEmailedAt(clock.GetUtcNow().UtcDateTime);
+        db.FeedbackReports.Add(report);
+        await db.SaveChangesAsync(ct);
+
+        if (await TrySendAsync(notifications, appSettings, report, ownerEmail, logger)) return;
+
+        // No email went out, so the requester's next reply may send one straight away. The request itself is saved: nothing
+        // here may fail it.
+        try
+        {
+            report.SetSupportEmailedAt(null);
+            await db.SaveChangesAsync(CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "New support request {FeedbackReportId}: the time of the failed email was not taken back", report.Id);
+        }
+    }
+
+    private static async Task<bool> TrySendAsync(
+        INotificationService notifications, IAppSettings appSettings, FeedbackReport report, string? ownerEmail, ILogger logger)
+    {
+        bool isForTheOwner = report.RoutedTo == SupportRoute.StudioOwner && !string.IsNullOrWhiteSpace(ownerEmail);
+        SupportRequestEmail email = isForTheOwner
+            ? SupportRequestEmails.NewRequestForOwner(report.Id, report.SubmitterRole, report.StudioName, appSettings.BaseUrl)
+            : SupportRequestEmails.NewRequest(report.Id, report.SubmitterRole, report.StudioName, appSettings.BaseUrl);
         try
         {
             // Not the request's token: the row is saved, so closing the page now must not lose the email.
             await notifications.SendEmailAsync(
-                PlatformContacts.SupportEmail, email.Subject, email.Body, CancellationToken.None);
+                isForTheOwner ? ownerEmail! : PlatformContacts.SupportEmail, email.Subject, email.Body, CancellationToken.None);
             return true;
         }
         catch (Exception ex)
         {
-            // No PII: ids only, never the role, the studio's name or the text.
-            logger.LogError(ex, "New support request {FeedbackReportId} (studio {StudioId}): the email to the team failed",
-                report.Id, report.StudioId);
+            // No PII: ids only, never the role, the studio's name, an address or the text.
+            logger.LogError(ex, "New support request {FeedbackReportId} (studio {StudioId}, for {SupportReader}): the email about it failed",
+                report.Id, report.StudioId, report.RoutedTo);
             return false;
         }
     }

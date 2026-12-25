@@ -71,6 +71,51 @@ public class SupportAssistantEndpointTests(DatabaseFixture fixture, RedisFixture
         await _model.DidNotReceiveWithAnyArgs().AskAsync(default!, default!);
     }
 
+    // SUPPORT-ASSISTANT 17.1: a person answers a request, so neither the assistant's switch nor its key matters.
+    [Theory]
+    [InlineData("false", "true", "", HttpStatusCode.Created)]
+    [InlineData("true", "true", "key", HttpStatusCode.Created)]
+    [InlineData("true", "false", "key", HttpStatusCode.NotFound)]
+    [InlineData("false", "false", "", HttpStatusCode.NotFound)]
+    public async Task ARequestToAPerson_WorksWithoutTheAssistant_AndForVisitorsWhereTheyAreOn(
+        string enabled, string guests, string key, HttpStatusCode visitorGets)
+    {
+        using IHost host = await BuildHostAsync(enabled, guests, key);
+        using HttpClient person = Client(host, "client");
+        using HttpClient visitor = Client(host);
+
+        (await person.PostAsJsonAsync("/api/v1/support/requests",
+            new SendSupportRequestRequest("Can a person help me?", "Other", "PlatformAdmin"))).StatusCode.Should().Be(HttpStatusCode.Created);
+        (await visitor.PostAsJsonAsync("/api/v1/support/guest/requests",
+            new SendGuestSupportRequestRequest("Can a person help me?", "visitor@example.test", true))).StatusCode.Should().Be(visitorGets);
+        (await visitor.PostAsJsonAsync("/api/v1/support/requests",
+            new SendSupportRequestRequest("Can a person help me?", "Other", "PlatformAdmin"))).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
+        JsonElement config = await JsonOf(await visitor.GetAsync("/api/v1/support/guest/config"));
+        config.GetProperty("guestRequestsEnabled").GetBoolean().Should().Be(visitorGets == HttpStatusCode.Created);
+    }
+
+    [Fact]
+    public async Task AVisitor_NeedsTheConsent_AndCantNameSomeoneElsesChat()
+    {
+        using IHost host = await BuildHostAsync();
+        using HttpClient visitor = Client(host);
+        using HttpClient other = Client(host);
+        const string path = "/api/v1/support/guest/requests";
+        const string text = "Can a person help me?";
+
+        (await visitor.PostAsJsonAsync(path, new SendGuestSupportRequestRequest(text, "visitor@example.test", false)))
+            .StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        JsonElement chat = await JsonOf(await other.PostAsync("/api/v1/support/guest/conversations", null));
+        Guid chatId = chat.GetProperty("id").GetGuid();
+        (await visitor.PostAsJsonAsync(path, new SendGuestSupportRequestRequest(text, "visitor@example.test", true, chatId)))
+            .StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        other.DefaultRequestHeaders.Add(Session, chat.GetProperty("sessionToken").GetString());
+        (await other.PostAsJsonAsync(path, new SendGuestSupportRequestRequest(text, "visitor@example.test", true, chatId)))
+            .StatusCode.Should().Be(HttpStatusCode.Created);
+    }
+
     [Fact]
     public async Task SwitchedOffForVisitorsOnly_PeopleStillHaveIt()
     {
@@ -231,6 +276,8 @@ public class SupportAssistantEndpointTests(DatabaseFixture fixture, RedisFixture
                     services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
                     services.AddSupportAssistant(configuration);
                     services.AddSingleton(_model);
+                    services.AddSingleton(Substitute.For<INotificationService>());
+                    services.AddSingleton(Substitute.For<IAppSettings>());
 
                     services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(ValidationBehavior<,>).Assembly));
                     services.AddValidatorsFromAssembly(typeof(ValidationBehavior<,>).Assembly);

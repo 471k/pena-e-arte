@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Domain.Entities;
+using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Interfaces;
 
 namespace Pena_e_Arte.Infrastructure.Persistence;
@@ -421,6 +422,16 @@ public class AppDbContext(
             entity.Property(r => r.Body).HasMaxLength(2000).IsRequired();
             entity.Property(r => r.AdminNote).HasMaxLength(1000);
 
+            // SUPPORT-ASSISTANT 17.1. The defaults say what every request was before: written in the form, read by the team.
+            entity.Property(r => r.GuestEmail).HasMaxLength(FeedbackReport.MaxGuestEmailLength);
+            entity.Property(r => r.Category).HasConversion<string>().HasMaxLength(20).IsRequired()
+                  .HasDefaultValue(SupportCategory.Other).HasSentinel(SupportCategory.Other);
+            entity.Property(r => r.RoutedTo).HasConversion<string>().HasMaxLength(20).IsRequired()
+                  .HasDefaultValue(SupportRoute.PlatformAdmin).HasSentinel(SupportRoute.PlatformAdmin);
+            entity.Property(r => r.Source).HasConversion<string>().HasMaxLength(20).IsRequired()
+                  .HasDefaultValue(SupportSource.Form).HasSentinel(SupportSource.Form);
+            entity.Property(r => r.AboutStudioOwner).HasDefaultValue(false);
+
             entity.Property(r => r.AttachmentUrls)
                   .HasConversion(
                       v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
@@ -429,6 +440,8 @@ public class AppDbContext(
 
             // No HasQueryFilter — admin reads across all studios.
             entity.HasIndex(r => r.StudioId);
+            // "Do I have a new answer?" is asked on every page of a signed-in person.
+            entity.HasIndex(r => r.SubmitterUserId);
             entity.HasIndex(r => r.Status);
             entity.HasIndex(r => r.CreatedAt);
 

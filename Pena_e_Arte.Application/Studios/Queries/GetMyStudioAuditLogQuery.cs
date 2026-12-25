@@ -3,7 +3,9 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Responses;
+using Pena_e_Arte.Domain.Constants;
 using Pena_e_Arte.Domain.Entities;
+using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Interfaces;
 
 namespace Pena_e_Arte.Application.Studios.Queries;
@@ -14,6 +16,9 @@ namespace Pena_e_Arte.Application.Studios.Queries;
 /// (see architecture.md), so this handler is the only thing standing between an owner and
 /// every other studio's audit rows. Never trust the absence of a global filter to do this
 /// scoping automatically.
+///
+/// Leaves out what happens to a request that went to the TattooOS team: it may be about this owner, and the person was
+/// told that the studio won't see it (SUPPORT-ASSISTANT 17.1). The admin's log has every entry.
 ///
 /// From and To are calendar DAYS in UTC, both inclusive, the same rule as the admin GetAuditLogQuery (#403, D01):
 /// To = 2026-11-14 covers that whole UTC day, up to but not including 00:00 on the 15th. Only the date part of
@@ -51,7 +56,9 @@ public class GetMyStudioAuditLogHandler(IAppDbContext db, ICurrentTenant tenant)
     {
         IQueryable<AuditLogEntry> q = db.AuditLogEntries
             .AsNoTracking()
-            .Where(a => a.StudioId == tenant.StudioId);
+            .Where(a => a.StudioId == tenant.StudioId)
+            .Where(a => a.TargetType != AuditTargetTypes.FeedbackReport
+                || db.FeedbackReports.Any(r => r.Id == a.TargetId && r.StudioId == tenant.StudioId && r.RoutedTo == SupportRoute.StudioOwner));
 
         if (!string.IsNullOrWhiteSpace(query.Action))
             q = q.Where(a => a.Action == query.Action);

@@ -12,6 +12,6 @@ public class GetSupportConfigHandler(SupportAvailability availability, ISupportS
     public async Task<SupportConfigResponse> Handle(GetSupportConfigQuery query, CancellationToken ct) => new(
         AssistantEnabled: await availability.StateAsync(query.IsGuest, ct) == SupportState.On,
         ScreenshotsEnabled: settings.ScreenshotsEnabled,
-        // A visitor's request form comes with run 17.1; until then /contact is the way.
-        GuestRequestsEnabled: false);
+        // A person answers these, so they don't wait for the AI's key or its ceiling. Off, /contact is a visitor's way.
+        GuestRequestsEnabled: settings.GuestEnabled);
 }

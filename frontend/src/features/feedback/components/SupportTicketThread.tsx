@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Loader2, Send } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
@@ -8,12 +8,14 @@ import { cn } from "@/shared/utils/cn";
 import { useAppSelector } from "@/app/hooks";
 import {
   useGetFeedbackMessagesQuery,
+  useMarkSupportRequestReadMutation,
   usePostFeedbackMessageMutation,
 } from "../feedbackApi";
 import {
   FEEDBACK_TYPE, supportReference, type MyFeedbackReportResponse, type FeedbackStatus,
 } from "../feedback.types";
 import { useSupportHub } from "../useSupportHub";
+import { usePageVisible } from "@/shared/hooks/usePageVisible";
 import { StoredFileLink } from "@/shared/components/StoredFileLink";
 import { ImageWithFallback } from "@/shared/components/ImageWithFallback";
 
@@ -33,9 +35,11 @@ function fmt(date: string): string {
 interface SupportTicketThreadProps {
   report:    MyFeedbackReportResponse;
   canReply?: boolean;
+  /** The person who sent it is looking at it: an answer on their screen is a read one. */
+  isMine?:   boolean;
 }
 
-export function SupportTicketThread({ report, canReply = true }: SupportTicketThreadProps) {
+export function SupportTicketThread({ report, canReply = true, isMine = false }: SupportTicketThreadProps) {
   const [reply, setReply] = useState("");
   const currentUserId = useAppSelector((s) => s.auth.user?.id);
   const currentRole   = useAppSelector((s) => s.auth.role);
@@ -43,6 +47,17 @@ export function SupportTicketThread({ report, canReply = true }: SupportTicketTh
   const [postMessage, { isLoading: isSending }] = usePostFeedbackMessageMutation();
 
   useSupportHub(report.id);
+
+  // Once for each answer, and only while the tab is in front: with one in the background, the dot stays.
+  const [markRead] = useMarkSupportRequestReadMutation();
+  const isVisible = usePageVisible();
+  const markedAnswer = useRef<string | undefined>(undefined);
+  const newestAnswer = messages?.findLast((m) => m.authorUserId !== currentUserId)?.id;
+  useEffect(() => {
+    if (!isMine || !isVisible || !newestAnswer || markedAnswer.current === newestAnswer) return;
+    markedAnswer.current = newestAnswer;
+    markRead(report.id).unwrap().catch(() => { markedAnswer.current = undefined; });
+  }, [isMine, isVisible, newestAnswer, markRead, report.id]);
 
   // Mirrors PostFeedbackMessageHandler's own reopen condition — only a studio-side reply
   // (not admin) on an already-closed ticket can change the report row.

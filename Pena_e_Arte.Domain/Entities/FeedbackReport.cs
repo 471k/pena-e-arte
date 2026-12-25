@@ -4,11 +4,21 @@ namespace Pena_e_Arte.Domain.Entities;
 
 public class FeedbackReport
 {
+    /// <summary>The studio's name on a request from someone who belongs to none.</summary>
+    public const string NoStudioName = "TattooOS";
+    public const string GuestRole = "guest";
+    public const int MaxTitleLength = 150;
+    public const int MaxGuestEmailLength = 254;
+
     private FeedbackReport() { }
 
     public Guid Id { get; private set; } = Guid.NewGuid();
-    public Guid StudioId { get; private set; }
-    public Guid SubmitterUserId { get; private set; }
+
+    /// <summary>Null for a visitor, and for a client who belongs to no studio.</summary>
+    public Guid? StudioId { get; private set; }
+
+    /// <summary>Null for a visitor, who left <see cref="GuestEmail"/> instead.</summary>
+    public Guid? SubmitterUserId { get; private set; }
     public string SubmitterRole { get; private set; } = string.Empty;
     public string StudioName { get; private set; } = string.Empty;
     public FeedbackType Type { get; private set; }
@@ -25,11 +35,31 @@ public class FeedbackReport
 
     public ICollection<FeedbackMessage> Messages { get; private set; } = [];
 
-    /// <summary>When the TattooOS team was last emailed about this support request: about the request itself, then about
-    /// the requester's replies. Spaces those emails (SupportReplyEmailJob). Null: never.</summary>
+    /// <summary>Where a visitor gets the answer. Personal: never logged, and only the admin sees it.</summary>
+    public string? GuestEmail { get; private set; }
+    public SupportCategory Category { get; private set; } = SupportCategory.Other;
+
+    /// <summary>Who reads it: decided once, on the server (SupportRequestRouting).</summary>
+    public SupportRoute RoutedTo { get; private set; } = SupportRoute.PlatformAdmin;
+
+    /// <summary>The person said it is about the studio's owner, so the owner never gets it.</summary>
+    public bool AboutStudioOwner { get; private set; }
+
+    /// <summary>The admin who takes care of it.</summary>
+    public Guid? AssignedToUserId { get; private set; }
+
+    /// <summary>The chat it came from. That chat goes after seven days and the request stays, so this can lead to nothing.</summary>
+    public Guid? SupportConversationId { get; private set; }
+    public SupportSource Source { get; private set; } = SupportSource.Form;
+
+    /// <summary>When the requester last had the answers in front of them. A newer one lights the dot on the help button.</summary>
+    public DateTime? RequesterReadAt { get; private set; }
+
+    /// <summary>When its reader (the TattooOS team, or the studio's owner) was last emailed about this support request: about
+    /// the request itself, then about the requester's replies. Spaces those emails (SupportReplyEmailJob). Null: never.</summary>
     public DateTime? SupportEmailedAt { get; private set; }
 
-    /// <summary>When the requester was last emailed about a reply from the TattooOS team. Null: never.</summary>
+    /// <summary>When the requester was last emailed about a reply. Null: never.</summary>
     public DateTime? RequesterEmailedAt { get; private set; }
 
     /// <summary>Notes the email about the new request, or takes the note back (null) when it could not be sent.</summary>
@@ -58,6 +88,64 @@ public class FeedbackReport
         };
     }
 
+    /// <summary>A support request from a signed-in person, with or without a chat before it.</summary>
+    public static FeedbackReport CreateFromAssistant(
+        Guid submitterUserId,
+        string submitterRole,
+        Guid? studioId,
+        string? studioName,
+        string body,
+        SupportCategory category,
+        SupportRoute routedTo,
+        bool aboutStudioOwner,
+        Guid? conversationId) =>
+        new()
+        {
+            StudioId = studioId,
+            SubmitterUserId = submitterUserId,
+            SubmitterRole = submitterRole,
+            StudioName = studioName ?? NoStudioName,
+            Type = FeedbackType.SupportRequest,
+            Title = TitleOf(body),
+            Body = body.Trim(),
+            Category = category,
+            RoutedTo = routedTo,
+            AboutStudioOwner = aboutStudioOwner,
+            SupportConversationId = conversationId,
+            Source = conversationId is null ? SupportSource.Form : SupportSource.Assistant,
+        };
+
+    /// <summary>A support request from a visitor. It always goes to the TattooOS team.</summary>
+    public static FeedbackReport CreateFromGuest(string email, string body, Guid? conversationId) =>
+        new()
+        {
+            SubmitterRole = GuestRole,
+            StudioName = NoStudioName,
+            Type = FeedbackType.SupportRequest,
+            Title = TitleOf(body),
+            Body = body.Trim(),
+            GuestEmail = email.Trim(),
+            SupportConversationId = conversationId,
+            Source = SupportSource.Guest,
+        };
+
+    /// <summary>The first line of the text, cut where it gets too long.</summary>
+    private static string TitleOf(string body)
+    {
+        string line = body.Trim().Split('\n')[0].Trim();
+        if (line.Length <= MaxTitleLength) return line;
+        // Never half of a character that takes two places, such as an emoji.
+        int end = MaxTitleLength - 1;
+        if (char.IsHighSurrogate(line[end - 1])) end--;
+        return line[..end].TrimEnd() + "…";
+    }
+
+    /// <summary>Notes that the requester has the answers in front of them. Never goes back.</summary>
+    public void MarkReadByRequester(DateTime at)
+    {
+        if (RequesterReadAt is null || RequesterReadAt < at) RequesterReadAt = at;
+    }
+
     public void UpdateStatus(FeedbackStatus status, string? adminNote)
     {
         Status = status;
@@ -67,10 +155,14 @@ public class FeedbackReport
             : null;
     }
 
-    /// <summary>Admin can access any ticket; everyone else only their own, within their own studio.</summary>
+    /// <summary>The admin opens every request; the person who sent it, theirs; a studio's owner, those sent to that studio.
+    /// Someone's own request stays inside the studio they are in now. One without a studio is theirs everywhere, and a person
+    /// who is in no studio right now (<paramref name="studioId"/> empty) sees all of theirs.</summary>
     public bool IsAccessibleBy(Guid userId, Guid studioId, string role) =>
         string.Equals(role, "admin", StringComparison.OrdinalIgnoreCase)
-        || (SubmitterUserId == userId && StudioId == studioId);
+        || (SubmitterUserId == userId && (StudioId is null || studioId == Guid.Empty || StudioId == studioId))
+        || (RoutedTo == SupportRoute.StudioOwner && StudioId is not null && StudioId == studioId
+            && string.Equals(role, "owner", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>The same file under a new reference (the move to private storage). No other change.</summary>
     public void ReplaceAttachment(string current, string replacement) =>

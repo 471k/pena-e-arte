@@ -8,7 +8,6 @@ import { useHelpContent } from "@/features/help/loadHelpContent";
 import { SUPPORT_REPLIES } from "@/features/help/supportReplies.generated";
 import { Button } from "@/shared/components/ui/button";
 import { Textarea } from "@/shared/components/ui/textarea";
-import { Role } from "@/shared/types/roles";
 import { cn } from "@/shared/utils/cn";
 import { suggestQuestions } from "../articlesForPage";
 import { ask, askAgain, ownerOf } from "../askAssistant";
@@ -34,17 +33,19 @@ interface AnswerActions {
   goTo: (path: string) => void;
   /** Goes to a page and points at one of its controls. */
   showMe: (path: string, target: string | null) => void;
-  /** Where a person can be reached: the request, or the contact page for a visitor. */
+  /** Where a person can be reached: the request, or a page of its own. */
   toPerson: () => void;
 }
 
 interface AssistantChatProps extends AnswerActions {
   isSheet: boolean;
+  /** `toPerson` stays in the window. */
+  staysWithPerson: boolean;
   newChat: () => void;
 }
 
 /** The conversation, when the assistant is on. */
-export function AssistantChat({ isSheet, goTo, showMe, toPerson, newChat }: AssistantChatProps): ReactElement {
+export function AssistantChat({ isSheet, goTo, showMe, toPerson, staysWithPerson, newChat }: AssistantChatProps): ReactElement {
   const dispatch = useAppDispatch();
   const { pathname, search } = useLocation();
   const role = useAppSelector((s) => s.auth.role);
@@ -69,12 +70,12 @@ export function AssistantChat({ isSheet, goTo, showMe, toPerson, newChat }: Assi
 
   /**
    * After a typed "yes" the same happens as after the button under the offer. Only what stays in the window goes by itself
-   * to a person: a visitor's way there is another page, and theirs may be a booking that is half filled in.
+   * to a person: where a visitor's way there is another page, theirs may be a booking that is half filled in.
    */
   function follow(answer: SupportAnswer | null): void {
     if (!answer || !isAssistantOpen()) return;
     if (answer.reply === "showMe" && answer.suggestedRoute) showMe(answer.suggestedRoute, answer.suggestedTarget);
-    if (answer.reply === "handoff" && role !== null && role !== Role.Admin) toPerson();
+    if (answer.reply === "handoff" && staysWithPerson) toPerson();
   }
 
   function send(question: string): void {

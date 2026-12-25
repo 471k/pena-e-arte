@@ -1,4 +1,6 @@
 using MediatR;
+using Pena_e_Arte.Application.Feedback.Commands;
+using Pena_e_Arte.Application.Feedback.Queries;
 using Pena_e_Arte.Application.SupportAssistant;
 using Pena_e_Arte.Application.SupportAssistant.Commands;
 using Pena_e_Arte.Application.SupportAssistant.Queries;
@@ -8,8 +10,9 @@ using Pena_e_Arte.Contracts.Responses;
 namespace Pena_e_Arte.API.Endpoints;
 
 /// <summary>
-/// The assistant. Everything but the two <c>config</c> routes answers 404 while it is switched off, for signed-in people and
-/// for visitors separately. The visitor's routes are anonymous on purpose (architecture.md, "AllowAnonymous Exceptions"):
+/// The assistant, and the way to a person. The assistant's routes answer 404 while it is switched off, for signed-in people and
+/// for visitors separately; <c>config</c> and the signed-in <c>requests</c> always answer, a visitor's <c>requests</c> while
+/// visitors' support is on. The visitor's routes are anonymous on purpose (architecture.md, "AllowAnonymous Exceptions"):
 /// they reach only the chat whose session token they carry.
 /// </summary>
 public static class SupportAssistantEndpoints
@@ -25,12 +28,36 @@ public static class SupportAssistantEndpoints
         signedIn.MapPost("/conversations/{id:guid}/messages", SendMessage).RequireRateLimiting("support-message");
         signedIn.MapPost("/messages/{id:guid}/feedback", RateMessage).RequireRateLimiting("support-message");
 
+        // A person answers these, so they are there whether the assistant is on or off (SUPPORT-ASSISTANT 17.1).
+        signedIn.MapPost("/requests", SendRequest).RequireRateLimiting("support-write");
+        signedIn.MapPost("/requests/{id:guid}/read", MarkRequestRead);
+        signedIn.MapGet("/requests/new-answers", GetNewAnswers);
+
         RouteGroupBuilder visitor = app.MapGroup("/api/v1/support/guest").AllowAnonymous();
         visitor.MapGet("/config", GetGuestConfig).RequireRateLimiting("public-read");
         visitor.MapPost("/conversations", StartGuestConversation).RequireRateLimiting("support-guest");
         visitor.MapPost("/conversations/{id:guid}/messages", SendGuestMessage).RequireRateLimiting("support-guest");
         visitor.MapPost("/messages/{id:guid}/feedback", RateGuestMessage).RequireRateLimiting("support-guest");
+        visitor.MapPost("/requests", SendGuestRequest).RequireRateLimiting("support-guest-write");
     }
+
+    private static async Task<IResult> SendRequest(SendSupportRequestRequest request, ISender mediator, CancellationToken ct) =>
+        Results.Created((string?)null, await mediator.Send(new SendSupportRequestCommand(
+            request.Text, request.Category, request.Reader, request.AboutStudioOwner, request.StudioId, request.ConversationId), ct));
+
+    private static async Task<IResult> SendGuestRequest(
+        SendGuestSupportRequestRequest request, HttpContext http, ISender mediator, CancellationToken ct) =>
+        Results.Created((string?)null, await mediator.Send(new SendGuestSupportRequestCommand(
+            request.Text, request.Email, request.Consent, request.ConversationId, Visitor(http)), ct));
+
+    private static async Task<IResult> MarkRequestRead(Guid id, ISender mediator, CancellationToken ct)
+    {
+        await mediator.Send(new MarkSupportRequestReadCommand(id), ct);
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> GetNewAnswers(ISender mediator, CancellationToken ct) =>
+        Results.Ok(await mediator.Send(new GetNewSupportAnswersQuery(), ct));
 
     private static async Task<IResult> GetConfig(ISender mediator, CancellationToken ct) =>
         Results.Ok(await mediator.Send(new GetSupportConfigQuery(IsGuest: false), ct));

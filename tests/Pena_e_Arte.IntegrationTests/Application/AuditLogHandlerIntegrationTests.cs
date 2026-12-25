@@ -8,7 +8,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Pena_e_Arte.Application.Platform.Queries;
 using Pena_e_Arte.Application.Studios.Queries;
 using Pena_e_Arte.Contracts.Responses;
+using Pena_e_Arte.Domain.Constants;
 using Pena_e_Arte.Domain.Entities;
+using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Infrastructure.Services;
@@ -50,6 +52,39 @@ public class AuditLogHandlerIntegrationTests(DatabaseFixture fixture)
         AuditLogPageResponse result = await handler.Handle(new GetMyStudioAuditLogQuery(), default);
 
         result.Items.Should().OnlyContain(i => i.StudioId == tenantA);
+    }
+
+    /// <summary>A request about the owner goes to the TattooOS team, and the sender is told that the studio won't see it. A
+    /// line in the owner's own log would say that someone wrote.</summary>
+    [Fact]
+    public async Task GetMyStudioAuditLog_NeverMentionsARequestThatWentToTheTeam()
+    {
+        Guid studioId = Guid.NewGuid();
+        FeedbackReport aboutTheOwner = RequestFor(SupportRoute.PlatformAdmin, aboutStudioOwner: true);
+        FeedbackReport toTheStudio = RequestFor(SupportRoute.StudioOwner, aboutStudioOwner: false);
+        await using (AppDbContext ctx = fixture.CreateDbContext(studioId))
+        {
+            ctx.FeedbackReports.AddRange(aboutTheOwner, toTheStudio);
+            await ctx.SaveChangesAsync();
+        }
+        Guid deletedSince = Guid.NewGuid();
+        foreach (Guid request in new[] { aboutTheOwner.Id, toTheStudio.Id, deletedSince })
+            await Seed(studioId, AuditActions.FeedbackStatusUpdated, AuditTargetTypes.FeedbackReport, studioId, request);
+        await Seed(studioId, AuditActions.StudioSuspended, AuditTargetTypes.Studio, studioId, studioId);
+
+        await using AppDbContext db = fixture.CreateDbContext(studioId);
+        CurrentTenantService tenant = new();
+        tenant.SetTenant(studioId);
+        AuditLogPageResponse owners = await new GetMyStudioAuditLogHandler(db, tenant).Handle(new GetMyStudioAuditLogQuery(), default);
+        AuditLogPageResponse admins = await new GetAuditLogHandler(db, BuildIdentity().Identity)
+            .Handle(new GetAuditLogQuery(StudioId: studioId), default);
+
+        owners.Items.Select(i => i.TargetId).Should().BeEquivalentTo([toTheStudio.Id, studioId]);
+        owners.TotalCount.Should().Be(2, "a count of three would give it away too");
+        admins.TotalCount.Should().Be(4);
+
+        FeedbackReport RequestFor(SupportRoute route, bool aboutStudioOwner) => FeedbackReport.CreateFromAssistant(
+            Guid.NewGuid(), "client", studioId, "Log Studio", "Please look at this.", SupportCategory.Studio, route, aboutStudioOwner, null);
     }
 
     [Fact]
@@ -152,11 +187,11 @@ public class AuditLogHandlerIntegrationTests(DatabaseFixture fixture)
         await ctx.SaveChangesAsync();
     }
 
-    private async Task Seed(Guid contextTenantId, string action, string targetType, Guid? studioId)
+    private async Task Seed(Guid contextTenantId, string action, string targetType, Guid? studioId, Guid? targetId = null)
     {
         await using AppDbContext ctx = fixture.CreateDbContext(contextTenantId);
         ctx.AuditLogEntries.Add(AuditLogEntry.Create(
-            Guid.NewGuid(), "owner", action, targetType, Guid.NewGuid(), studioId, "{}"));
+            Guid.NewGuid(), "owner", action, targetType, targetId ?? Guid.NewGuid(), studioId, "{}"));
         await ctx.SaveChangesAsync();
     }
 }

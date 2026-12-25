@@ -42,34 +42,20 @@ public class SubmitFeedbackHandler(
             body: command.Request.Body,
             attachmentUrls: command.Request.AttachmentUrls);
 
-        // Only a support request waits for an answer; a bug report or an idea is read in the inbox. The time is saved with
-        // the request, so a reply written at once doesn't send the team a second email (SupportReplyEmailJob).
-        bool emailTeam = type == FeedbackType.SupportRequest;
-        if (emailTeam)
-            report.SetSupportEmailedAt(clock.GetUtcNow().UtcDateTime);
-
-        db.FeedbackReports.Add(report);
-        await db.SaveChangesAsync(ct);
-
-        if (emailTeam && !await SupportRequestNotifier.TrySendNewRequestAsync(notifications, appSettings, report, logger))
-            await ForgetTeamEmailAsync(report);
+        // Only a support request waits for an answer; a bug report or an idea is read in the inbox. The help window sends its
+        // requests to /support/requests since 17.1; this way in stays for a page that was loaded before.
+        if (type == FeedbackType.SupportRequest)
+        {
+            await SupportRequestNotifier.SaveAndTellReaderAsync(
+                db, notifications, appSettings, clock, report, ownerEmail: null, logger, ct);
+        }
+        else
+        {
+            db.FeedbackReports.Add(report);
+            await db.SaveChangesAsync(ct);
+        }
 
         return Map(report, r2);
-    }
-
-    /// <summary>No email went out, so the requester's next reply may send one straight away. The request itself is saved:
-    /// nothing here may fail it.</summary>
-    private async Task ForgetTeamEmailAsync(FeedbackReport report)
-    {
-        try
-        {
-            report.SetSupportEmailedAt(null);
-            await db.SaveChangesAsync(CancellationToken.None);
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "New support request {FeedbackReportId}: the time of the failed email was not taken back", report.Id);
-        }
     }
 
     // Returned to the submitter, so the submitter's shape: no AdminNote.
@@ -83,5 +69,7 @@ public class SubmitFeedbackHandler(
         r.SubmitterRole,
         r.CreatedAt,
         r.ResolvedAt,
+        r.RoutedTo.ToString(),
+        HasNewAnswer: false,
         r2.GetReadUrls(r.AttachmentUrls));
 }

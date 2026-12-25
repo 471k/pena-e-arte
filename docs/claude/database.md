@@ -138,6 +138,23 @@ Two nullable `datetime(6)` columns on `FeedbackReports` (migration `AddSupportEm
 
 `SupportReplyEmailJob` claims them with one conditional UPDATE. They say nothing about what was read.
 
+## Who Sent a Support Request, and Who Reads It (SUPPORT-ASSISTANT 17.1, 2026-12-24)
+
+Migration `ExtendSupportRequests` on `FeedbackReports`. It only adds; an existing row keeps its meaning through the defaults.
+
+| Column | Holds |
+|---|---|
+| `StudioId`, `SubmitterUserId` | May be empty now: someone without a studio, and a visitor (who has neither). `StudioName` is then "TattooOS" |
+| `GuestEmail` | Where a visitor's answer goes. Null for everyone with an account |
+| `Category`, `RoutedTo`, `Source` | Text, not numbers. Defaults `Other`, `PlatformAdmin`, `Form` |
+| `AboutStudioOwner` | They ticked "This is about the studio owner" |
+| `AssignedToUserId` | The admin who took it. Nothing writes it before 17.2 |
+| `SupportConversationId` | The chat it comes from. No foreign key: a chat is deleted after 7 days, the request stays |
+| `RequesterReadAt` | When the requester last had the thread on their screen. An answer that is newer is a new one |
+
+There is no tenant filter on this table. Read a person's own rows through `SupportRequestReads.Mine`, and check one row with
+`FeedbackReport.IsAccessibleBy`.
+
 ---
 
 ## Stripe Columns Dropped (W9-COL, 2026-12-09)

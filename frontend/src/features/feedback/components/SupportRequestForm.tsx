@@ -1,88 +1,150 @@
-import { useForm } from "react-hook-form";
+import type { ReactElement } from "react";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
-import { Button } from "@/shared/components/ui/button";
-import { Label } from "@/shared/components/ui/label";
-import { Input } from "@/shared/components/ui/input";
+import { useAppSelector } from "@/app/hooks";
+import { useGetMyStudiosQuery } from "@/features/auth/authApi";
+import { STUDIO_REQUESTS } from "@/features/support/studioRequests";
+import type { RequestDraft } from "@/features/support/requestDraft";
 import { Textarea } from "@/shared/components/ui/textarea";
+import { Role } from "@/shared/types/roles";
+import { apiErrorBody } from "@/shared/utils/apiError";
 import { cn } from "@/shared/utils/cn";
-import { useSubmitFeedbackMutation } from "../feedbackApi";
+import { useSendSupportRequestMutation } from "../feedbackApi";
+import type { SendSupportRequest, SupportCategory, SupportReader, SupportRequestSent } from "../feedback.types";
+import { fieldProps, requestText } from "../requestForm";
+import { Field, FieldError, SendRow } from "./RequestFields";
 
+const TEAM_ONLY = "The TattooOS team reads this. Your studio won't see it.";
+const READER_WORDS: Record<SupportReader, string> = {
+  PlatformAdmin: "The TattooOS team reads this and answers here and by email.",
+  StudioOwner: "Your studio's owner reads this and answers here and by email.",
+};
+const CATEGORIES: [SupportCategory, string][] = [
+  ["Studio", "A booking or my studio"],
+  ["Platform", "How the app works"],
+  ["Account", "My account or signing in"],
+  ["Other", "Something else"],
+];
+const SELECT = "h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring "
+  + "disabled:cursor-not-allowed disabled:opacity-50";
+const CHOICE = "flex min-h-10 items-center gap-2 text-sm";
+
+const readers = ["StudioOwner", "PlatformAdmin"] as const;
 const schema = z.object({
-  title: z.string().min(1, "Subject is required").max(150, "Max 150 characters"),
-  body:  z.string().min(10, "Please describe your issue in at least 10 characters").max(2000, "Max 2000 characters"),
+  reader: z.enum(readers).nullish(),
+  studioId: z.string(),
+  category: z.enum(["Studio", "Platform", "Account", "Other"], { error: "Pick what it's about." }),
+  text: requestText,
+  aboutStudioOwner: z.boolean(),
 });
-type FormValues = z.infer<typeof schema>;
+const schemaThatAsksWho = schema.extend({ reader: z.enum(readers, { error: "Pick who should read this." }) });
+type FormInput = z.input<typeof schema>;
+type FormValues = z.output<typeof schema>;
 
-const SUPPORT_EMAIL: string = import.meta.env.VITE_CONTACT_EMAIL ?? "support@tattooos.co";
+interface SupportRequestFormProps {
+  /** Filled in from the chat with the assistant. */
+  draft?: RequestDraft;
+  onSent: (sent: SupportRequestSent) => void;
+}
 
-export function SupportRequestForm() {
-  const [submitFeedback, { isLoading, isError }] = useSubmitFeedbackMutation();
+/**
+ * A request to a person, from someone who is signed in. The server decides who gets it (SupportRequestRouting); what is
+ * said here about the reader follows the same rules as far as the browser can know them.
+ */
+export function SupportRequestForm({ draft, onSent }: SupportRequestFormProps): ReactElement {
+  const role = useAppSelector((s) => s.auth.role);
+  const currentStudioId = useAppSelector((s) => s.auth.tenantId);
+  const [send, { isLoading, isError }] = useSendSupportRequestMutation();
 
-  const {
-    register,
-    handleSubmit,
-    reset,
-    formState: { errors },
-  } = useForm<FormValues>({
-    resolver: zodResolver(schema),
-    defaultValues: { title: "", body: "" },
+  const teamOnly: boolean = draft?.teamOnly ?? false;
+  const mayPickStudio: boolean = STUDIO_REQUESTS && !teamOnly && (role === Role.Client || role === Role.Artist);
+  const { data: studios = [] } = useGetMyStudiosQuery(undefined, { skip: !mayPickStudio || currentStudioId !== null || role !== Role.Client });
+  // An owner would ask themselves, and someone without a studio has none to ask.
+  const asksWho: boolean = mayPickStudio && (currentStudioId !== null || studios.length > 0);
+  const asksWhich: boolean = currentStudioId === null && studios.length > 1;
+
+  const { register, handleSubmit, control, formState: { errors } } = useForm<FormInput, unknown, FormValues>({
+    resolver: zodResolver(asksWho ? schemaThatAsksWho : schema),
+    defaultValues: { studioId: "", text: draft?.text ?? "", aboutStudioOwner: false },
   });
+  const [reader, aboutStudioOwner] = useWatch({ control, name: ["reader", "aboutStudioOwner"] });
+  const toStudio: boolean = asksWho && reader === "StudioOwner";
 
-  async function onSubmit(values: FormValues) {
+  async function onSubmit(values: FormValues): Promise<void> {
+    const request: SendSupportRequest = {
+      text: values.text,
+      category: values.category,
+      reader: toStudio ? "StudioOwner" : "PlatformAdmin",
+      aboutStudioOwner: toStudio && values.aboutStudioOwner,
+      studioId: toStudio && currentStudioId === null ? values.studioId || studios[0].studioId : null,
+      conversationId: draft?.conversationId ?? null,
+    };
     try {
-      await submitFeedback({ type: "SupportRequest", title: values.title, body: values.body }).unwrap();
-      toast.success("Support request sent. We'll reply here and let you know by email.");
-      reset();
+      onSent(await sendOrWithoutChat(request));
     } catch {
-      // Said above the button (isError), where it stays while they try again. What they wrote stays too.
+      // Said above the button (isError).
+    }
+  }
+
+  /** Chats are deleted after 7 days, and one that is gone must not keep the request from being sent. */
+  async function sendOrWithoutChat(request: SendSupportRequest): Promise<SupportRequestSent> {
+    try {
+      return await send(request).unwrap();
+    } catch (error) {
+      if (request.conversationId === null || apiErrorBody(error)?.status !== 404) throw error;
+      return send({ ...request, conversationId: null }).unwrap();
     }
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 pt-1">
-      <p className="text-sm text-muted-foreground">
-        The TattooOS team reads this and answers here and by email.
-      </p>
-
-      <div className="space-y-1.5">
-        <Label htmlFor="support-title">Subject</Label>
-        <Input
-          id="support-title"
-          placeholder="Brief summary"
-          disabled={isLoading}
-          {...register("title")}
-          className={cn(errors.title && "border-destructive-text")}
-        />
-        {errors.title && <p className="text-xs text-destructive-text">{errors.title.message}</p>}
-      </div>
-
-      <div className="space-y-1.5">
-        <Label htmlFor="support-body">Message</Label>
-        <Textarea
-          id="support-body"
-          rows={5}
-          placeholder="Describe what you need help with…"
-          disabled={isLoading}
-          {...register("body")}
-          className={cn("resize-none", errors.body && "border-destructive-text")}
-        />
-        {errors.body && <p className="text-xs text-destructive-text">{errors.body.message}</p>}
-      </div>
-
-      {isError && (
-        <p role="alert" className="text-sm text-destructive-text">
-          That didn't go through. Try again, or write to{" "}
-          <a href={`mailto:${SUPPORT_EMAIL}`} className="underline underline-offset-2">{SUPPORT_EMAIL}</a>.
-        </p>
+    <form noValidate className="space-y-4 pt-1" onSubmit={handleSubmit(onSubmit)}>
+      {asksWho && (
+        <fieldset aria-describedby={errors.reader && "support-reader-error"}>
+          <legend className="text-sm font-medium">Who should read this?</legend>
+          <label className={CHOICE}><input type="radio" value="StudioOwner" disabled={isLoading} {...register("reader")} />My studio</label>
+          <label className={CHOICE}><input type="radio" value="PlatformAdmin" disabled={isLoading} {...register("reader")} />The TattooOS team</label>
+          <FieldError id="support-reader" error={errors.reader?.message} />
+        </fieldset>
       )}
 
-      <Button type="submit" size="sm" disabled={isLoading} className="w-full">
-        {isLoading && <Loader2 className="h-4 w-4 animate-spin mr-1.5" />}
-        Send message
-      </Button>
+      {toStudio && asksWhich && (
+        <Field id="support-studio" label="Which studio?" error={undefined}>
+          <select id="support-studio" disabled={isLoading} className={SELECT} {...register("studioId")}>
+            {studios.map((s) => <option key={s.studioId} value={s.studioId}>{s.name}</option>)}
+          </select>
+        </Field>
+      )}
+
+      <Field id="support-category" label="What's it about?" error={errors.category?.message}>
+        <select
+          disabled={isLoading} defaultValue="" {...register("category")}
+          {...fieldProps("support-category", errors.category?.message)}
+          className={cn(SELECT, errors.category && "border-destructive-text")}
+        >
+          <option value="" disabled>Pick one</option>
+          {CATEGORIES.map(([value, words]) => <option key={value} value={value}>{words}</option>)}
+        </select>
+      </Field>
+
+      <Field id="support-body" label="Message" error={errors.text?.message}>
+        <Textarea
+          rows={6} placeholder="What do you need help with?" disabled={isLoading} {...register("text")}
+          {...fieldProps("support-body", errors.text?.message)}
+        />
+      </Field>
+
+      {toStudio && (
+        <label className={CHOICE}>
+          <input type="checkbox" className="size-4 shrink-0" disabled={isLoading} {...register("aboutStudioOwner")} />
+          This is about the studio owner
+        </label>
+      )}
+
+      <p className="text-sm text-muted-foreground" aria-live="polite">
+        {teamOnly || (toStudio && aboutStudioOwner) ? TEAM_ONLY : READER_WORDS[toStudio ? "StudioOwner" : "PlatformAdmin"]}
+      </p>
+      <SendRow isLoading={isLoading} isError={isError} />
     </form>
   );
 }

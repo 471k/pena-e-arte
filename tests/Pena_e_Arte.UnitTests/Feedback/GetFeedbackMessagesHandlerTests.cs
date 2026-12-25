@@ -61,7 +61,7 @@ public class GetFeedbackMessagesHandlerTests
     }
 
     [Fact]
-    public async Task Handle_DifferentUserSameStudio_ThrowsForbidden()
+    public async Task Handle_DifferentUserSameStudio_ThrowsNotFound()
     {
         FeedbackReport report = SeedReport(_ownerUserId, _studioId);
         await _db.SaveChangesAsync();
@@ -72,11 +72,11 @@ public class GetFeedbackMessagesHandlerTests
 
         Func<Task> act = () => CreateSut().Handle(new GetFeedbackMessagesQuery(report.Id), default);
 
-        await act.Should().ThrowAsync<ForbiddenException>();
+        await act.Should().ThrowAsync<NotFoundException>();
     }
 
     [Fact]
-    public async Task Handle_SameUserDifferentStudio_ThrowsForbidden()
+    public async Task Handle_SameUserDifferentStudio_ThrowsNotFound()
     {
         FeedbackReport report = SeedReport(_ownerUserId, _studioId);
         await _db.SaveChangesAsync();
@@ -87,7 +87,7 @@ public class GetFeedbackMessagesHandlerTests
 
         Func<Task> act = () => CreateSut().Handle(new GetFeedbackMessagesQuery(report.Id), default);
 
-        await act.Should().ThrowAsync<ForbiddenException>();
+        await act.Should().ThrowAsync<NotFoundException>();
     }
 
     [Fact]

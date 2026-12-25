@@ -29,6 +29,7 @@ const server = setupServer(
   http.post("http://localhost/api/v1/onboarding/tour-complete", () => new HttpResponse(null, { status: 204 })),
   http.get("http://localhost/api/v1/auth/my-studios", () => HttpResponse.json([])),
   http.get("http://localhost/api/v1/feedback/mine", () => HttpResponse.json([])),
+  http.get("http://localhost/api/v1/support/requests/new-answers", () => HttpResponse.json({ count: 0 })),
   // The assistant is off here: this file is about the articles and the request. AssistantChat.test.tsx has the chat.
   http.get("http://localhost/api/v1/support/config", () =>
     HttpResponse.json({ assistantEnabled: false, screenshotsEnabled: false, guestRequestsEnabled: false })),
@@ -317,7 +318,7 @@ describe("the help window (it was HelpMenu until 24 Dec 2026)", () => {
     await user.click(screen.getByRole("button", { name: /open help/i }));
     await user.click(await screen.findByRole("button", { name: "Talk to a person" }));
 
-    expect(await screen.findByLabelText(/subject/i)).toBeInTheDocument();
+    expect(await screen.findByLabelText("What's it about?")).toBeInTheDocument();
   });
 
   // Platform Terms §16 promises studios in-app support, so the panel must reach the owner too,
@@ -329,7 +330,7 @@ describe("the help window (it was HelpMenu until 24 Dec 2026)", () => {
     await user.click(screen.getByRole("button", { name: /open help/i }));
     await user.click(await screen.findByRole("button", { name: "Talk to a person" }));
 
-    expect(await screen.findByLabelText(/subject/i)).toBeInTheDocument();
+    expect(await screen.findByLabelText("What's it about?")).toBeInTheDocument();
   });
 
   it("Talk to a person shows the ticket thread when an open ticket exists", async () => {
@@ -348,7 +349,7 @@ describe("the help window (it was HelpMenu until 24 Dec 2026)", () => {
     await user.click(await screen.findByRole("button", { name: "Talk to a person" }));
 
     expect(await screen.findByText("Need help")).toBeInTheDocument();
-    expect(screen.queryByLabelText(/subject/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("What's it about?")).not.toBeInTheDocument();
   });
 
   // The email about a reply can arrive after the request was closed: its answer must still be readable (24 Dec 2026).
@@ -369,7 +370,7 @@ describe("the help window (it was HelpMenu until 24 Dec 2026)", () => {
     await user.click(screen.getByRole("button", { name: /open help/i }));
     await user.click(await screen.findByRole("button", { name: "Talk to a person" }));
 
-    expect(await screen.findByLabelText(/subject/i)).toBeInTheDocument();
+    expect(await screen.findByLabelText("What's it about?")).toBeInTheDocument();
     const earlier = await screen.findByRole("button", { name: /need help SR-1A2B3C4D/i });
     expect(earlier).toHaveAttribute("aria-expanded", "false");
     await user.click(earlier);

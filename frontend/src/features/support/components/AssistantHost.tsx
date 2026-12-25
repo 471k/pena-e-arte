@@ -7,9 +7,11 @@ import { prefetchPage } from "@/app/chunkReload";
 import { HelpLoadError, HelpLoading } from "@/features/help/components/HelpContentStatus";
 import { OPEN_HELP_ARTICLE_EVENT, OPEN_HELP_SEARCH_EVENT } from "@/features/help/openHelpArticle";
 import { useOnboardingTour } from "@/features/help/useOnboardingTour";
+import { useGetNewSupportAnswersQuery } from "@/features/feedback/feedbackApi";
 import type { OwnerTourFacts } from "@/features/help/tours/ownerTour";
 import { ErrorBoundary } from "@/shared/components/ErrorBoundary";
 import type { TourStep } from "@/shared/components/OnboardingTour";
+import { Role } from "@/shared/types/roles";
 import { cn } from "@/shared/utils/cn";
 import {
   closeAssistant, isAssistantOpen, openAssistant, openAssistantSearch, registerAssistantHost, useAssistantWindow,
@@ -63,6 +65,10 @@ function Host({
     tours ? role : null, onBeforeTourStep, onTourEnd, showPaymentMethodsTourStep, ownerTourFacts,
   );
 
+  // The admin answers requests and sends none.
+  const { data: newAnswers } = useGetNewSupportAnswersQuery(undefined, { skip: role === null || role === Role.Admin, refetchOnFocus: true });
+  const hasNewAnswer: boolean = !open && (newAnswers?.count ?? 0) > 0;
+
   useLayoutEffect(registerAssistantHost, []);
 
   useEffect(() => {
@@ -115,10 +121,10 @@ function Host({
             type="button"
             {...{ [HELP_BUTTON_ATTR]: "" }}
             data-tour={tours && role ? `${role}-help-button` : undefined}
-            aria-label={open ? "Close help" : "Open help"}
-            title={open ? undefined : "Help"}
+            aria-label={open ? "Close help" : hasNewAnswer ? "Open help. You have an answer" : "Open help"}
+            title={open ? undefined : hasNewAnswer ? "You have an answer" : "Help"}
             onPointerEnter={() => prefetchPage(loadWindow)}
-            onClick={() => (isAssistantOpen() ? closeAssistant() : openAssistant())}
+            onClick={() => (isAssistantOpen() ? closeAssistant() : openAssistant(hasNewAnswer ? { view: "person" } : undefined))}
             className={cn(
               "fixed right-[calc(16px+env(safe-area-inset-right,0px))] bottom-(--help-bottom) z-[19] flex size-[56px] items-center justify-center",
               "rounded-full bg-primary text-primary-foreground shadow-lg transition-colors hover:bg-primary/90 max-sm:size-[48px]",
@@ -129,6 +135,9 @@ function Host({
             {open
               ? <X className="size-[24px]" aria-hidden="true" />
               : <MessageCircleQuestionMark className="size-[24px]" aria-hidden="true" />}
+            {hasNewAnswer && (
+              <span data-new-answer="" className="absolute top-0 right-0 size-[14px] rounded-full border-2 border-background bg-destructive-text" aria-hidden="true" />
+            )}
           </button>
         </>,
         document.body,

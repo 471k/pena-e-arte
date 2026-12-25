@@ -4,14 +4,16 @@ using Microsoft.Extensions.Logging;
 using Pena_e_Arte.Application.Feedback;
 using Pena_e_Arte.Domain.Constants;
 using Pena_e_Arte.Domain.Entities;
+using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Persistence;
 
 namespace Pena_e_Arte.Infrastructure.Jobs;
 
 /// <summary>
-/// Emails the other side of a support request that a reply is waiting: the requester when the TattooOS team wrote, the
-/// team when the requester wrote. At most one email for each request and direction in <see cref="Window"/>. A reply inside
+/// Emails the other side of a support request that a reply is waiting: the requester when its reader wrote (the TattooOS
+/// team, or the studio's owner), the reader when the requester wrote. A visitor has no account to read it in, so each
+/// answer goes to them as it is, one email each. For everyone else, at most one email for each request and direction in <see cref="Window"/>. A reply inside
 /// that time waits for its end, and is then left out if an email sent since covers it, or the other side has answered
 /// already. So two quick replies make one or two emails, never none.
 /// The time of the last email is claimed with one UPDATE, so two workers can't both send; a failed send gives the claim
@@ -33,8 +35,6 @@ public class SupportReplyEmailJob(
 
     public static readonly TimeSpan Window = TimeSpan.FromMinutes(10);
 
-    private const string TeamRole = "admin";
-
     public async Task SendAsync(Guid feedbackMessageId, CancellationToken ct = default)
     {
         string outcome = await RunAsync(feedbackMessageId, ct);
@@ -53,19 +53,26 @@ public class SupportReplyEmailJob(
             .FirstOrDefaultAsync(r => r.Id == message.FeedbackReportId, ct);
         if (report is null) return "skipped, the request is gone";
 
-        bool fromTeam = string.Equals(message.AuthorRole, TeamRole, StringComparison.OrdinalIgnoreCase);
+        if (report.SubmitterUserId is not Guid requesterId) return await SendToVisitorAsync(report, message, ct);
+
+        bool fromReader = message.AuthorUserId != requesterId;
         bool answered = await db.FeedbackMessages.AnyAsync(
             m => m.FeedbackReportId == report.Id && m.CreatedAt > message.CreatedAt
-                 && (m.AuthorRole == TeamRole) != fromTeam, ct);
+                 && (m.AuthorUserId != requesterId) != fromReader, ct);
         if (answered) return "skipped, already answered";
 
-        string? to = fromTeam
-            ? await identity.GetUserEmailAsync(report.SubmitterUserId, ct)
-            : PlatformContacts.SupportEmail;
+        // A studio has no tenant filter: it is the tenant.
+        string? ownerAddress = report.RoutedTo == SupportRoute.StudioOwner
+            ? await db.Studios.Where(s => s.Id == report.StudioId).Select(s => s.OwnerEmail).FirstOrDefaultAsync(ct)
+            : null;
+        bool readerIsTheOwner = !string.IsNullOrWhiteSpace(ownerAddress);
+        string? to = fromReader
+            ? await identity.GetUserEmailAsync(requesterId, ct)
+            : readerIsTheOwner ? ownerAddress : PlatformContacts.SupportEmail;
         if (string.IsNullOrEmpty(to)) return "skipped, no address for the requester";
 
-        string sentAtColumn = fromTeam ? nameof(FeedbackReport.RequesterEmailedAt) : nameof(FeedbackReport.SupportEmailedAt);
-        DateTime? lastSentAt = fromTeam ? report.RequesterEmailedAt : report.SupportEmailedAt;
+        string sentAtColumn = fromReader ? nameof(FeedbackReport.RequesterEmailedAt) : nameof(FeedbackReport.SupportEmailedAt);
+        DateTime? lastSentAt = fromReader ? report.RequesterEmailedAt : report.SupportEmailedAt;
         DateTime now = clock.GetUtcNow().UtcDateTime;
 
         if (!await ClaimAsync(report.Id, sentAtColumn, message.CreatedAt, now, ct))
@@ -83,8 +90,10 @@ public class SupportReplyEmailJob(
             return "waits, the last email is under 10 minutes old";
         }
 
-        SupportRequestEmail email = fromTeam
+        SupportRequestEmail email = fromReader
             ? SupportRequestEmails.ReplyToRequester(report.Id, appSettings.BaseUrl)
+            : readerIsTheOwner
+            ? SupportRequestEmails.ReplyToOwner(report.Id, report.SubmitterRole, appSettings.BaseUrl)
             : SupportRequestEmails.ReplyToTeam(report.Id, report.SubmitterRole, report.StudioName, appSettings.BaseUrl);
         try
         {
@@ -99,7 +108,22 @@ public class SupportReplyEmailJob(
             throw;
         }
 
-        return fromTeam ? "email sent to the requester" : "email sent to the team";
+        return fromReader ? "email sent to the requester" : readerIsTheOwner ? "email sent to the studio's owner" : "email sent to the team";
+    }
+
+    /// <summary>The answer itself, at once and every time: one that waits and is then "covered" by the next would be lost,
+    /// because this email is the only place a visitor can read it.</summary>
+    private async Task<string> SendToVisitorAsync(FeedbackReport report, FeedbackMessage message, CancellationToken ct)
+    {
+        if (string.IsNullOrEmpty(report.GuestEmail)) return "skipped, no address for the requester";
+
+        SupportRequestEmail email = SupportRequestEmails.ReplyToVisitor(report.Id, message.Body, appSettings.BaseUrl);
+        await notifications.SendEmailAsync(report.GuestEmail, email.Subject, email.Body, ct);
+        DateTime now = clock.GetUtcNow().UtcDateTime;
+        // It is sent. Noting when may not fail the job, or Hangfire would send it again.
+        await db.FeedbackReports.Where(r => r.Id == report.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.RequesterEmailedAt, (DateTime?)now), CancellationToken.None);
+        return "answer sent to the visitor";
     }
 
     /// <summary>True for the one worker that may send now: no email yet, or the last one is older than both the window

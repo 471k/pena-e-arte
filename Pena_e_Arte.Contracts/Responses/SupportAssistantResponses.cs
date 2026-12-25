@@ -20,6 +20,7 @@ public record SupportSourceResponse(string ArticleId, string Title);
 /// <param name="Outcome">"answered", "no-answer", "escalated", "quota-blocked" or "fixed-reply".</param>
 /// <param name="Reply">The name of the fixed reply, for example "noAnswer" or "error"; null for an answer from the articles.</param>
 /// <param name="Handoff">Offer to pass the question to a person.</param>
+/// <param name="TeamOnly">A request about this goes to the TattooOS team, never to the studio.</param>
 public record SupportMessageResponse(
     Guid Id,
     string Outcome,
@@ -29,4 +30,5 @@ public record SupportMessageResponse(
     string? SuggestedRoute,
     string? SuggestedTarget,
     bool Handoff,
+    bool TeamOnly,
     DateTime CreatedAt);

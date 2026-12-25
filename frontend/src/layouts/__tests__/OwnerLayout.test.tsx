@@ -15,6 +15,7 @@ import { studiosApi } from "@/features/studios/studiosApi";
 import type { StudioResponse } from "@/features/studios/studiosApi";
 import { notificationsApi } from "@/features/notifications/notificationsApi";
 import { authApi } from "@/features/auth/authApi";
+import { feedbackApi } from "@/features/feedback/feedbackApi";
 import { onboardingApi } from "@/features/help/onboardingApi";
 import { artistsApi } from "@/features/artists/artistsApi";
 import { conductReportsApi } from "@/features/conduct-reports/conductReportsApi";
@@ -96,6 +97,7 @@ const server = setupServer(
   ),
   http.get("http://localhost/api/v1/notifications/unread-count", () => HttpResponse.json({ count: 0 })),
   // Onboarding tour: complete by default so it doesn't interfere with unrelated assertions.
+  http.get("http://localhost/api/v1/support/requests/new-answers", () => HttpResponse.json({ count: 0 })),
   http.get("http://localhost/api/v1/onboarding/tour-status", () =>
     HttpResponse.json({ hasCompletedTour: true }),
   ),
@@ -151,6 +153,7 @@ function makeStore(overrides: StoreOverrides = {}) {
       [studiosApi.reducerPath]:        studiosApi.reducer,
       [notificationsApi.reducerPath]:  notificationsApi.reducer,
       [onboardingApi.reducerPath]:     onboardingApi.reducer,
+      [feedbackApi.reducerPath]:       feedbackApi.reducer,
       [authApi.reducerPath]:           authApi.reducer,
       [artistsApi.reducerPath]:        artistsApi.reducer,
       [conductReportsApi.reducerPath]: conductReportsApi.reducer,
@@ -158,7 +161,7 @@ function makeStore(overrides: StoreOverrides = {}) {
       [paymentsApi.reducerPath]:       paymentsApi.reducer,
     },
     middleware: (gd) => gd().concat(
-      billingApi.middleware, studiosApi.middleware, notificationsApi.middleware, onboardingApi.middleware,
+      billingApi.middleware, studiosApi.middleware, notificationsApi.middleware, onboardingApi.middleware, feedbackApi.middleware,
       authApi.middleware, artistsApi.middleware, conductReportsApi.middleware, messagingApi.middleware,
       paymentsApi.middleware,
     ),

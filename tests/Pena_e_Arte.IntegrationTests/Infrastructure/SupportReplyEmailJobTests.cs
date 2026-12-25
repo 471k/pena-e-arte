@@ -58,6 +58,63 @@ public class SupportReplyEmailJobTests(DatabaseFixture fixture)
             Arg.Any<CancellationToken>());
     }
 
+    // SUPPORT-ASSISTANT 17.1: a request the studio's owner reads.
+    [Theory]
+    [InlineData("owner@example.test", "owner@example.test", "/support-requests")]
+    [InlineData("", PlatformContacts.SupportEmail, "/platform/feedback")]
+    public async Task ReplyFromTheRequester_OnAStudiosRequest_EmailsItsOwner(string ownerAddress, string expected, string path)
+    {
+        Guid studioId = Guid.NewGuid();
+        await using (AppDbContext db = fixture.CreateDbContext(studioId))
+        {
+            db.Studios.Add(new Studio { Id = studioId, Name = "Ink", Slug = studioId.ToString("N")[..8], CountryCode = "PT", Currency = "EUR", OwnerEmail = ownerAddress });
+            await db.SaveChangesAsync();
+        }
+        Guid requestId = await SeedAsync(FeedbackReport.CreateFromAssistant(
+            _requesterId, "client", studioId, "Ink", "Can you move me to Friday?", SupportCategory.Studio, SupportRoute.StudioOwner, false, null));
+
+        await RunAsync(await WriteAsync(requestId, "client", minutes: 20), atMinute: 20);
+
+        await _notifications.Received(1).SendEmailAsync(
+            expected, $"New reply on support request {SupportReference.For(requestId)}",
+            Arg.Is<string>(b => b.Contains(path) && !b.Contains("secret words")), Arg.Any<CancellationToken>());
+        _notifications.ReceivedCalls().Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task ReplyFromTheStudiosOwner_EmailsTheRequester()
+    {
+        Guid requestId = await SeedAsync(FeedbackReport.CreateFromAssistant(
+            _requesterId, "client", Guid.NewGuid(), "Ink", "Can you move me to Friday?", SupportCategory.Studio, SupportRoute.StudioOwner, false, null));
+
+        await RunAsync(await WriteAsync(requestId, "owner", minutes: 1, author: Guid.NewGuid()), atMinute: 1);
+
+        await _notifications.Received(1).SendEmailAsync(
+            RequesterAddress, Arg.Any<string>(), Arg.Is<string>(b => !b.Contains("secret words")), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task EveryAnswerToAVisitor_IsEmailedAtOnce_WithItsTextAndHowToWriteBack()
+    {
+        Guid requestId = await SeedAsync(FeedbackReport.CreateFromGuest("visitor@example.test", "How do I sign up my studio?", null));
+        Guid first = await WriteAsync(requestId, "admin", minutes: 1, text: "Open <b>Register</b>.\nThen follow the steps.");
+        Guid second = await WriteAsync(requestId, "admin", minutes: 2, text: "One more thing.");
+
+        await RunAsync(first, atMinute: 2);
+        await RunAsync(second, atMinute: 2);
+
+        string reference = SupportReference.For(requestId);
+        await _notifications.Received(1).SendEmailAsync(
+            "visitor@example.test", $"An answer to your request {reference}",
+            Arg.Is<string>(b => b.Contains("Open &lt;b&gt;Register&lt;/b&gt;.<br>Then follow the steps.")
+                && b.Contains($"To answer, write to us again and mention this number: {reference}")),
+            Arg.Any<CancellationToken>());
+        await _notifications.Received(1).SendEmailAsync(
+            "visitor@example.test", Arg.Any<string>(), Arg.Is<string>(b => b.Contains("One more thing.")), Arg.Any<CancellationToken>());
+        _log.Entries.Should().OnlyContain(e => !e.Message.Contains("visitor@") && !e.Message.Contains("Register"));
+        _jobs.ReceivedCalls().Should().BeEmpty();
+    }
+
     [Fact]
     public async Task AReplyRightAfterTheRequest_WaitsForTheEndOfTheTenMinutes_AndIsThenSent()
     {
@@ -193,10 +250,11 @@ public class SupportReplyEmailJobTests(DatabaseFixture fixture)
         return await db.FeedbackReports.AsNoTracking().SingleAsync(r => r.Id == id);
     }
 
-    private async Task<Guid> SeedRequestAsync()
+    private Task<Guid> SeedRequestAsync() => SeedAsync(FeedbackReport.Create(
+        Guid.NewGuid(), _requesterId, "owner", "Studio", FeedbackType.SupportRequest, "secret words", "secret words here"));
+
+    private async Task<Guid> SeedAsync(FeedbackReport report)
     {
-        FeedbackReport report = FeedbackReport.Create(
-            Guid.NewGuid(), _requesterId, "owner", "Studio", FeedbackType.SupportRequest, "secret words", "secret words here");
         report.SetSupportEmailedAt(Start);
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
         db.FeedbackReports.Add(report);
@@ -204,10 +262,11 @@ public class SupportReplyEmailJobTests(DatabaseFixture fixture)
         return report.Id;
     }
 
-    private async Task<Guid> WriteAsync(Guid requestId, string role, int minutes)
+    private async Task<Guid> WriteAsync(
+        Guid requestId, string role, int minutes, Guid? author = null, string text = "secret words in a reply")
     {
         FeedbackMessage message = FeedbackMessage.Create(
-            requestId, role == "admin" ? Guid.NewGuid() : _requesterId, role, "secret words in a reply");
+            requestId, author ?? (role == "admin" ? Guid.NewGuid() : _requesterId), role, text);
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
         db.FeedbackMessages.Add(message);
         db.Entry(message).Property(m => m.CreatedAt).CurrentValue = Start.AddMinutes(minutes);
