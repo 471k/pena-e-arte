@@ -8,6 +8,7 @@ import { ErrorBoundary } from "./shared/components/ErrorBoundary";
 import { CookieConsentBanner } from "./shared/components/CookieConsentBanner";
 import { StagingBanner } from "./shared/components/StagingBanner";
 import { TrafficBeacon } from "./shared/hooks/useTrafficBeacon";
+import { AdPixel } from "./shared/ads/AdPixel";
 import { PinnedChromeScrollPadding } from "./shared/hooks/usePinnedChromeScrollPadding";
 import { AppUpdateBar } from "./features/app-version/components/AppUpdateBar";
 import { store } from "./app/store";
@@ -42,6 +43,7 @@ createRoot(document.getElementById("root")!).render(
         <Toaster />
         <CookieConsentBanner />
         <TrafficBeacon />
+        <AdPixel />
         <PinnedChromeScrollPadding />
         <UnsentMessagesGuard />
       </Provider>

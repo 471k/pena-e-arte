@@ -7,6 +7,7 @@ import { useAppDispatch, useAppSelector } from "@/app/hooks";
 import { useLoginMutation, useOauthLoginMutation, useRegisterStudioOwnerMutation } from "@/features/auth/authApi";
 import { setCredentials, setPendingReferralCode } from "@/features/auth/authSlice";
 import { useGetCountryDefaultCurrencyQuery, type VisitorGeoResponse } from "@/features/public/publicApi";
+import { trackStudioSignUp } from "@/shared/ads/metaPixel";
 import { decodeToken } from "@/shared/utils/jwt";
 import { registrationTimezoneId } from "@/shared/utils/timezones";
 import type { StudioResponse } from "../../studiosApi";
@@ -189,6 +190,7 @@ export function useStudioSignUp({ draft, visitorGeo, forgetDraft }: {
     }
 
     // The studio and its owner exist now, whatever happens next: sending the form again could only be refused.
+    trackStudioSignUp(); // META-PIXEL: once per studio, before the sign-in; nothing without the visitor's yes
     forgetDraft();
     dispatch(setPendingReferralCode(null));
     // RUN8 REF2: the code was only checked by the registration itself; say what it really gave.

@@ -26,7 +26,7 @@ export function StudioContentLayout({ title, description, canonicalPath, bleed =
   useDocumentMeta({ title, description, canonical: `${SITE_URL}${canonicalPath}` });
 
   return (
-    <div data-theme="public-ink" className="@container flex min-h-screen flex-col bg-background">
+    <div data-theme="public-ink" className="@container flex min-h-screen flex-col bg-background pb-[var(--cookie-bar-h,0px)]">
       <SkipToContent />
       <StudioPageHeader />
       <main

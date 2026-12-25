@@ -13,6 +13,7 @@ import { studiosApi } from "@/features/studios/studiosApi";
 import { TRIAL_DAYS } from "@/features/public/pricingCopy";
 import { RegisterStudioPage } from "@/features/studios/components/RegisterStudioPage";
 import { REGISTER_COPY } from "@/features/studios/components/register/registerCopy";
+import { trackStudioSignUp } from "@/shared/ads/metaPixel";
 import type { LocationPickerValue } from "@/shared/components/ui/location-picker";
 import { registrationTimezoneId } from "@/shared/utils/timezones";
 import { toast } from "sonner";
@@ -20,6 +21,7 @@ import type { PublicPlanResponse } from "@/features/public/publicApi";
 import { offerLastDayShort } from "@/features/billing/utils/launchOffer";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/shared/ads/metaPixel", () => ({ trackStudioSignUp: vi.fn() }));
 
 // RUN8 REF2: the public plans list the referral notice reads for the launch offer's end (anonymous, already public).
 let mockPublicPlans: PublicPlanResponse[] | undefined = undefined;
@@ -72,10 +74,15 @@ const { GOOGLE_TOKEN } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/shared/components/OAuthButtons", () => ({
-  OAuthButtons: ({ onToken }: { onToken: (choice: { provider: "google"; idToken: string }) => void }) => (
-    <button type="button" onClick={() => onToken({ provider: "google", idToken: GOOGLE_TOKEN })}>
-      Continue with Google
-    </button>
+  OAuthButtons: ({ onToken }: { onToken: (choice: { provider: "google" | "apple"; idToken: string }) => void }) => (
+    <>
+      <button type="button" onClick={() => onToken({ provider: "google", idToken: GOOGLE_TOKEN })}>
+        Continue with Google
+      </button>
+      <button type="button" onClick={() => onToken({ provider: "apple", idToken: GOOGLE_TOKEN })}>
+        Continue with Apple
+      </button>
+    </>
   ),
 }));
 
@@ -227,6 +234,7 @@ afterEach(() => {
   capturedOnResolved = null;
   mockPublicPlans = undefined;
   vi.mocked(toast.success).mockClear();
+  vi.mocked(trackStudioSignUp).mockReset();
 });
 afterAll(() => server.close());
 
@@ -807,6 +815,71 @@ describe("RegisterStudioPage — creating the studio", () => {
     expect(toast.success).toHaveBeenCalledWith(REGISTER_COPY.signInAfter);
     expect(sent).toHaveLength(1);
     expect(sessionStorage.getItem(DRAFT_KEY)).toBeNull();
+  });
+});
+
+// META-PIXEL §5.4: the one place that counts a sign-up. What it does with it, and for whom, is metaPixel.test.ts.
+describe("RegisterStudioPage — a studio sign-up is counted once", () => {
+  it.each(["email", "Google", "Apple"])("with %s: after the studio exists and before the sign-in", async (way) => {
+    vi.mocked(trackStudioSignUp).mockImplementation(() => { requests.push("counted"); });
+    const user = userEvent.setup({ delay: null });
+    renderPage();
+    if (way === "email") await fillAccount(user);
+    else await user.click(screen.getByRole("button", { name: `Continue with ${way}` }));
+    await next(user);
+    await screen.findByLabelText(/studio name/i);
+    await fillStudio(user);
+    expect(trackStudioSignUp).not.toHaveBeenCalled();
+
+    await startTrial(user);
+    await screen.findByTestId("dashboard");
+
+    expect(requests).toEqual([
+      "POST /api/v1/auth/register/studio-owner", "counted", way === "email" ? "POST /api/v1/auth/login" : "POST /api/v1/auth/oauth/login",
+    ]);
+  });
+
+  it("not when the server refuses it", async () => {
+    captureSignUp(refuseWith("Referral code has expired."));
+    const user = userEvent.setup({ delay: null });
+    renderPage();
+    await goToStudioStep(user);
+    await fillStudio(user);
+    await startTrial(user);
+    await screen.findByRole("alert");
+    expect(trackStudioSignUp).not.toHaveBeenCalled();
+  });
+
+  it("not for an independent artist", async () => {
+    const user = userEvent.setup({ delay: null });
+    renderPage();
+    await chooseSolo(user);
+    await fillSolo(user);
+    await createMyAccount(user);
+    await screen.findByTestId("dashboard");
+    expect(trackStudioSignUp).not.toHaveBeenCalled();
+  });
+
+  it("a broken Meta script can't stop it: the owner still arrives on the dashboard", async () => {
+    const real = await vi.importActual<typeof import("@/shared/ads/metaPixel")>("@/shared/ads/metaPixel");
+    vi.mocked(trackStudioSignUp).mockImplementation(real.trackStudioSignUp);
+    const broken = vi.fn(() => { throw new Error("broken"); });
+    window.fbq = Object.assign(broken, { callMethod: broken, queue: [], push: broken, loaded: true, version: "2.0" }) as unknown as typeof window.fbq;
+    document.cookie = "tattooos_ad_cookies=allow; Path=/";
+    window.history.pushState(null, "", "/register");
+    try {
+      const user = userEvent.setup({ delay: null });
+      renderPage();
+      await goToStudioStep(user);
+      await fillStudio(user);
+      await startTrial(user);
+      await screen.findByTestId("dashboard");
+      expect(broken).toHaveBeenCalledExactlyOnceWith("track", "CompleteRegistration");
+    } finally {
+      delete window.fbq;
+      document.cookie = "tattooos_ad_cookies=; Path=/; Max-Age=0";
+      window.history.pushState(null, "", "/");
+    }
   });
 });
 

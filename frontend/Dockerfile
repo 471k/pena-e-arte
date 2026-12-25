@@ -20,6 +20,8 @@ ARG VITE_CONTACT_EMAIL
 ARG VITE_GOOGLE_CLIENT_ID
 ARG VITE_APPLE_CLIENT_ID
 ARG VITE_PUBLIC_URL
+# META-PIXEL: Meta's pixel id, in the production image only. Empty = no ad cookies, no script, the plain cookie notice.
+ARG VITE_META_PIXEL_ID=""
 # The commit this image is built from (cd.yml passes it). vite.config.ts's appVersionPlugin bakes it into the
 # bundle and writes it to /version.json; an open tab compares the two to know a newer version is live (REL1).
 # Empty (docker compose, a local build) switches that check off: no file is written. Declared last, right

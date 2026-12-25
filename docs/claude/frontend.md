@@ -730,6 +730,18 @@ fill, 1.82:1 as a line in dark mode. Pinned by `e2e/border-colors.spec.ts` (jsdo
   an answer (`{ count: 0 }`). With an answer waiting, the button is called "Open help. You have an answer".
 - **A request's text goes from the chat to the form** through `requestDraft()`: the last real question, never "yes" or "thanks".
 
+## Scripts from other companies (META-PIXEL, 2026-12-24)
+
+- **Never in `index.html`.** A script from another company loads through a module of ours, on the pages that need it and
+  not before: `shared/auth/identityScripts.ts` (Google's and Apple's sign-in) and `shared/ads/metaPixel.ts`. The download
+  alone tells that company about the visit.
+- **One that isn't needed to run the service waits for a yes** (`shared/ads/adConsent.ts`), and stops at once, without a
+  reload, when the visitor changes their mind in "Cookie settings". A new purpose needs its own question, Legal's words and
+  a text in the Privacy Policy, in the same release.
+- **Only `metaPixel.ts` talks to Meta**, through its `send()`. Don't call `fbq` anywhere else, pass no parameters, and add no
+  page to `PAGES` without Phi: Meta's script reads the address bar and `document.referrer` by itself.
+- `e2e/ad-cookies.spec.ts` runs on its own dev server (port 5174) with a made-up id; every other test runs without one.
+
 ## Light, dark and Device (OWNER-DASHBOARD Step 3, 2026-12-21)
 
 - **The choice** lives in `shared/theme/colorScheme.ts`: `read()` / `write()` / `apply()` and `useColorScheme()`

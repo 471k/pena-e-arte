@@ -8,12 +8,18 @@ import { defineConfig, devices } from "@playwright/test";
  * To run against a live backend, set PLAYWRIGHT_BASE_URL=http://localhost:5173
  * and ensure `dotnet run --project Pena_e_Arte.API` is running on port 5078.
  */
+const AD_COOKIES_SPEC = "**/ad-cookies.spec.ts";
+/** The same app as a build with Meta's pixel (META-PIXEL), which every other test runs without. The id is made up. */
+const AD_COOKIES_URL = "http://localhost:5174";
+const NOT_IN_THIS_RUN: string[] = ["**/staging-admin/**", "**/live-public/**"];
+
 export default defineConfig({
   testDir: "./e2e",
   // STAGING-TEST-ADMIN: e2e/staging-admin/ runs only through playwright.staging.config.ts (the manual "Staging admin
   // checks" workflow), against the real staging site. CI's normal run must never touch staging.
   // REDESIGN-INK P1.6: e2e/live-public/ likewise runs only through playwright.live.config.ts, against a deployed site.
-  testIgnore: ["**/staging-admin/**", "**/live-public/**"],
+  // A project's own testIgnore replaces this one, so the four below repeat it.
+  testIgnore: NOT_IN_THIS_RUN,
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
@@ -43,11 +49,19 @@ export default defineConfig({
   projects: [
     {
       name: "chromium-light",
+      testIgnore: [...NOT_IN_THIS_RUN, AD_COOKIES_SPEC],
       use: { ...devices["Desktop Chrome"], colorScheme: "light" },
     },
     {
       name: "chromium-dark",
+      testIgnore: [...NOT_IN_THIS_RUN, AD_COOKIES_SPEC],
       use: { ...devices["Desktop Chrome"], colorScheme: "dark" },
+    },
+    // One project: the spec sets light and dark itself, where colours matter.
+    {
+      name: "ad-cookies",
+      testMatch: AD_COOKIES_SPEC,
+      use: { ...devices["Desktop Chrome"], baseURL: AD_COOKIES_URL },
     },
     // Firefox (Playwright's Gecko build, a real engine, not an emulation): the slice 9 matrix's Firefox row.
     // Light and dark for the same reason as Chromium above: the public pages render from
@@ -59,21 +73,34 @@ export default defineConfig({
       ? [
           {
             name: "firefox-light",
+            testIgnore: [...NOT_IN_THIS_RUN, AD_COOKIES_SPEC],
             use: { ...devices["Desktop Firefox"], colorScheme: "light" as const },
           },
           {
             name: "firefox-dark",
+            testIgnore: [...NOT_IN_THIS_RUN, AD_COOKIES_SPEC],
             use: { ...devices["Desktop Firefox"], colorScheme: "dark" as const },
           },
         ]
       : []),
   ],
-  webServer: {
-    command: "pnpm dev",
-    url: "http://localhost:5173",
-    reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
-    stdout: "pipe",
-    stderr: "pipe",
-  },
+  webServer: [
+    {
+      command: "pnpm dev",
+      url: "http://localhost:5173",
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+      stdout: "pipe",
+      stderr: "pipe",
+    },
+    {
+      command: "node node_modules/vite/bin/vite.js --port 5174 --strictPort",
+      url: AD_COOKIES_URL,
+      env: { VITE_META_PIXEL_ID: "000000000000000", VITE_CACHE_DIR: "node_modules/.vite-ad-cookies" },
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+      stdout: "pipe",
+      stderr: "pipe",
+    },
+  ],
 });

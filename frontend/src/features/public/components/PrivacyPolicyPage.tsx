@@ -7,7 +7,8 @@ import {
 } from "@/shared/constants/legalEntity";
 import { ROUTE_META } from "@/shared/seo/siteRoutes";
 import { LegalVersionLine } from "../legal/LegalClauses";
-import { LEGAL_VERSION, LEGAL_LAST_UPDATED, LEGAL_CONTACT_EMAIL } from "../legal/legalMeta";
+import { adPixelId } from "@/shared/ads/adPixelId";
+import { LEGAL_VERSION, LEGAL_LAST_UPDATED, LEGAL_CONTACT_EMAIL, PRIVACY_LAST_UPDATED } from "../legal/legalMeta";
 
 function Section({ heading, children }: { heading: string; children: React.ReactNode }) {
   return (
@@ -22,6 +23,8 @@ function Section({ heading, children }: { heading: string; children: React.React
 // (health-consent tick, age check and a fixed log-retention period are NOT built yet, so they are not claimed).
 // Content bar: Albania's Law 124/2024 on Personal Data Protection. Keep this page truthful to the code.
 export function PrivacyPolicyPage() {
+  // META-PIXEL: the two Meta (advertising) texts and their date are published with the pixel itself, in one release.
+  const hasAdCookies: boolean = adPixelId() !== null;
   return (
     <PublicContentLayout
       title={ROUTE_META["/privacy"].title}
@@ -29,7 +32,7 @@ export function PrivacyPolicyPage() {
       canonicalPath="/privacy"
     >
       <h1 className="text-2xl font-semibold tracking-tight">Privacy Policy</h1>
-      <LegalVersionLine lastUpdated={LEGAL_LAST_UPDATED} version={LEGAL_VERSION} />
+      <LegalVersionLine lastUpdated={(hasAdCookies ? PRIVACY_LAST_UPDATED : null) ?? LEGAL_LAST_UPDATED} version={LEGAL_VERSION} />
 
       <div className="mt-6">
         <LawyerReviewBanner doc="privacy" />
@@ -163,6 +166,13 @@ export function PrivacyPolicyPage() {
           <li>Hetzner (Germany): application hosting</li>
           <li>DigitalOcean (Frankfurt): managed database</li>
           <li>Meta (Instagram): optional account connection and Verified badge for artists</li>
+          {hasAdCookies && (
+            <li>
+              Meta (advertising): if you agree to ad cookies, Meta receives information about your visit to our pages for
+              studios, such as the page address, your IP address and browser details, and whether a studio sign-up was
+              completed. We do not send Meta your name, email or phone number.
+            </li>
+          )}
           <li>
             Payment provider (POK): client card deposits, which are paid to the studio&apos;s own account,
             and studio subscription payments where the studio pays by card
@@ -279,6 +289,12 @@ export function PrivacyPolicyPage() {
           We use the cookies and local storage needed to run the service, such as your login and booking
           state. Where we use any other cookie, we ask for your consent first.
         </p>
+        {hasAdCookies && (
+          <p>
+            If you agree, we also use Meta’s cookies to see whether our ads bring studios to TattooOS. They are off unless
+            you allow them. You can change your choice at any time under Cookie settings at the bottom of the page.
+          </p>
+        )}
       </Section>
 
       <Section heading="14. Changes">
