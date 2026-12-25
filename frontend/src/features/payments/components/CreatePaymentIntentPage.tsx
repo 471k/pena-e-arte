@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
   Banknote,
@@ -30,7 +30,7 @@ import {
   useDeclareCashDepositMutation,
   useGetPaymentCapabilitiesQuery,
 }                                          from "../paymentsApi";
-import type { PaymentIntentResponse, PaymentResponse } from "../payment.types";
+import { CardUnavailableReasons, type PaymentIntentResponse, type PaymentResponse } from "../payment.types";
 import { SessionSplitsEditor }             from "./SessionSplitsEditor";
 import type { AppointmentResponse }        from "@/features/appointments/appointment.types";
 import { Money } from "@/shared/components/Money";
@@ -282,6 +282,35 @@ function AppointmentPicker({
 
 type PaymentMethodChoice = "card" | "cash";
 
+/** Why "Card" can't be picked. The owner can do something about the first reason, so it leads there. */
+function NoCardReason({ reason, currency }: { reason: string | null | undefined; currency: string | null | undefined }) {
+  switch (reason) {
+    case CardUnavailableReasons.ProviderNotConnected:
+      return (
+        <p className="text-xs text-muted-foreground pt-1">
+          <Link to="/studios/me?section=money" className="font-medium text-foreground underline underline-offset-4">Connect POK</Link>
+          {" "}to take cards. Until then, record deposits in cash.
+        </p>
+      );
+    case CardUnavailableReasons.ProviderDisabled:
+      return (
+        <p className="text-xs text-muted-foreground pt-1">
+          Card deposits aren&apos;t switched on in TattooOS yet. Record deposits in cash until then.
+        </p>
+      );
+    case CardUnavailableReasons.ProviderUnsupportedCurrency:
+      return (
+        <p className="text-xs text-muted-foreground pt-1">
+          Card payments aren&apos;t available in {currency ?? "your studio's currency"} yet. Record this deposit in cash.
+        </p>
+      );
+    default:
+      return (
+        <p className="text-xs text-destructive-text pt-1">Card payments are temporarily unavailable. Use Cash instead.</p>
+      );
+  }
+}
+
 function ConfirmPanel({
   appointment,
   onBack,
@@ -398,11 +427,7 @@ function ConfirmPanel({
             );
           })}
         </div>
-        {!cardPaymentsAvailable && (
-          <p className="text-xs text-destructive-text pt-1">
-            Card payments are temporarily unavailable. Use the Cash option below.
-          </p>
-        )}
+        {!cardPaymentsAvailable && <NoCardReason reason={capabilities?.cardUnavailableReason} currency={currency} />}
         {cardPaymentsAvailable && effectiveMethod === "cash" && (
           <p className="text-xs text-muted-foreground pt-1">
             Records a pending cash payment. You will confirm receipt once collected.

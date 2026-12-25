@@ -126,6 +126,21 @@ export const CardUnavailableReasons = {
   ProviderDisabled:            "provider_disabled",
 } as const;
 
+/**
+ * The studio takes no cards at all: POK isn't connected, or card deposits are switched off on the platform. Not a fault and
+ * not "temporary", so a client sees cash only and reads nothing about cards (CASH-ONLY-STUDIO). An answer that is still on
+ * its way or failed is neither: `undefined` gives false.
+ */
+export function studioTakesNoCards(capabilities: PaymentCapabilitiesResponse | undefined): boolean {
+  const reason = capabilities?.cardUnavailableReason;
+  return reason === CardUnavailableReasons.ProviderNotConnected || reason === CardUnavailableReasons.ProviderDisabled;
+}
+
+/** The server said that this studio can't take a card, and why (any of the three reasons). Without an answer: false. */
+export function isCashOnly(capabilities: PaymentCapabilitiesResponse | undefined): boolean {
+  return capabilities?.cardPaymentsAvailable === false && !!capabilities.cardUnavailableReason;
+}
+
 export interface PaymentCapabilitiesResponse {
   cardPaymentsAvailable: boolean;
   /** Which POK environment ("staging" | "production") the backend is actually configured

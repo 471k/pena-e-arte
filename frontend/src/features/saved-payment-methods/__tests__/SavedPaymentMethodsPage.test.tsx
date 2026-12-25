@@ -190,6 +190,17 @@ describe("SavedPaymentMethodsPage", () => {
     expect(screen.queryByTestId("add-card-form")).not.toBeInTheDocument();
   });
 
+  // CASH-ONLY-STUDIO: "You can pay with a card or in cash" isn't true at a studio that takes no cards.
+  it.each(["provider_not_connected", "provider_disabled"])("%s: doesn't promise that you can pay by card", async (reason) => {
+    server.use(
+      http.get("http://localhost/api/v1/payments/capabilities", () =>
+        HttpResponse.json({ cardPaymentsAvailable: false, pokEnvironment: null, cardUnavailableReason: reason })),
+    );
+    renderPage();
+    expect(await screen.findByText("This studio takes deposits in cash, so there's no card to save.")).toBeInTheDocument();
+    expect(screen.queryByText(/pay with a card/i)).not.toBeInTheDocument();
+  });
+
   describe("with saved cards switched off (C-9)", () => {
     function switchOff() {
       server.use(

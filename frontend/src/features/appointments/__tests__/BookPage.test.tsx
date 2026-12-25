@@ -1486,7 +1486,7 @@ describe("MyBookingsSection", () => {
       http.get("http://localhost/api/v1/payments/appointment/:id", () => HttpResponse.json(null)),
       http.get("http://localhost/api/v1/payments/capabilities", () => HttpResponse.json({
         cardPaymentsAvailable: card, pokEnvironment: card ? "staging" : null, currency: "EUR",
-        cardUnavailableReason: card ? null : "not_connected", savedCardsAvailable: false,
+        cardUnavailableReason: card ? null : "provider_not_connected", savedCardsAvailable: false,
       })),
     );
     renderMyBookings();
@@ -1498,6 +1498,25 @@ describe("MyBookingsSection", () => {
       expect(screen.queryByText(/card payment for this booking opens/i)).not.toBeInTheDocument();
     }
   });
+
+  // CASH-ONLY-STUDIO: a deposit promised in cash can't change to card where the studio takes none.
+  it.each([["a studio that takes card", true], ["a cash-only studio", false]])(
+    "a deposit promised in cash at %s: 'Pay by card instead' only where card exists", async (_name, card) => {
+      server.use(
+        http.get("http://localhost/api/v1/appointments/mine", () => HttpResponse.json([{ ...APPT_UPCOMING, depositAmount: 50 }])),
+        http.get("http://localhost/api/v1/payments/appointment/:id", () => HttpResponse.json({
+          id: "pay-cash", appointmentId: APPT_UPCOMING.id, amount: 50, status: "CashPending", method: "Cash", currency: "EUR",
+        })),
+        http.get("http://localhost/api/v1/payments/capabilities", () => HttpResponse.json({
+          cardPaymentsAvailable: card, pokEnvironment: card ? "staging" : null, currency: "EUR",
+          cardUnavailableReason: card ? null : "provider_not_connected", savedCardsAvailable: false,
+        })),
+      );
+      renderMyBookings();
+      expect(await screen.findByText(/in cash at the studio/i)).toBeInTheDocument();
+      if (card) expect(await screen.findByRole("button", { name: "Pay by card instead" })).toBeInTheDocument();
+      else await waitFor(() => expect(screen.queryByRole("button", { name: "Pay by card instead" })).not.toBeInTheDocument());
+    });
 
   it("a card deposit past POK's refund window: the client is told to contact the studio and can't confirm", async () => {
     server.use(
