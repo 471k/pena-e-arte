@@ -10,7 +10,7 @@ namespace Pena_e_Arte.Application.SupportAssistant;
 /// </summary>
 public static class SupportPrompt
 {
-    public const string Version = "2026-12-25.2";
+    public const string Version = "2026-12-25.3";
 
     /// <summary>The model's word for "they ask who is answering". The answer to that is a fixed reply, never the model's own
     /// words: asked "human on the other end?", it took the article about writing to a person and said yes.</summary>
@@ -62,7 +62,7 @@ public static class SupportPrompt
         - link: the route of a section you cite, or an https address that stands in a section you cite. Leave it out everywhere else.
         - Keep the JSON on one line without extra spaces.
         - suggestedRoute: the route of a section you cite, when it helps to open that page. Only then may the last sentence offer it, for example "Want me to show you where it is?" If suggestedRoute is null, offer nothing.
-        - suggestedTarget: one of that section's targets, or null. Targets are internal names. A button is called what the text of a section calls it, never what a target is called.
+        - suggestedTarget: one of that section's targets, or null.
 
         # Voice
 

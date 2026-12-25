@@ -9,7 +9,7 @@ keywords: ["deposit percentage", "fixed deposit", "down payment", "advance payme
 related: ["owner-deposit-rule-create"]
 manualIds: ["owner-deposit-rule-detail"]
 status: published
-targets: ["add-deposit-rule"]
+targets: ["new-rule"]
 ---
 
 ## Summary

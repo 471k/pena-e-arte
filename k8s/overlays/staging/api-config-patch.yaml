@@ -76,6 +76,9 @@ data:
   # production (see its overlay). Without the GitHub secret STAGING_VIRTUAL_SUPPORT_API_KEY it stays off here too.
   VirtualSupport__Enabled: "true"
   VirtualSupport__GuestEnabled: "true"
+  # The model (run 18, 25 Dec 2026): Sonnet 5.6 here only. It answers from the right article in 95.6% of cases, Haiku 5.5 (the
+  # value in code, and production's) in 94.6%, and Phi asked for 95%. One answer costs $0.006 instead of $0.0003.
+  VirtualSupport__Model: "claude-sonnet-5-6"
   # Pictures in the Help window (17.3): on, for the assistant and for requests.
   VirtualSupport__ScreenshotsEnabled: "true"
   # EF Core pool cap per API pod (1 Dec 2026). Overrides the "Maximum Pool Size" in the connection-string secret.

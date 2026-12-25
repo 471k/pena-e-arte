@@ -29,7 +29,7 @@ const HOW_TO = reply({
     { kind: "steps", items: [[span("Open "), span("Clients", true, "/clients"), span(".")], [span("Pick "), span("New Client", true), span(".")], [span("Fill in the name and save.")]] },
     { kind: "paragraph", items: [[span("Want me to show you where it is?")]] },
   ],
-  sources: [{ articleId: "owner-clients-list", title: "Manage your clients" }], suggestedRoute: "/clients", suggestedTarget: "add-client",
+  sources: [{ articleId: "owner-clients-list", title: "Manage your clients" }], suggestedRoute: "/clients", suggestedTarget: "new-client",
 });
 const NO_ANSWER = reply({
   id: "m2", outcome: "no-answer", reply: "noAnswer", handoff: true,
@@ -92,7 +92,7 @@ test("asks, reads, opens the article, is shown the place, votes and reaches a pe
 
   await chat.getByRole("button", { name: "Show me" }).click();
   await expect(page).toHaveURL(/\/clients$/);
-  const target = page.locator('[data-support-target="add-client"]');
+  const target = page.locator('[data-support-target="new-client"]');
   await expect(target).toHaveAttribute("data-support-shown", "");
   expect(await target.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe("solid");
   await expect(target).not.toHaveAttribute("data-support-shown", { timeout: 9_000 });
@@ -193,7 +193,7 @@ test("on a phone the chat fills the screen, leaves room for the box, and Show me
   expect(send.y + send.height).toBeLessThanOrEqual(PHONE.height);
   await chat.getByRole("button", { name: "Show me" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.locator('[data-support-target="add-client"]')).toHaveAttribute("data-support-shown", "");
+  await expect(page.locator('[data-support-target="new-client"]')).toHaveAttribute("data-support-shown", "");
 });
 
 test("a hostile answer does nothing and stays inside the window", async ({ page }) => {

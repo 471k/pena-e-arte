@@ -9,7 +9,7 @@ keywords: ["design projects", "changes requested", "my drawings", "my sketches",
 related: ["artist-create-design", "artist-upload-revision", "artist-flash-catalog"]
 manualIds: ["artist-design-detail"]
 status: published
-targets: ["add-design"]
+targets: ["new-design"]
 ---
 
 ## Summary

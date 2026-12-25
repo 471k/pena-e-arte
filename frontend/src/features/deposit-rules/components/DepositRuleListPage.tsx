@@ -29,7 +29,7 @@ export function DepositRuleListPage() {
             </span>
           )}
           {canManage && (
-            <Button size="sm" onClick={() => navigate("/deposit-rules/new")} className="gap-1.5" data-support-target="add-deposit-rule">
+            <Button size="sm" onClick={() => navigate("/deposit-rules/new")} className="gap-1.5" data-support-target="new-rule">
               <Plus className="h-3.5 w-3.5" />
               New Rule
             </Button>

@@ -8,7 +8,7 @@ route: "/studios/me?section=money"
 keywords: ["commission", "booth rent", "pay model", "artist pay", "split", "how artists get paid", "flat fee", "salary", "salaried", "percentage", "my earnings", "artist percent", "wages", "how much staff gets", "revenue share", "chair rental deal", "set artist cut", "fixed fee per client"]
 related: ["artist-earnings", "owner-studio-setup", "owner-studio-profile"]
 status: published
-targets: ["pay-model"]
+targets: ["how-artists-get-paid"]
 ---
 
 ## Summary

@@ -9,7 +9,7 @@ keywords: ["artist list", "edit artist", "delete artist", "remove artist", "fire
 related: ["owner-become-artist"]
 manualIds: ["owner-artists", "owner-artist-detail"]
 status: published
-targets: ["add-artist"]
+targets: ["new-artist"]
 ---
 
 ## Summary

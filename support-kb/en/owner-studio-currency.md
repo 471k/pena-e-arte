@@ -8,7 +8,7 @@ route: "/studios/me?section=money"
 keywords: ["currency", "lek", "ALL", "euro", "EUR", "change currency", "locked currency", "card not available", "€", "leke", "wrong money type", "prices in euros", "exchange rate", "use dollars"]
 related: ["owner-studio-profile", "owner-connect-pok", "owner-payments"]
 status: published
-targets: ["studio-currency"]
+targets: ["currency"]
 ---
 
 ## Summary

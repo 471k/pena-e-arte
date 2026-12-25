@@ -9,7 +9,7 @@ keywords: ["client list", "client search", "search by phone", "export csv", "dow
 related: ["owner-clients-archive"]
 manualIds: ["owner-clients", "owner-client-detail"]
 status: published
-targets: ["add-client"]
+targets: ["new-client"]
 ---
 
 ## Summary
