@@ -16,6 +16,7 @@ using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Infrastructure.Persistence.Seed;
 using Pena_e_Arte.Infrastructure.Services.DataProtection;
+using Pena_e_Arte.Infrastructure.Services.Legal;
 using Pena_e_Arte.Infrastructure.Services.Pok;
 using Pena_e_Arte.Infrastructure.Services.SupportAssistant;
 using Serilog;
@@ -79,6 +80,8 @@ try
     BillingProviderStartupCheck.Ensure(app.Services);
     // Refuses to start with a malformed LaunchOffer:EndsAtUtc (W1 S5a); absent = no offer.
     LaunchOfferStartupCheck.Ensure(app.Services);
+    // Refuses to start with a PolicyNotice date or number that can't be meant (PRIVACY-NOTICE); no date = no notice.
+    PolicyNoticeStartupCheck.Ensure(app.Services);
 
     // RUN10: a one-off Job that moves files to private storage and exits. Before migrations and seeding on purpose.
     if (args.Length > 0 && args[0] == MoveStorageCommandLine.Verb)
@@ -259,6 +262,13 @@ try
             j => j.RunAsync(CancellationToken.None),
             Cron.Hourly(minute: 53));
 
+        // PRIVACY-NOTICE: the email to every account holder before the Privacy Policy changes, a few at a time. Does
+        // nothing (one log line) while PolicyNotice:EffectiveDate is empty or PolicyNotice:EmailsEnabled is off.
+        recurringJobs.AddOrUpdate<PolicyNoticeEmailJob>(
+            "policy-notice-emails",
+            j => j.RunAsync(CancellationToken.None),
+            "8-59/10 * * * *"); // every 10 minutes, off the :00/:30 starts
+
         recurringJobs.AddOrUpdate<R2ExportJob>(
             "r2-export",
             j => j.RunAsync(CancellationToken.None),
@@ -412,6 +422,7 @@ try
     app.MapReviewEndpoints();
     app.MapHelpEndpoints();
     app.MapSupportAssistantEndpoints();
+    app.MapPolicyNoticeEndpoints();
     app.MapSearchEndpoints();
     app.MapReportEndpoints();
     app.MapConductReportEndpoints();

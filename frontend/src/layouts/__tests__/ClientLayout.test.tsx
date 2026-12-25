@@ -18,6 +18,7 @@ import { messagingApi } from "@/features/messaging/messagingApi";
 import { paymentsApi } from "@/features/payments/paymentsApi";
 import { studiosApi } from "@/features/studios/studiosApi";
 import { ClientLayout } from "@/layouts/ClientLayout";
+import { policyNoticeApi } from "@/features/policy-notice/policyNoticeApi";
 import { MAIN_CONTENT_ID } from "@/shared/components/SkipToContent";
 
 // ── MSW server ─────────────────────────────────────────────────────────────────
@@ -29,6 +30,8 @@ const server = setupServer(
     HttpResponse.json([]),
   ),
   http.get("http://localhost/api/v1/notifications/unread-count", () => HttpResponse.json({ count: 0 })),
+  // No policy notice by default (PRIVACY-NOTICE).
+  http.get("http://localhost/api/v1/policy-notice", () => new HttpResponse(null, { status: 204 })),
   http.get("http://localhost/api/v1/auth/my-studios", () =>
     HttpResponse.json([]),
   ),
@@ -84,10 +87,11 @@ function makeStore(overrides: StoreOverrides = {}) {
       [messagingApi.reducerPath]:      messagingApi.reducer,
       [paymentsApi.reducerPath]:       paymentsApi.reducer,
       [studiosApi.reducerPath]:        studiosApi.reducer,
+      [policyNoticeApi.reducerPath]:   policyNoticeApi.reducer,
     },
     middleware: (gd) => gd().concat(
       notificationsApi.middleware, authApi.middleware, onboardingApi.middleware, messagingApi.middleware, feedbackApi.middleware,
-      paymentsApi.middleware, studiosApi.middleware,
+      paymentsApi.middleware, studiosApi.middleware, policyNoticeApi.middleware,
     ),
     preloadedState: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -124,6 +128,17 @@ afterEach(() => { server.resetHandlers(); cleanup(); });
 // ── Tests ──────────────────────────────────────────────────────────────────────
 
 describe("ClientLayout", () => {
+  it("PRIVACY-NOTICE: the bar about a changed legal text stands above the top bar", async () => {
+    server.use(http.get("http://localhost/api/v1/policy-notice", () => HttpResponse.json({
+      key: "privacy-meta-2027-01", effectiveDate: "2027-01-05", message: "Our Privacy Policy changes on 5 January 2027.",
+    })));
+    renderLayout();
+    const text = await screen.findByText("Our Privacy Policy changes on 5 January 2027.");
+    const top = document.querySelector("header[data-pinned-shell]")!;
+    expect(text.compareDocumentPosition(top) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Got it" })).toBeInTheDocument();
+  });
+
   it("the first Tab stop is Skip to content, and Enter moves focus to the page (WCAG 2.4.1)", async () => {
     const user = userEvent.setup();
     renderLayout();

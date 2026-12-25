@@ -102,10 +102,7 @@ public class CheckPlatformAlertsHandler(
         DateTime dayStart = now.Date;
 
         // The email volume first: it is the one that runs out.
-        // IgnoreQueryFilters approved: usage #62, platform-wide counts for the admin reminders. See architecture.md.
-        int sentToday = await db.NotificationLogs.IgnoreQueryFilters()
-            .CountAsync(n => n.DeletedAt == null && n.Channel == NotificationChannel.Email && n.IsSuccess
-                             && n.SentAt >= dayStart, ct);
+        int sentToday = (await PlatformEmailVolume.CountTodayAsync(db, now, ct)).Total;
         bool sendVolume = false;
         if (sentToday >= EmailVolumeThreshold && !await AlreadySentAsync(SendVolumeKind, dayStart, ct))
         {

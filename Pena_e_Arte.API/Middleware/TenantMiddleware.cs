@@ -24,6 +24,9 @@ public class TenantMiddleware(RequestDelegate next)
         // (Phi, 24 Dec 2026). The admin's inbox is /api/v1/platform/feedback, which these don't cover.
         "/api/v1/support",
         "/api/v1/feedback",
+        // A legal notice reaches everyone, whatever the studio's plan or status: without this a suspended or unpaid
+        // studio's people never see it, and in the grace period nobody can close it (PRIVACY-NOTICE).
+        "/api/v1/policy-notice",
     ];
 
     private static readonly HashSet<string> WriteMethods =

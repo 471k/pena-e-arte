@@ -76,6 +76,8 @@ public static class PlatformEndpoints
         group.MapPost("reports/owner-monthly/{month}/rerun", RerunOwnerMonthlyReports);
         group.MapGet("plan-usage-report", GetPlanUsageReport);
         group.MapGet("help-search-insights", GetHelpSearchInsights);
+        // PRIVACY-NOTICE: how far the notice before a legal text changes is (counts only, read-only).
+        group.MapGet("policy-notices", GetPolicyNoticeProgress);
         group.MapGet("audit-log", GetAuditLog);
         group.MapGet("audit-log/vocabulary", GetAuditLogVocabulary);
         group.MapGet("traffic/live", GetLiveTrafficSnapshot);
@@ -465,6 +467,9 @@ public static class PlatformEndpoints
             await mediator.Send(new GetHelpSearchInsightsQuery(Math.Clamp(days ?? 30, 1, 365)), ct);
         return Results.Ok(result);
     }
+
+    private static async Task<IResult> GetPolicyNoticeProgress(ISender mediator, CancellationToken ct) =>
+        Results.Ok(await mediator.Send(new GetPolicyNoticeProgressQuery(), ct));
 
     private static async Task<IResult> GetAuditLog(
         ISender mediator,

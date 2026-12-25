@@ -25,6 +25,11 @@ const STUDIO = {
 const EMPTY: Record<string, unknown> = {
   "billing/usage": null,
   "artists/*/schedule": { schedule: [], timeOff: [] },
+  "platform/policy-notices": {
+    key: "privacy-meta-2027-01", effectiveDate: null, emailDeadlineUtc: null, emailsEnabled: false, openAccounts: 0, sent: 0, waiting: 0,
+    failed: 0, notNeeded: 0, dismissed: 0, firstSentAt: null, lastSentAt: null, maxEmailsPerDay: 40, earliestEffectiveDate: "2027-01-04",
+    state: "Off",
+  },
   "platform/audit-log": { items: [], totalCount: 0, page: 1, pageSize: 25 },
   "platform/audit-log?*": { items: [], totalCount: 0, page: 1, pageSize: 25 },
   "platform/audit-log/vocabulary": { actions: [], targetTypes: [] },
@@ -38,6 +43,12 @@ const LOADING = [
   "billing/subscription", "platform/health*", "platform/invoices-to-issue*", "platform/launch-offer/**", "platform/pok/plans*",
   "platform/reports/**", "platform/plan-usage-report*", "platform/traffic/**", "clients/me", "clients/me/profile",
 ];
+
+/** The bar above the top bar that says a legal text changes (PRIVACY-NOTICE): each page gives up its height. */
+const POLICY_NOTICE = {
+  key: "privacy-meta-2027-01", effectiveDate: "2027-01-05",
+  message: "Our Privacy Policy changes on 5 January 2027. We’ll ask before using Meta’s ad cookies, and they stay off unless you allow them.",
+};
 
 interface Role { token: string; email: string; pages: ReadonlyArray<[path: string, header: string]> }
 const ACCOUNT: Role["pages"] = [
@@ -82,13 +93,14 @@ const ROLES: Record<string, Role> = {
       ["/platform/plans/new", "New plan"], ["/platform/subscriptions", "Subscriptions"], ["/platform/launch-offer-step-ups", "Offer step-ups"],
       ["/platform/invoices", "Invoices to issue"], ["/platform/referrals", "Referral Codes"], ["/platform/reports", "Industry Reports"],
       ["/platform/feedback", "Feedback Inbox"], ["/platform/help-insights", "Help Search Insights"], ["/platform/audit-log", "Audit Log"],
+      ["/platform/policy-notices", "Policy notices"],
       ["/platform/conduct-reports", "Conduct Reports"], ...ACCOUNT,
     ],
   },
 };
 
-interface SignInOptions { width?: number; height?: number; cookieBar?: boolean; tour?: boolean }
-async function signIn(page: Page, role: Role, { width = 1440, height = 1400, cookieBar = false, tour = false }: SignInOptions = {}) {
+interface SignInOptions { width?: number; height?: number; cookieBar?: boolean; tour?: boolean; policyNotice?: boolean }
+async function signIn(page: Page, role: Role, { width = 1440, height = 1400, cookieBar = false, tour = false, policyNotice = false }: SignInOptions = {}) {
   await page.setViewportSize({ width, height });
   if (!cookieBar) await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
   await answerOutsideRequests(page);
@@ -96,6 +108,7 @@ async function signIn(page: Page, role: Role, { width = 1440, height = 1400, coo
   await page.route("**/api/v1/studios/me", (r) => r.fulfill(json(STUDIO)));
   for (const [url, body] of Object.entries(EMPTY)) await page.route(`**/api/v1/${url}`, (r) => r.fulfill(json(body)));
   for (const url of LOADING) await page.route(`**/api/v1/${url}`, () => {});
+  if (policyNotice) await page.route("**/api/v1/policy-notice", (r) => r.fulfill(json(POLICY_NOTICE)));
   if (tour) {
     await page.route("**/api/v1/onboarding/tour-status*", (r) => r.fulfill(json({ hasCompletedTour: false })));
     // The owner's tour opens Studio Settings. Usually it has moved on before the page is there; when it isn't faster, the
@@ -125,7 +138,9 @@ const measure = (page: Page) => page.evaluate(() => {
   const extra = root.scrollHeight - root.clientHeight;
   const head = document.querySelector<HTMLElement>("#main-content header")!;
   // Messages is never longer than the window (its list and conversation scroll: messages-page.spec.ts).
-  const notice = document.querySelector<HTMLElement>("#main-content > [data-page-notice]")?.offsetHeight ?? 0;
+  // So both notices stay above it: the page's own, and the policy notice above the top bar.
+  const notice = [...document.querySelectorAll<HTMLElement>("#main-content > [data-page-notice], [data-policy-notice]")]
+    .reduce((sum, bar) => sum + bar.getBoundingClientRect().height, 0);
   if (head.closest("[data-fill-viewport]")) return { extra, headerTop: Math.round(head.getBoundingClientRect().top - notice), scrolled: true };
   const spacer = document.createElement("div");
   spacer.style.cssText = "height:3000px;flex-shrink:0";
@@ -144,6 +159,9 @@ const FITS: ReadonlyArray<[name: string, role: Role, size: SignInOptions]> = [
   ...Object.entries(ROLES).map(([name, role]) => [name, role, {}] as [string, Role, SignInOptions]),
   ["client with an unconfirmed email", UNCONFIRMED, {}],
   ["client with an unconfirmed email, on a phone", UNCONFIRMED, { width: 390 }],
+  ["owner with a policy notice", ROLES.owner, { policyNotice: true }],
+  ["admin with a policy notice", ROLES.admin, { policyNotice: true }],
+  ["client with an unconfirmed email and a policy notice, on a phone", UNCONFIRMED, { width: 390, policyNotice: true }],
 ];
 for (const [name, role, size] of FITS) {
   test(`${name}: every short page fits the window, and its header is pinned right under the top bar`, async ({ page }) => {
@@ -154,6 +172,7 @@ for (const [name, role, size] of FITS) {
     for (const [path, header] of role.pages) {
       await open(page, path, header);
       await expect(notice, path).toHaveCount(role === UNCONFIRMED ? 1 : 0);
+      await expect(page.locator("[data-policy-notice]"), path).toHaveCount(size.policyNotice ? 1 : 0);
       const fits = { extra: 0, headerTop: SHELL, scrolled: true };
       // Polled: a list can still be arriving when its header already stands.
       await expect.poll(async () => JSON.stringify(await measure(page)), { timeout: 5_000 }).toBe(JSON.stringify(fits))
@@ -240,10 +259,12 @@ test("admin, one studio: the side column stops below the page header, not under 
 // there: a client without bookings has no "details" link, and the dev server sends Studio Settings slower than the tour
 // waits for its four cards. Nothing else may be skipped, and every stop shown is on something inside the window.
 const STOPS_ON_A_PAGE: Record<string, number> = { owner: 4, artist: 0, client: 1, admin: 0 };
-for (const [name, role] of Object.entries(ROLES)) {
-  test(`${name}: the tour still finds every stop in the menu and the top bar`, async ({ page }) => {
+const TOURS = Object.entries(ROLES).flatMap(([name, role]) => [false, true].map((policyNotice) => ({ name, role, policyNotice })));
+for (const { name, role, policyNotice } of TOURS) {
+  test(`${name}${policyNotice ? " with a policy notice" : ""}: the tour still finds every stop in the menu and the top bar`, async ({ page }) => {
     test.setTimeout(60_000);
-    await signIn(page, role, { height: 1000, tour: true });
+    await signIn(page, role, { height: 1000, tour: true, policyNotice });
+    await expect(page.locator("[data-policy-notice]")).toHaveCount(policyNotice ? 1 : 0);
     const tour = page.locator("[data-onboarding-tour]");
     const counter = tour.getByText(/^\d+ \/ \d+$/);
     await expect(counter).toBeVisible({ timeout: 10_000 });

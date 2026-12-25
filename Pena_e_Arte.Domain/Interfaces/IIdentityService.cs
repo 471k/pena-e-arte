@@ -41,6 +41,10 @@ public interface IIdentityService
     /// </summary>
     Task EnableLoginAsync(Guid userId, CancellationToken ct);
 
+    /// <summary>The ids of every account that has an email address and isn't closed (<see cref="DisableLoginAsync"/>).
+    /// A short lockout after wrong passwords doesn't count as closed.</summary>
+    Task<IReadOnlyList<Guid>> GetOpenAccountIdsAsync(CancellationToken ct);
+
     /// <summary>Permanently deletes the Identity user (used by the retention hard-purge). No-op if absent.</summary>
     Task DeleteUserAsync(Guid userId, CancellationToken ct);
     /// <summary>PB3: checks the password and starts a session for this device. Other devices stay signed in.</summary>

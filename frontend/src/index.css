@@ -704,7 +704,7 @@ html:has([data-theme="public-ink"]) {
 [data-app-shell] {
   --shell-top: 3.5rem; /* the layouts' h-14 header */
   --shell-help-room: var(--help-room, 0px); /* the content area's own end, so a short page still fits the window */
-  --page-min-h: calc(100dvh - 3.5rem - var(--cookie-bar-h, 0px) - var(--page-notice-h, 0px));
+  --page-min-h: calc(100dvh - 3.5rem - var(--cookie-bar-h, 0px) - var(--page-notice-h, 0px) - var(--policy-notice-h, 0px));
 }
 #root:has(> [data-app-shell]) {
   display: flex;

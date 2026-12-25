@@ -3655,6 +3655,53 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                     b.ToTable("pok_upgrades", (string)null);
                 });
 
+            modelBuilder.Entity("Pena_e_Arte.Domain.Entities.PolicyNoticeReceipt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("DismissedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("EmailSentAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("EmailState")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<DateTime?>("LastAttemptAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("NoticeKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NoticeKey", "EmailState");
+
+                    b.HasIndex("NoticeKey", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("PolicyNoticeReceipts");
+                });
+
             modelBuilder.Entity("Pena_e_Arte.Domain.Entities.PortfolioImage", b =>
                 {
                     b.Property<Guid>("Id")

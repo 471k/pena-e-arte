@@ -695,6 +695,7 @@ h3[id] { scroll-margin-top: calc(var(--topbar-h) + 12px); }
       <div class="nav-section">
         <button type="button" class="nav-section-toggle" aria-expanded="false">Support <span class="chev" aria-hidden="true">▾</span></button>
         <ul class="nav-section-list collapsed">
+          <li><a href="#admin-policy-notices" data-nav-link>Follow a policy notice</a></li>
           <li><a href="#admin-feedback" data-nav-link>Read feedback submitted by owners</a></li>
           <li><a href="#admin-conduct-reports" data-nav-link>Resolve conduct reports</a></li>
         </ul>
@@ -1282,6 +1283,7 @@ h3[id] { scroll-margin-top: calc(var(--topbar-h) + 12px); }
 <div class="callout callout-tip"><strong>Good to know</strong>
 <ul>
 <li>For privacy or data requests, write to <!--email_off-->support@tattooos.co<!--/email_off--> or use the Contact page.</li>
+<li>If we change the Privacy Policy in a way that matters, we tell you by email and with a notice at the top of the app first.</li>
 <li>Studios: cancel in your first paid month (a yearly plan: within 30 days of the first payment) and the first payment comes back in full, once per studio. After that, a yearly plan cancelled early is refunded the amount paid minus the months started at the monthly price. The exact amount is shown before you confirm.</li>
 </ul></div>
 </section>
@@ -4270,6 +4272,23 @@ h3[id] { scroll-margin-top: calc(var(--topbar-h) + 12px); }
 <li>Changing a feedback report's status or internal note is recorded as Feedback.StatusUpdated under that report's studio. The details say whether the internal note changed, never what it says. Assigning a request is Feedback.Assigned, and reading the chat behind it is Support.ChatRead, without the reason you gave. A deleted plan's entry keeps the plan's name, since the plan itself is gone.</li>
 </ul></div>
 <div class="crosslinks"><a href="/platform/audit-log">Open this page</a> · See also: <a href="#admin-impersonation">Impersonate a studio for support</a></div>
+</section>
+
+<section id="admin-policy-notices" data-role="admin">
+<h2><span class="role-badge role-admin">Admin</span> Follow a policy notice</h2>
+<p>When a legal text changes, everyone with an account gets an email and a notice in the app first. This page shows how far that is.</p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open Support → Policy notices in the admin menu.</li>
+<li>Read how many emails are sent, waiting and failed. The line at the top says where the notice stands.</li>
+<li>Check the earliest date the policy can change. It leaves enough days to reach every account, and then seven full days.</li>
+</ol>
+<div class="callout callout-tip"><strong>Good to know</strong>
+<ul>
+<li>Emails go out slowly, so studios' booking emails keep their room in the day's email limit.</li>
+<li>There are no actions on this page.</li>
+</ul></div>
+<div class="crosslinks"><a href="/platform/policy-notices">Open this page</a> · See also: <a href="#legal-documents">Terms, Privacy Policy and Refund Policy: where to read them</a>, <a href="#admin-launch-offer-step-ups">See the launch offer step-ups</a></div>
 </section>
 
 <section id="admin-feedback" data-role="admin">

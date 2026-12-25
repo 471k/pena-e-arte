@@ -15,6 +15,7 @@ import { RESULTS_DIR, STAGING_BASE_URL } from "./staging";
  *   (d) record a NIVF, edit it, and the audit log shows the old and the new one
  *   (f) the inbox's lists for support requests, on a combination that is always empty (SUPPORT-ASSISTANT 17.2)
  *   (g) Support figures, with the questions people asked taken out before the page gets them
+ *   (h) Policy notices: switched off, with the earliest date (PRIVACY-NOTICE)
  *
  * The studio comes from the public owner sign-up (the same two API calls the sign-up page makes), named
  * "QA staging studio <run id>", with fixture values only. A new studio is in its trial, and a cash activation starts
@@ -248,4 +249,13 @@ test("(g) Support figures shows the numbers for each period", async () => {
   await expect(page.getByText("In the last 90 days")).toBeVisible();
   await expect(page.getByText(/pauses at \$30\.00$/)).toBeVisible();
   await shot("g-support-figures");
+});
+
+test("(h) Policy notices is switched off and names the earliest date", async () => {
+  await page.getByRole("link", { name: "Policy notices", exact: true }).click();
+  await page.waitForURL((url) => url.pathname === "/platform/policy-notices");
+  await expect(page.getByText(/^Not switched on\. If the first emails go out tomorrow, the policy can change on \d{1,2} \w+ \d{4} at the earliest\.$/)).toBeVisible();
+  await expect(page.getByText("Emails are switched", { exact: true })).toBeVisible();
+  await expect(page.locator("[data-policy-notice]")).toHaveCount(0);
+  await shot("h-policy-notices");
 });

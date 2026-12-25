@@ -23,4 +23,5 @@ TattooOS has four legal documents, all linked in the site footer of the public p
 ## Tips
 
 - For privacy or data requests, write to support@tattooos.co or use the Contact page.
+- If we change the Privacy Policy in a way that matters, we tell you by email and with a notice at the top of the app first.
 - Studios: cancel in your first paid month (a yearly plan: within 30 days of the first payment) and the first payment comes back in full, once per studio. After that, a yearly plan cancelled early is refunded the amount paid minus the months started at the monthly price. The exact amount is shown before you confirm.

@@ -827,7 +827,8 @@ success) live in the shared primitives, so use them rather than re-creating them
   scrolls inside itself puts `data-fill-viewport` on its root instead, and the shell gives it exactly the window that is
   left, whatever notices stand above it. A notice that stays for days ("Confirm your email") goes first in the content area,
   under the top bar, and publishes its height with `usePublishedHeight` as `--page-notice-h`, which `--page-min-h`
-  subtracts as it does the cookie bar's. `src/app/__tests__/signedInPageHeight.test.ts` reads the page list from the
+  subtracts as it does the cookie bar's. `PolicyNoticeBar` (PRIVACY-NOTICE) stands above the top bar and can show at the
+  same time, so it has its own, `--policy-notice-h`, which the sidebar's height subtracts too; a third bar needs a third one. `src/app/__tests__/signedInPageHeight.test.ts` reads the page list from the
   router, so a new page is covered without being added anywhere; `e2e/signed-in-shell.spec.ts` measures the result.
 - **A link that scrolls to a section on arrival can't rely on the measured scroll padding.** It is measured a frame after
   the page appears; the scroll runs before that and lands under the page's header. `SettingsGroup`'s `SCROLL_MARGIN`

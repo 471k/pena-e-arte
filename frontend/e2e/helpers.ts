@@ -89,6 +89,8 @@ export async function mockApiFallback(page: Page) {
       body: JSON.stringify({ hasCompletedTour: true }),
     });
   });
+  // No policy notice (PRIVACY-NOTICE): `[]` isn't one, and the server answers 204 when there is none.
+  await page.route("**/api/v1/policy-notice", (route) => route.fulfill({ status: 204 }));
   // Studio Settings' "Booking start times" card reads an object; `[]` has none of its fields.
   await page.route("**/api/v1/studios/me/booking-settings", async (route) => {
     await route.fulfill({
