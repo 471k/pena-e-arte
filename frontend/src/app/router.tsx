@@ -314,6 +314,7 @@ export const routes: RouteObject[] = [
                   { path: "feedback",          ...lazyPage(() => import("@/features/feedback/components/FeedbackInboxPage"), "FeedbackInboxPage") },
                   { path: "support-figures",   ...lazyPage(() => import("@/features/platform/components/SupportFiguresPage"), "SupportFiguresPage") },
                   { path: "help-insights",     ...lazyPage(() => import("@/features/platform/components/HelpInsightsPage"), "HelpInsightsPage") },
+                  { path: "policy-notices",    ...lazyPage(() => import("@/features/platform/components/PolicyNoticesPage"), "PolicyNoticesPage") },
                   { path: "audit-log",         ...lazyPage(() => import("@/features/platform/components/AuditLogPage"), "AuditLogPage") },
                   { path: "conduct-reports",   ...lazyPage(() => import("@/features/conduct-reports/components/ConductReportInboxPage"), "ConductReportInboxPage") },
                 ],

@@ -359,6 +359,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
     tips: [
       "For privacy or data requests, write to support@tattooos.co or use the Contact page.",
+      "If we change the Privacy Policy in a way that matters, we tell you by email and with a notice at the top of the app first.",
       "Studios: cancel in your first paid month (a yearly plan: within 30 days of the first payment) and the first payment comes back in full, once per studio. After that, a yearly plan cancelled early is refunded the amount paid minus the months started at the monthly price. The exact amount is shown before you confirm.",
     ],
   },
@@ -3228,6 +3229,24 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "There are no actions on this page. The hourly job sends the notices and schedules the moves. It stays off until the step-up is switched on.",
       "If the saved card isn't charged at the move, the studio keeps its plan while the card is tried again on days 1, 3 and 7. After that it moves to the Free plan and the row says \"Not paid, on Free\".",
     ],
+  },
+  {
+    id: "admin-policy-notices",
+    roles: [Admin],
+    title: "Follow a policy notice",
+    route: "/platform/policy-notices",
+    keywords: ["policy notice", "privacy policy change", "privacy notice", "legal notice", "email to everyone", "account holders", "notify all users", "terms change email", "mass email", "how many emails sent", "seven days notice", "policy update", "announcement to users"],
+    summary: "When a legal text changes, everyone with an account gets an email and a notice in the app first. This page shows how far that is.",
+    steps: [
+      "Open Support → Policy notices in the admin menu.",
+      "Read how many emails are sent, waiting and failed. The line at the top says where the notice stands.",
+      "Check the earliest date the policy can change. It leaves enough days to reach every account, and then seven full days.",
+    ],
+    tips: [
+      "Emails go out slowly, so studios' booking emails keep their room in the day's email limit.",
+      "There are no actions on this page.",
+    ],
+    relatedArticleIds: ["legal-documents", "admin-launch-offer-step-ups"],
   },
   {
     id: "admin-extend-trial",

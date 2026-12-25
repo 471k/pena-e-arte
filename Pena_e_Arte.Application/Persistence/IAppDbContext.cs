@@ -110,6 +110,10 @@ public interface IAppDbContext
     // When a user last opened their notifications at a studio (RT3) — per-user, no tenant filter; read by own UserId
     DbSet<NotificationSeenMarker> NotificationSeenMarkers { get; }
 
+    // Who was told about a change of a legal text (PRIVACY-NOTICE) — per-user, no tenant filter; read by own UserId
+    // everywhere but the job that sends the emails and the admin's counts
+    DbSet<PolicyNoticeReceipt> PolicyNoticeReceipts { get; }
+
     // Structured audit log — no tenant filter (StudioId nullable, platform-wide actions allowed)
     DbSet<AuditLogEntry> AuditLogEntries { get; }
     DbSet<StudioCredentialRef> StudioCredentialRefs { get; }

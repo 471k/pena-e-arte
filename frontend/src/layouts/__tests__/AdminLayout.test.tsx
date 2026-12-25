@@ -16,6 +16,7 @@ import { onboardingApi } from "@/features/help/onboardingApi";
 import { conductReportsApi } from "@/features/conduct-reports/conductReportsApi";
 import { platformApi } from "@/features/platform/platformApi";
 import { AdminLayout } from "@/layouts/AdminLayout";
+import { policyNoticeApi } from "@/features/policy-notice/policyNoticeApi";
 import { MAIN_CONTENT_ID } from "@/shared/components/SkipToContent";
 
 // ── MSW server ─────────────────────────────────────────────────────────────────
@@ -25,6 +26,8 @@ const server = setupServer(
     HttpResponse.json([]),
   ),
   http.get("http://localhost/api/v1/notifications/unread-count", () => HttpResponse.json({ count: 0 })),
+  // No policy notice by default (PRIVACY-NOTICE).
+  http.get("http://localhost/api/v1/policy-notice", () => new HttpResponse(null, { status: 204 })),
   http.get("http://localhost/api/v1/platform/feedback", () =>
     HttpResponse.json([]),
   ),
@@ -56,8 +59,9 @@ function makeStore() {
       [authApi.reducerPath]:           authApi.reducer,
       [conductReportsApi.reducerPath]: conductReportsApi.reducer,
       [platformApi.reducerPath]:       platformApi.reducer,
+      [policyNoticeApi.reducerPath]:   policyNoticeApi.reducer,
     },
-    middleware: (gd) => gd().concat(notificationsApi.middleware, feedbackApi.middleware, onboardingApi.middleware, authApi.middleware, conductReportsApi.middleware, platformApi.middleware),
+    middleware: (gd) => gd().concat(notificationsApi.middleware, feedbackApi.middleware, onboardingApi.middleware, authApi.middleware, conductReportsApi.middleware, platformApi.middleware, policyNoticeApi.middleware),
     preloadedState: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       auth: { user: { id: "u4", email: "admin@platform.test" }, token: "fake", tenantId: null, role: "admin", pendingReferralCode: null, impersonation: null } as any,
@@ -93,6 +97,17 @@ function renderLayout(initialPath = "/platform") {
 // ── Tests ──────────────────────────────────────────────────────────────────────
 
 describe("AdminLayout", () => {
+  it("PRIVACY-NOTICE: the bar about a changed legal text stands above the top bar", async () => {
+    server.use(http.get("http://localhost/api/v1/policy-notice", () => HttpResponse.json({
+      key: "privacy-meta-2027-01", effectiveDate: "2027-01-05", message: "Our Privacy Policy changes on 5 January 2027.",
+    })));
+    renderLayout();
+    const text = await screen.findByText("Our Privacy Policy changes on 5 January 2027.");
+    const top = document.querySelector("header[data-pinned-shell]")!;
+    expect(text.compareDocumentPosition(top) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Got it" })).toBeInTheDocument();
+  });
+
   it("the first Tab stop is Skip to content, and Enter moves focus to the page (WCAG 2.4.1)", async () => {
     const user = userEvent.setup();
     renderLayout();
@@ -289,6 +304,13 @@ describe("AdminLayout", () => {
     renderLayout();
     expect(await screen.findByRole("link", { name: "Support figures" })).toHaveAttribute("href", "/platform/support-figures");
     await waitFor(() => expect(asked?.search).toBe("?status=Open&reader=PlatformAdmin"));
+  });
+
+  it("PRIVACY-NOTICE: Support has Policy notices, last", async () => {
+    renderLayout();
+    const link = await screen.findByRole("link", { name: "Policy notices" });
+    expect(link).toHaveAttribute("href", "/platform/policy-notices");
+    expect(screen.getByRole("link", { name: "Help Insights" }).compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("RUN17: Billing has Invoices to issue, badged with the items due or overdue", async () => {

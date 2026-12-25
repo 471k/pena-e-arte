@@ -100,6 +100,8 @@ public class HealthNotesNeverInNotificationsTests(DatabaseFixture fixture)
         ["Pena_e_Arte.Application/Studios/Commands/SendStudioRegisteredNotificationCommand.cs"] = "admin notice of a new studio",
         ["Pena_e_Arte.Application/Platform/Commands/CheckPlatformAlertsCommand.cs"] =
             "RUN8 platform alerts to the admins: fixed reminder texts only (first paying studio, 10 paying studios, the day's email count)",
+        ["Pena_e_Arte.Application/Legal/Commands/SendPolicyNoticeEmailsCommand.cs"] =
+            "a changed legal text, to every account holder: the same fixed words for all, with the change day",
         ["Pena_e_Arte.Application/SupportAssistant/Commands/CheckSupportCostCommand.cs"] =
             "help assistant's cost to the admins: the month, an amount in dollars and the limit; nothing from a chat",
         ["Pena_e_Arte.Infrastructure/Services/BookingCapNotifier.cs"] =

@@ -340,6 +340,28 @@ export interface LaunchOfferStepUpsResponse {
   pageSize:   number;
 }
 
+/** Where the notice before a legal text changes stands (PRIVACY-NOTICE); the server works it out. */
+export type PolicyNoticeState = "Off" | "TooLate" | "Sending" | "AllSent" | "Incomplete";
+
+/** Counts only, no person. The two dates without a time ("2027-01-05") are days in Tirana. */
+export interface PolicyNoticeProgress {
+  key:                   string;
+  effectiveDate:         string | null;
+  emailDeadlineUtc:      string | null;
+  emailsEnabled:         boolean;
+  openAccounts:          number;
+  sent:                  number;
+  waiting:               number;
+  failed:                number;
+  notNeeded:             number;
+  dismissed:             number;
+  firstSentAt:           string | null;
+  lastSentAt:            string | null;
+  maxEmailsPerDay:       number;
+  earliestEffectiveDate: string;
+  state:                 PolicyNoticeState;
+}
+
 export interface LaunchOfferStepUpsQueryParams {
   state?:   LaunchOfferStepUpState;
   page:     number;

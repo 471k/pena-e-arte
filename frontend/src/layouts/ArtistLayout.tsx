@@ -28,6 +28,7 @@ import { useGetMyConductReportsAsArtistQuery } from "@/features/conduct-reports/
 import { useChatHub } from "@/features/messaging/useChatHub";
 import { RoleHeaderBrand } from "@/shared/components/RoleHeaderBrand";
 import { StudioContextLabel } from "@/shared/components/StudioContextLabel";
+import { PolicyNoticeBar } from "@/features/policy-notice/components/PolicyNoticeBar";
 import { MAIN_CONTENT_ID, SkipToContent } from "@/shared/components/SkipToContent";
 
 export function ArtistLayout() {
@@ -72,6 +73,7 @@ export function ArtistLayout() {
       <SuspensionBanner role="artist" />
       <ReadOnlyBanner />
       <PlanLimitBanner />
+      <PolicyNoticeBar />
       {/* The header's padding and gaps are px, not rem: at 200% text on a 320px phone the rem spacing doubled and
           pushed the account menu 68px off-screen (28px at 360px). Text and controls still scale; WCAG 1.4.4
           asks for text to resize, not the space between controls. At 100% text 16px = 1rem, so nothing moves. */}

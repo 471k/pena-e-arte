@@ -22,6 +22,7 @@ import { conductReportsApi } from "@/features/conduct-reports/conductReportsApi"
 import { messagingApi } from "@/features/messaging/messagingApi";
 import { paymentsApi } from "@/features/payments/paymentsApi";
 import { OwnerLayout } from "@/layouts/OwnerLayout";
+import { policyNoticeApi } from "@/features/policy-notice/policyNoticeApi";
 import { MAIN_CONTENT_ID } from "@/shared/components/SkipToContent";
 
 // ── Seed data ──────────────────────────────────────────────────────────────────
@@ -96,6 +97,8 @@ const server = setupServer(
     HttpResponse.json([]),
   ),
   http.get("http://localhost/api/v1/notifications/unread-count", () => HttpResponse.json({ count: 0 })),
+  // No policy notice by default (PRIVACY-NOTICE).
+  http.get("http://localhost/api/v1/policy-notice", () => new HttpResponse(null, { status: 204 })),
   // Onboarding tour: complete by default so it doesn't interfere with unrelated assertions.
   http.get("http://localhost/api/v1/support/requests/new-answers", () => HttpResponse.json({ count: 0 })),
   http.get("http://localhost/api/v1/onboarding/tour-status", () =>
@@ -164,11 +167,12 @@ function makeStore(overrides: StoreOverrides = {}) {
       [conductReportsApi.reducerPath]: conductReportsApi.reducer,
       [messagingApi.reducerPath]:      messagingApi.reducer,
       [paymentsApi.reducerPath]:       paymentsApi.reducer,
+      [policyNoticeApi.reducerPath]:   policyNoticeApi.reducer,
     },
     middleware: (gd) => gd().concat(
       billingApi.middleware, studiosApi.middleware, notificationsApi.middleware, onboardingApi.middleware, feedbackApi.middleware,
       authApi.middleware, artistsApi.middleware, conductReportsApi.middleware, messagingApi.middleware,
-      paymentsApi.middleware,
+      paymentsApi.middleware, policyNoticeApi.middleware,
     ),
     preloadedState: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -211,6 +215,17 @@ async function expandGroup(user: ReturnType<typeof userEvent.setup>, name: RegEx
 // ── Tests ──────────────────────────────────────────────────────────────────────
 
 describe("OwnerLayout", () => {
+  it("PRIVACY-NOTICE: the bar about a changed legal text stands above the top bar", async () => {
+    server.use(http.get("http://localhost/api/v1/policy-notice", () => HttpResponse.json({
+      key: "privacy-meta-2027-01", effectiveDate: "2027-01-05", message: "Our Privacy Policy changes on 5 January 2027.",
+    })));
+    renderLayout();
+    const text = await screen.findByText("Our Privacy Policy changes on 5 January 2027.");
+    const top = document.querySelector("header[data-pinned-shell]")!;
+    expect(text.compareDocumentPosition(top) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Got it" })).toBeInTheDocument();
+  });
+
   describe("an owner whose email isn't confirmed", () => {
     const notice = () => screen.queryByText(/requests to join a studio appear here once it's confirmed/i);
     const studioIs = (isSolo: boolean) =>

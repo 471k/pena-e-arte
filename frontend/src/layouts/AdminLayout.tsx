@@ -1,5 +1,5 @@
 import { Outlet, useNavigate } from "react-router-dom";
-import { Activity, BarChart3, Bot, Building2, CreditCard, FileText, HeartPulse, HelpCircle, LayoutDashboard, MessageSquare, Receipt, ScrollText, Share2, ShieldAlert, Landmark, TrendingUp } from "lucide-react";
+import { Activity, BarChart3, Bot, Building2, CreditCard, FileText, HeartPulse, HelpCircle, LayoutDashboard, MailCheck, MessageSquare, Receipt, ScrollText, Share2, ShieldAlert, Landmark, TrendingUp } from "lucide-react";
 import { TattooOSLogo } from "@/shared/components/TattooOSLogo";
 import { UserMenu } from "@/shared/components/UserMenu";
 import { HeaderActions } from "@/shared/components/HeaderActions";
@@ -19,6 +19,7 @@ import { useGetFeedbackReportsQuery } from "@/features/feedback/feedbackApi";
 import { useGetPlatformConductReportsQuery } from "@/features/conduct-reports/conductReportsApi";
 import { useGetInvoicesToIssueCountQuery } from "@/features/platform/platformApi";
 import { useAdminNotificationHub } from "@/shared/hooks/useAdminNotificationHub";
+import { PolicyNoticeBar } from "@/features/policy-notice/components/PolicyNoticeBar";
 import { MAIN_CONTENT_ID, SkipToContent } from "@/shared/components/SkipToContent";
 
 const ICON = "h-4 w-4";
@@ -65,6 +66,7 @@ const NAV_SECTIONS: NavSection[] = [
       { label: "Conduct Reports", href: "/platform/conduct-reports", icon: <ShieldAlert className={ICON} />, tourId: "admin-conduct-reports-nav" },
       { label: "Support figures", href: "/platform/support-figures", icon: <Bot className={ICON} /> },
       { label: "Help Insights",   href: "/platform/help-insights",   icon: <HelpCircle className={ICON} /> },
+      { label: "Policy notices",  href: "/platform/policy-notices",  icon: <MailCheck className={ICON} /> },
     ],
   },
 ];
@@ -100,6 +102,7 @@ export function AdminLayout() {
   return (
     <div data-theme="after-hours" data-app-shell className="flex flex-1 flex-col bg-background">
       <SkipToContent />
+      <PolicyNoticeBar />
       {/* The header's padding and gaps are px, not rem: at 200% text on a 320px phone the rem spacing doubled and
           pushed the account menu 68px off-screen (28px at 360px). Text and controls still scale; WCAG 1.4.4
           asks for text to resize, not the space between controls. At 100% text 16px = 1rem, so nothing moves. */}

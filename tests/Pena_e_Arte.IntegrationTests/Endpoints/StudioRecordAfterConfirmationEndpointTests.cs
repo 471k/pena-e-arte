@@ -111,6 +111,7 @@ public class StudioRecordAfterConfirmationEndpointTests(DatabaseFixture fixture)
         "/api/v1/onboarding/tour-status",
         "/api/v1/packages/",
         "/api/v1/payments/capabilities",
+        "/api/v1/policy-notice/",
         "/api/v1/saved-images/",
         "/api/v1/saved-images/ids",
         "/api/v1/services/",

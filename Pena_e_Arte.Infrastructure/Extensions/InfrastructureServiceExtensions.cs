@@ -21,6 +21,7 @@ using Pena_e_Arte.Infrastructure.Services.Pok;
 using Pena_e_Arte.Infrastructure.Services.Marketing;
 using Pena_e_Arte.Infrastructure.Services.Social;
 using Pena_e_Arte.Infrastructure.Services.BookingDrafts;
+using Pena_e_Arte.Infrastructure.Services.Legal;
 using Pena_e_Arte.Infrastructure.Services.Waitlists;
 using Pena_e_Arte.Infrastructure.Services.SupportAssistant;
 using Resend;
@@ -194,6 +195,7 @@ public static class InfrastructureServiceExtensions
         services.AddTransient<PlatformAlertsJob>();
         services.AddTransient<PokPeriodEndChargeJob>();
         services.AddTransient<LaunchOfferStepUpJob>();
+        services.AddTransient<PolicyNoticeEmailJob>();
 
         // Secrets backend (Vault by default — see docs/infra/ADR-0002-secrets-management.md).
         // Real VaultClient construction is deferred to first use via LazyVaultClient — its
@@ -248,6 +250,9 @@ public static class InfrastructureServiceExtensions
         services.AddSingleton<IBillingProviderSettings, BillingProviderSettings>();
         // W1 S5a: the launch offer, off unless LaunchOffer:EndsAtUtc is set (runbook step 7.4, Phi's go).
         services.AddLaunchOffer(configuration);
+        // PRIVACY-NOTICE: telling every account holder before the Privacy Policy changes, off unless
+        // PolicyNotice:EffectiveDate is set (step B, Phi's go).
+        services.AddPolicyNotice(configuration);
         // W1 S4d: the first-month refund, off unless Billing:FirstMonthRefund:Enabled (after Terms L12, Phi's go).
         services.AddFirstMonthRefund(configuration);
         // S4-auto: an upgrade on the saved card, off unless PokSubscriptions:SavedCardPlanChangeEnabled (Phi's go).

@@ -29,6 +29,7 @@ import { feedbackApi } from "@/features/feedback/feedbackApi";
 import { reviewsApi } from "@/features/reviews/reviewsApi";
 import { helpApi } from "@/features/help/helpApi";
 import { supportApi } from "@/features/support/supportApi";
+import { policyNoticeApi } from "@/features/policy-notice/policyNoticeApi";
 import supportChatReducer from "@/features/support/supportChatSlice";
 import { letGoOfChatPictures } from "@/features/support/letGoOfChatPictures";
 import { searchApi } from "@/features/search/searchApi";
@@ -81,6 +82,7 @@ const appReducer = combineReducers({
   [reviewsApi.reducerPath]:        reviewsApi.reducer,
   [helpApi.reducerPath]:           helpApi.reducer,
   [supportApi.reducerPath]:        supportApi.reducer,
+  [policyNoticeApi.reducerPath]:   policyNoticeApi.reducer,
   [searchApi.reducerPath]:         searchApi.reducer,
   [onboardingApi.reducerPath]:     onboardingApi.reducer,
   [reportsApi.reducerPath]:        reportsApi.reducer,
@@ -180,6 +182,7 @@ export const store = configureStore({
       reviewsApi.middleware,
       helpApi.middleware,
       supportApi.middleware,
+      policyNoticeApi.middleware,
       searchApi.middleware,
       onboardingApi.middleware,
       reportsApi.middleware,

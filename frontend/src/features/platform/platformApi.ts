@@ -19,6 +19,7 @@ import type {
   AdminStudioSummaryResponse,
   PlanUsageReportResponse,
   HelpSearchInsightsResponse,
+  PolicyNoticeProgress,
   SupportFigures,
   SupportFiguresPeriod,
   AuditLogPageResponse,
@@ -283,6 +284,10 @@ export const platformApi = createApi({
       query: (args) => `platform/help-search-insights${args?.days ? `?days=${args.days}` : ""}`,
       providesTags: ["PlatformStats"],
     }),
+    getPolicyNoticeProgress: builder.query<PolicyNoticeProgress, void>({
+      query: () => "platform/policy-notices",
+      providesTags: ["PlatformStats"],
+    }),
     getSupportFigures: builder.query<SupportFigures, SupportFiguresPeriod>({
       query: (days) => `platform/support-figures?days=${days}`,
       providesTags: ["PlatformStats"],
@@ -372,6 +377,7 @@ export const {
   useResyncPokSubscriptionMutation,
   useGetPlanUsageReportQuery,
   useGetHelpSearchInsightsQuery,
+  useGetPolicyNoticeProgressQuery,
   useGetSupportFiguresQuery,
   useGetAuditLogQuery,
   useGetAuditLogVocabularyQuery,

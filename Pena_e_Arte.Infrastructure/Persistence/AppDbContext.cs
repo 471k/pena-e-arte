@@ -125,6 +125,9 @@ public class AppDbContext(
     // --- Notifications last opened (RT3; no tenant filter — per-user, read by the caller's own UserId) ---
     public DbSet<NotificationSeenMarker> NotificationSeenMarkers => Set<NotificationSeenMarker>();
 
+    // --- Policy notices (PRIVACY-NOTICE; no tenant filter — per-user, read by the caller's own UserId) ---
+    public DbSet<PolicyNoticeReceipt> PolicyNoticeReceipts => Set<PolicyNoticeReceipt>();
+
     // --- Structured audit log (no tenant filter — StudioId nullable, platform-wide actions allowed) ---
     public DbSet<AuditLogEntry> AuditLogEntries => Set<AuditLogEntry>();
     public DbSet<StudioCredentialRef> StudioCredentialRefs => Set<StudioCredentialRef>();
@@ -481,6 +484,17 @@ public class AppDbContext(
             // No HasQueryFilter — the marker belongs to the user (same shape as UserOnboardingState). One per
             // (user, studio); an admin's platform-wide list uses Guid.Empty as the studio.
             entity.HasIndex(m => new { m.UserId, m.StudioId }).IsUnique();
+        });
+
+        builder.Entity<PolicyNoticeReceipt>(entity =>
+        {
+            entity.HasKey(r => r.Id);
+            entity.Property(r => r.NoticeKey).HasMaxLength(PolicyNoticeReceipt.NoticeKeyMaxLength).IsRequired();
+            entity.Property(r => r.EmailState).HasConversion<string>().HasMaxLength(20);
+
+            // No HasQueryFilter: the receipt belongs to the user (same shape as NotificationSeenMarker).
+            entity.HasIndex(r => new { r.NoticeKey, r.UserId }).IsUnique();
+            entity.HasIndex(r => new { r.NoticeKey, r.EmailState });
         });
 
         builder.Entity<AuditLogEntry>(entity =>

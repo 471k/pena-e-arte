@@ -118,14 +118,17 @@ public class IdentityService(
         throw new SignInTooSoonException(pace.Wait);
     }
 
+    /// <summary>The lockout end of a closed account: far in the future, but within MySQL's datetime range
+    /// (DateTimeOffset.MaxValue can overflow it).</summary>
+    private static readonly DateTimeOffset ClosedUntil = new(9999, 12, 31, 23, 59, 59, TimeSpan.Zero);
+
     public async Task DisableLoginAsync(Guid userId, CancellationToken ct)
     {
         IdentityUser? user = await userManager.FindByIdAsync(userId.ToString());
         if (user is null) return;
 
         await userManager.SetLockoutEnabledAsync(user, true);
-        // Far-future but within MySQL's datetime range (DateTimeOffset.MaxValue can overflow it).
-        await userManager.SetLockoutEndDateAsync(user, new DateTimeOffset(9999, 12, 31, 23, 59, 59, TimeSpan.Zero));
+        await userManager.SetLockoutEndDateAsync(user, ClosedUntil);
         // End every session (and the old single token) so no device can renew past the lockout.
         await RevokeSessionsAsync(userId, exceptSessionId: null);
         await RemoveLegacyRefreshTokenAsync(user);
@@ -142,12 +145,22 @@ public class IdentityService(
         await userManager.SetLockoutEndDateAsync(user, null);
     }
 
+    public async Task<IReadOnlyList<Guid>> GetOpenAccountIdsAsync(CancellationToken ct)
+    {
+        List<string> ids = await userManager.Users.AsNoTracking()
+            .Where(u => u.Email != null && u.Email != "" && (u.LockoutEnd == null || u.LockoutEnd < ClosedUntil))
+            .Select(u => u.Id)
+            .ToListAsync(ct);
+        return ids.ConvertAll(Guid.Parse);
+    }
+
     public async Task DeleteUserAsync(Guid userId, CancellationToken ct)
     {
         IdentityUser? user = await userManager.FindByIdAsync(userId.ToString());
         if (user is null) return;
         List<Guid> sessionIds = await db.UserSessions.Where(s => s.UserId == userId).Select(s => s.Id).ToListAsync(ct);
         await db.UserSessions.Where(s => s.UserId == userId).ExecuteDeleteAsync(ct);
+        await db.PolicyNoticeReceipts.Where(r => r.UserId == userId).ExecuteDeleteAsync(ct);
         await revocations.RevokeAsync(sessionIds, ct); // SESS2: their access tokens stop at once
         await userManager.DeleteAsync(user);
     }

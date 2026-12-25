@@ -45,12 +45,14 @@ describe("the height of the signed-in pages", () => {
     }
     const sidebar = (await import("../../shared/components/AppSidebar.tsx?raw")).default;
     expect(sidebar).toContain("data-app-sidebar");
+    // The policy notice stands above both, so the sidebar gives up that much too, or every short page scrolls by it.
+    expect(sidebar).toContain("h-[calc(100dvh-3.5rem-var(--policy-notice-h,0px))]");
   });
 
   // The two numbers have to stay the layouts' header (`h-14` = 3.5rem), which headerSpacing.test.ts reads from the layouts.
   it("takes both values from the shell's own header height", () => {
     expect(css).toMatch(/\[data-app-shell\] \{\s*--shell-top: 3\.5rem;/);
-    expect(css).toContain("--page-min-h: calc(100dvh - 3.5rem - var(--cookie-bar-h, 0px) - var(--page-notice-h, 0px));");
+    expect(css).toContain("--page-min-h: calc(100dvh - 3.5rem - var(--cookie-bar-h, 0px) - var(--page-notice-h, 0px) - var(--policy-notice-h, 0px));");
     for (const [path, source] of Object.entries(layouts)) expect(source, path).toMatch(/data-pinned-shell className="[^"]*\bh-14\b/);
   });
 });
