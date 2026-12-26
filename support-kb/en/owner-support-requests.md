@@ -32,4 +32,4 @@ When a client or one of your artists asks your studio something from Help, it la
 
 ## Warnings
 
-- Closed requests are deleted after 24 months.
+- Closed requests are deleted after 24 months, and the pictures in them after 12.

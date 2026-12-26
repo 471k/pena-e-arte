@@ -407,7 +407,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
     warnings: [
       "Don't write passwords or card numbers. Nobody from TattooOS will ask you for them.",
-      "Closed requests are deleted after 24 months.",
+      "Closed requests are deleted after 24 months, and the pictures in them after 12.",
       "If your request came from a chat with the assistant, someone from TattooOS may read that chat to help you. They have to say why, and your request then shows the day they read it.",
     ],
     relatedArticleIds: ["add-a-screenshot", "artist-owner-send-feedback"],
@@ -435,7 +435,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
     warnings: [
       "The covers become part of the picture on your own device, and the picture without them never leaves it. But nobody checks them for you, so look once more before you tick the box.",
-      "A picture from a chat with the assistant is deleted after 7 days. One you send to a person is kept as long as your request.",
+      "A picture from a chat with the assistant is deleted after 7 days. One you send to a person is kept for 12 months after your request is closed.",
     ],
     relatedArticleIds: ["talk-to-a-person"],
   },
@@ -1966,6 +1966,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
     warnings: [
       "Their profile, body map, consent and intake forms, tattoo records, booking photos, messages and team notes are permanently deleted after a 30-day grace period, and this cannot be undone. Their conversations leave everyone's list at once, both sides.",
+      "Requests they sent to your studio from Help go sooner: they're deleted after 7 days, and cancelling the erasure doesn't bring them back.",
       "If the client has their own login, it's disabled immediately.",
       "This only erases the targeted client's data — it never affects any other client.",
       "If the client belongs to more than one studio, this erases their data and login everywhere they're a client — not just at your studio.",
@@ -3587,7 +3588,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "\"A TattooOS admin read this chat on\" and a date means the request came from a chat with the assistant, and someone from TattooOS read that chat to help. The person who wrote to you sees the same line.",
     ],
     warnings: [
-      "Closed requests are deleted after 24 months.",
+      "Closed requests are deleted after 24 months, and the pictures in them after 12.",
     ],
     relatedArticleIds: ["talk-to-a-person", "owner-conduct-reports"],
   },

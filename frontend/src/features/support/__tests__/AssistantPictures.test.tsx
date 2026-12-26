@@ -253,7 +253,7 @@ describe("a picture with a request to a person", () => {
     await addPicture(user);
     expect(ticks()).toHaveLength(2);
     expect(ticks()[0]).toBeChecked();
-    expect(ticks()[0]).toHaveAccessibleName(expect.stringMatching(/It's kept as long as the request\.$/));
+    expect(ticks()[0]).toHaveAccessibleName(expect.stringMatching(/It's kept for 12 months after the request is closed\.$/));
     await user.click(ticks()[1]);
     await user.click(screen.getByRole("button", { name: "Send message" }));
     await screen.findByText(/^Sent\./);

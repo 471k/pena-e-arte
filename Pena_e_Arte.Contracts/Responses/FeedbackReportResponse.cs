@@ -7,6 +7,7 @@ namespace Pena_e_Arte.Contracts.Responses;
 /// <param name="AssignedToUserId">The admin who takes care of it.</param>
 /// <param name="HasChat">The chat it came from still exists (seven days).</param>
 /// <param name="ChatReadAt">When an admin read that chat's text.</param>
+/// <param name="RemovedPictureCount">Pictures that came with it and are deleted by now.</param>
 public record FeedbackReportResponse(
     Guid Id,
     string Type,
@@ -26,4 +27,5 @@ public record FeedbackReportResponse(
     bool AboutStudioOwner,
     Guid? AssignedToUserId,
     bool HasChat,
-    IReadOnlyList<DateTime> ChatReadAt);
+    IReadOnlyList<DateTime> ChatReadAt,
+    int RemovedPictureCount);

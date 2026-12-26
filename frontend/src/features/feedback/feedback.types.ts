@@ -58,6 +58,8 @@ export interface MyFeedbackReportResponse {
   createdAt:       string;
   resolvedAt:      string | null;
   attachmentUrls?: string[];
+  /** Pictures that came with it and are deleted by now. */
+  removedPictureCount?: number;
   routedTo?:       SupportReader;
   /** Someone answered since they last opened it. */
   hasNewAnswer?:   boolean;

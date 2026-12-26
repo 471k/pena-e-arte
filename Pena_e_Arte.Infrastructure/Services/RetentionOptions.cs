@@ -38,9 +38,23 @@ public class RetentionOptions
     /// says that the photo is no longer kept.</summary>
     public int MessagePhotos { get; init; } = 365;
 
-    /// <summary>Days a support request is kept after it was closed, with its messages and pictures. 24 months, Phi's P12
-    /// (24 Dec 2026). An open one is kept until it is closed; a deleted account's go with the account.</summary>
+    /// <summary>Days a support request is kept after it was closed, with its messages. 24 months, Phi's P12 (24 Dec 2026).
+    /// An open one is kept until it is closed. Its pictures go earlier (<see cref="SupportRequestPictures"/>), and an erased
+    /// client's requests have their own two periods below.</summary>
     public int ClosedSupportRequests { get; init; } = 730;
+
+    /// <summary>Days after an erasure request until the requests the client sent to a studio go. Clause 5 of the Data
+    /// Processing Terms: within 10 days. 7, because the job runs once a night and a file that can't be deleted waits for the
+    /// next one. Startup refuses more than 9 (SUPPORT-REQUEST-RETENTION, Legal, 24 Dec 2026).</summary>
+    public int ErasedClientRequestsToStudio { get; init; } = 7;
+
+    /// <summary>Days after an erasure request until the requests the client sent to TattooOS go. Law 124/2024: at most 30
+    /// days. 25, for the same reason; startup refuses more than 29 (SUPPORT-REQUEST-RETENTION, Legal, 24 Dec 2026).</summary>
+    public int ErasedClientRequestsToUs { get; init; } = 25;
+
+    /// <summary>Days the pictures in a support request are kept after it was closed. 12 months (Legal, 24 Dec 2026; Phi,
+    /// 25 Dec 2026). The request stays and says how many there were.</summary>
+    public int SupportRequestPictures { get; init; } = 365;
 
     /// <summary>Days a file's backup copy is kept after the file is first seen missing from its live bucket (deleted,
     /// erased or purged), then deleted from the backup bucket by R2ExportService. 30 days, counsel 5.11 (3) (RUN16).

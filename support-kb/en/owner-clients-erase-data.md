@@ -28,6 +28,7 @@ Honor a client's right-to-erasure request (GDPR Art. 17) yourself — e.g. one t
 ## Warnings
 
 - Their profile, body map, consent and intake forms, tattoo records, booking photos, messages and team notes are permanently deleted after a 30-day grace period, and this cannot be undone. Their conversations leave everyone's list at once, both sides.
+- Requests they sent to your studio from Help go sooner: they're deleted after 7 days, and cancelling the erasure doesn't bring them back.
 - If the client has their own login, it's disabled immediately.
 - This only erases the targeted client's data — it never affects any other client.
 - If the client belongs to more than one studio, this erases their data and login everywhere they're a client — not just at your studio.

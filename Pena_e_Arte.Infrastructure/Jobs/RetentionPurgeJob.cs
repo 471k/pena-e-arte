@@ -28,7 +28,8 @@ namespace Pena_e_Arte.Infrastructure.Jobs;
 /// conversations were part of an erasure, and photos in messages after RetentionOptions.MessagePhotos days; Pass 2 removes
 /// put-away conversations with their messages, photos (each file first), and deleted team notes.
 /// SUPPORT-ASSISTANT 17.1 (24 Dec 2026): Pass 2 removes support requests, with their messages and pictures, 24 months after
-/// they were closed, and those of an erased client together with the rest of their data.
+/// they were closed. SUPPORT-REQUEST-RETENTION (25 Dec 2026): those of an erased client go before the rest of their data, 7
+/// days after the erasure request if a studio got them and 25 if TattooOS did, and pictures 12 months after the closing.
 /// Same cross-tenant, IgnoreQueryFilters, two-pass shape as PaymentReconciliationJob — the soft-delete query filter
 /// would otherwise hide exactly the rows this job must find.
 /// </summary>
@@ -54,7 +55,7 @@ public class RetentionPurgeJob(
         ClientFilePurge files = await HardPurgeClientFilesAsync(graceCutoff, ct);
         ConversationPurge talk = await HardPurgeConversationsAsync(graceCutoff, ct);
         int notesHard = await HardPurgeClientNotesAsync(graceCutoff, ct);
-        SupportRequestPurge support = await HardPurgeSupportRequestsAsync(now, graceCutoff, ct);
+        SupportRequestPurge support = await HardPurgeSupportRequestsAsync(now, ct);
         int anonymized = await AnonymizeErasedClientsAsync(graceCutoff, support.StillHolding, ct);
 
         // One line per run, zeros included (architecture.md "Jobs: one line per run"). Each pass used to
@@ -70,7 +71,9 @@ public class RetentionPurgeJob(
             "conversations: soft-deleted {ConversationsSoftDeleted} of clients deleted earlier, hard-purged {ConversationsHardPurged} with {MessagesHardPurged} message(s) ({ConversationsDeferred} deferred); " +
             "message photos: soft-deleted {MessagePhotosSoftDeleted}, hard-purged {MessagePhotosHardPurged} ({MessagePhotosDeferred} deferred); " +
             "team notes: hard-purged {NotesHardPurged}; " +
-            "support requests: hard-purged {SupportRequestsClosed} closed longer than {SupportRequestDays} days and {SupportRequestsErased} of erased clients ({SupportRequestsDeferred} deferred); " +
+            "support requests: hard-purged {SupportRequestsClosed} closed longer than {SupportRequestDays} days, " +
+            "{SupportRequestsErasedToStudio} to a studio and {SupportRequestsErasedToUs} to TattooOS of erased clients ({SupportRequestsDeferred} deferred); " +
+            "pictures in support requests: deleted {RequestPicturesPurged} of requests closed longer than {RequestPictureDays} days ({RequestPicturesDeferred} deferred); " +
             "files: deleted {FilesDeleted}, kept {FilesKeptShared} another row still names, {FilesFailed} failed",
             soft.ConsentForms, soft.Profiles, formsHard, formsDeferred, profilesHard, _opts.GracePeriodBeforeHardPurge, anonymized,
             soft.IntakeForms, files.Intake.Purged, files.Intake.Deferred,
@@ -79,7 +82,8 @@ public class RetentionPurgeJob(
             soft.Conversations, talk.Conversations.Purged, talk.Messages, talk.Conversations.Deferred,
             soft.MessagePhotos, talk.Photos.Purged, talk.Photos.Deferred,
             notesHard,
-            support.Closed, _opts.ClosedSupportRequests, support.OfErasedClients, support.Deferred,
+            support.Closed, _opts.ClosedSupportRequests, support.ErasedToStudio, support.ErasedToUs, support.Deferred,
+            support.Pictures.Purged, _opts.SupportRequestPictures, support.Pictures.Deferred,
             files.Files.Deleted + talk.Files.Deleted + support.Files.Deleted,
             files.Files.KeptShared + talk.Files.KeptShared + support.Files.KeptShared,
             files.Files.Failed + talk.Files.Failed + support.Files.Failed);
@@ -93,7 +97,9 @@ public class RetentionPurgeJob(
     private sealed record ClientFilePurge(PurgeCount Intake, PurgeCount Photos, PurgeCount Tattoos, FileDeletionCounts Files);
 
     /// <param name="StillHolding">Erased people with a request that couldn't go yet. They wait with everything else.</param>
-    private sealed record SupportRequestPurge(int Closed, int OfErasedClients, int Deferred, IReadOnlySet<Guid> StillHolding, FileDeletionCounts Files);
+    /// <param name="Pictures">Pictures, not requests: those deleted on time from requests that stay.</param>
+    private sealed record SupportRequestPurge(
+        int Closed, int ErasedToStudio, int ErasedToUs, int Deferred, IReadOnlySet<Guid> StillHolding, PurgeCount Pictures, FileDeletionCounts Files);
 
     private sealed record ConversationPurge(PurgeCount Conversations, int Messages, PurgeCount Photos, FileDeletionCounts Files);
 
@@ -440,42 +446,43 @@ public class RetentionPurgeJob(
     }
 
     // ── Pass 2g: hard-purge support requests ───────────────────────────────────────
-    // SUPPORT-ASSISTANT 17.1 (P12). Two reasons to go: closed longer than the period, or sent as a client by someone whose
-    // data is erased now. What a person wrote as an artist or an owner belongs to that work and only follows the first.
+    // SUPPORT-ASSISTANT 17.1 (P12). Two reasons to go: closed longer than the period, or sent as a client by someone who
+    // asked for erasure. What a person wrote as an artist or an owner belongs to that work and only follows the first.
     // The messages go with their request (cascade). A bug report or an idea is no support request and stays.
+    // SUPPORT-REQUEST-RETENTION (25 Dec 2026): an erased client's requests have two periods of their own, by who got them,
+    // and both end before the grace period does. That is on purpose: an owner can still cancel the erasure for 30 days, and
+    // what has gone by then stays gone.
     // This runs BEFORE the anonymization: that empties Client.UserId, and nothing links a person to a request after it. So
     // someone with a request that couldn't go (a file that couldn't be deleted) isn't anonymized in this run either.
 
-    private async Task<SupportRequestPurge> HardPurgeSupportRequestsAsync(DateTime now, DateTime graceCutoff, CancellationToken ct)
+    private async Task<SupportRequestPurge> HardPurgeSupportRequestsAsync(DateTime now, CancellationToken ct)
     {
         DateTime closedCutoff = now.AddDays(-_opts.ClosedSupportRequests);
-        // IgnoreQueryFilters: usage #68, the cross-tenant sweep of this job. See architecture.md.
-        List<Guid> erased = await db.Clients
-            .IgnoreQueryFilters()
-            .Where(c => c.UserId != null && c.ErasureRequestedAt != null && c.ErasureRequestedAt < graceCutoff)
-            .Select(c => c.UserId!.Value)
-            .Distinct()
-            .ToListAsync(ct);
+        HashSet<Guid> dueToStudio = await ErasedSinceAsync(_opts.ErasedClientRequestsToStudio);
+        HashSet<Guid> dueToUs = await ErasedSinceAsync(_opts.ErasedClientRequestsToUs);
         // FeedbackReport has no query filter.
         List<FeedbackReport> purgeable = await db.FeedbackReports
             .Where(r => r.Type == FeedbackType.SupportRequest
                 && (r.ResolvedAt < closedCutoff
-                    || (r.SubmitterRole == ClientRole && r.SubmitterUserId != null && erased.Contains(r.SubmitterUserId.Value))))
+                    || (r.SubmitterRole == ClientRole && r.SubmitterUserId != null
+                        && ((r.RoutedTo == SupportRoute.StudioOwner && dueToStudio.Contains(r.SubmitterUserId.Value))
+                            || (r.RoutedTo != SupportRoute.StudioOwner && dueToUs.Contains(r.SubmitterUserId.Value))))))
             .ToListAsync(ct);
 
         FileDeletionCounts files = new();
-        if (purgeable.Count == 0) return new SupportRequestPurge(0, 0, 0, new HashSet<Guid>(), files);
-
         IReadOnlySet<string> namedElsewhere = purgeable.Any(r => r.AttachmentUrls.Count > 0)
             ? await PersonalFileDeletion.KeysNamedElsewhereAsync(db, r2, purgeable.Select(r => r.Id).ToHashSet(), ct)
             : new HashSet<string>();
         int closed = 0;
-        int ofErased = 0;
+        int erasedToStudio = 0;
+        int erasedToUs = 0;
         int deferred = 0;
         HashSet<Guid> stillHolding = [];
         foreach (FeedbackReport request in purgeable)
         {
-            bool isErased = request.SubmitterRole == ClientRole && request.SubmitterUserId is Guid sender && erased.Contains(sender);
+            bool wentToStudio = request.RoutedTo == SupportRoute.StudioOwner;
+            bool isErased = request.SubmitterRole == ClientRole && request.SubmitterUserId is Guid sender
+                && (wentToStudio ? dueToStudio : dueToUs).Contains(sender);
             if (!await PersonalFileDeletion.TryDeleteAsync(r2, request.AttachmentUrls, namedElsewhere, files, ct))
             {
                 logger.LogWarning(
@@ -485,12 +492,64 @@ public class RetentionPurgeJob(
                 continue;
             }
             db.FeedbackReports.Remove(request);
-            if (isErased) ofErased++;
-            else closed++;
+            if (!isErased) closed++;
+            else if (wentToStudio) erasedToStudio++;
+            else erasedToUs++;
         }
-        if (closed + ofErased > 0) await db.SaveChangesAsync(ct);
+        if (closed + erasedToStudio + erasedToUs > 0) await db.SaveChangesAsync(ct);
 
-        return new SupportRequestPurge(closed, ofErased, deferred, stillHolding, files);
+        PurgeCount pictures = await HardPurgeRequestPicturesAsync(now, purgeable.Select(r => r.Id).ToHashSet(), files, ct);
+        return new SupportRequestPurge(closed, erasedToStudio, erasedToUs, deferred, stillHolding, pictures, files);
+
+        // Whose erasure request is this many days old. Never later than the grace period, whatever the setting says: the
+        // anonymization after it empties the link, and then nobody would find these requests any more.
+        async Task<HashSet<Guid>> ErasedSinceAsync(int days)
+        {
+            DateTime cutoff = now.AddDays(-Math.Min(days, _opts.GracePeriodBeforeHardPurge));
+            // IgnoreQueryFilters: usage #68, the cross-tenant sweep of this job. See architecture.md.
+            return await db.Clients
+                .IgnoreQueryFilters()
+                .Where(c => c.UserId != null && c.ErasureRequestedAt != null && c.ErasureRequestedAt < cutoff)
+                .Select(c => c.UserId!.Value)
+                .ToHashSetAsync(ct);
+        }
+    }
+
+    // The pictures go a year before their request does. The request says how many there were, so its text still makes sense.
+    // A file that couldn't be deleted keeps the request as it is: the next run tries them all again.
+    private async Task<PurgeCount> HardPurgeRequestPicturesAsync(
+        DateTime now, IReadOnlySet<Guid> alreadyTried, FileDeletionCounts files, CancellationToken ct)
+    {
+        DateTime cutoff = now.AddDays(-_opts.SupportRequestPictures);
+        // Whether there are files is in a JSON column, so that is asked here and not in the database.
+        List<Guid> withPictures = (await db.FeedbackReports.AsNoTracking()
+                .Where(r => r.Type == FeedbackType.SupportRequest && r.ResolvedAt < cutoff && r.RemovedPictureCount == 0)
+                .Select(r => new { r.Id, r.AttachmentUrls })
+                .ToListAsync(ct))
+            .Where(r => r.AttachmentUrls.Count > 0 && !alreadyTried.Contains(r.Id))
+            .Select(r => r.Id)
+            .ToList();
+        if (withPictures.Count == 0) return default;
+
+        List<FeedbackReport> requests = await db.FeedbackReports.Where(r => withPictures.Contains(r.Id)).ToListAsync(ct);
+        IReadOnlySet<string> namedElsewhere = await PersonalFileDeletion.KeysNamedElsewhereAsync(db, r2, withPictures.ToHashSet(), ct);
+        int purged = 0;
+        int deferred = 0;
+        foreach (FeedbackReport request in requests)
+        {
+            int count = request.AttachmentUrls.Count;
+            if (!await PersonalFileDeletion.TryDeleteAsync(r2, request.AttachmentUrls, namedElsewhere, files, ct))
+            {
+                logger.LogWarning(
+                    "RetentionPurgeJob could not delete a picture of support request {RowId}; will retry next run", request.Id);
+                deferred += count;
+                continue;
+            }
+            request.ForgetPictures();
+            purged += count;
+        }
+        if (purged > 0) await db.SaveChangesAsync(ct);
+        return new PurgeCount(purged, deferred);
     }
 
     private const string ClientRole = "client";

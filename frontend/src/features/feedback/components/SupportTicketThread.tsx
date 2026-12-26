@@ -100,6 +100,11 @@ export function SupportTicketThread({ report, canReply = true, isMine = false }:
               ))}
             </div>
           )}
+          {!!report.removedPictureCount && (
+            <p className="text-xs">
+              {report.removedPictureCount === 1 ? "1 picture is" : `${report.removedPictureCount} pictures are`} no longer kept.
+            </p>
+          )}
         </div>
 
         {isLoading && (

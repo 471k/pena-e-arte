@@ -35,5 +35,5 @@ Can't find it here? Write to a person. Depending on what you pick, your studio o
 ## Warnings
 
 - Don't write passwords or card numbers. Nobody from TattooOS will ask you for them.
-- Closed requests are deleted after 24 months.
+- Closed requests are deleted after 24 months, and the pictures in them after 12.
 - If your request came from a chat with the assistant, someone from TattooOS may read that chat to help you. They have to say why, and your request then shows the day they read it.
