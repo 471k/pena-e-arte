@@ -182,7 +182,7 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
     {
         await EnsureCorePlansAsync();
         (Guid studioId, PokSubscriptionPlan plan) = await SeedStudioAsync("EUR", pokSubscriptionId: "poksub-race-1");
-        Guid eventId = await StoreEventAsync("poksub-race-1", ProcessPokSubscriptionEventHandler.ChargedEvent);
+        Guid eventId = await StoreEventAsync("poksub-race-1", plan.PokPlanId, ProcessPokSubscriptionEventHandler.ChargedEvent);
         _pok.GetSubscriptionAsync(_merchant, "poksub-race-1", Arg.Any<CancellationToken>())
             .Returns(PokSub("poksub-race-1", "active", null, cycles: 1));
 
@@ -220,7 +220,7 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
         await EnsureCorePlansAsync();
         Guid freePlanId = await FreePlanSeed.EnsureAsync(fixture);
         (Guid studioId, PokSubscriptionPlan plan) = await SeedActiveStudioAsync("poksub-end-1");
-        Guid eventId = await StoreEventAsync("poksub-end-1", ProcessPokSubscriptionEventHandler.TerminatedEvent, "canceled");
+        Guid eventId = await StoreEventAsync("poksub-end-1", plan.PokPlanId, ProcessPokSubscriptionEventHandler.TerminatedEvent, "canceled");
         _pok.GetSubscriptionAsync(_merchant, "poksub-end-1", Arg.Any<CancellationToken>())
             .Returns(PokSub("poksub-end-1", "canceled", null, cycles: 1));
 
@@ -308,8 +308,8 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
     public async Task The_event_job_and_the_owners_retry_racing_record_Recovered_once()
     {
         await EnsureCorePlansAsync();
-        (Guid studioId, _) = await SeedActiveStudioAsync("poksub-retry-1", pastDue: true);
-        Guid eventId = await StoreEventAsync("poksub-retry-1", ProcessPokSubscriptionEventHandler.ChargedEvent);
+        (Guid studioId, PokSubscriptionPlan plan) = await SeedActiveStudioAsync("poksub-retry-1", pastDue: true);
+        Guid eventId = await StoreEventAsync("poksub-retry-1", plan.PokPlanId, ProcessPokSubscriptionEventHandler.ChargedEvent);
         PokSubscriptionInfo active = PokSub("poksub-retry-1", "active", null, cycles: 2);
         _pok.GetSubscriptionAsync(_merchant, "poksub-retry-1", Arg.Any<CancellationToken>()).Returns(active);
         _pok.RetryChargeAsync(_merchant, "poksub-retry-1", Arg.Any<CancellationToken>())
@@ -815,7 +815,10 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
         _savedCardPlanChangeEnabled = true;
         Guid studioId = await SeedUpgradableStudioAsync("poksub-sc-race-old");
         const string newId = "poksub-sc-race-new";
-        Guid eventId = await StoreEventAsync(newId, ProcessPokSubscriptionEventHandler.ChargedEvent);
+        await using AppDbContext planDb = fixture.CreateDbContext(Guid.Empty);
+        string targetPlan = await planDb.PokSubscriptionPlans.Where(p => p.PokMerchantId == _merchant && p.PlanId == PokPlanCatalog.StudioPlanId)
+            .Select(p => p.PokPlanId).SingleAsync();
+        Guid eventId = await StoreEventAsync(newId, targetPlan, ProcessPokSubscriptionEventHandler.ChargedEvent);
         _pok.CreateSubscriptionAsync(_merchant, Arg.Any<string>(), studioId.ToString(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(PokSub(newId, "pending", "https://pok.example.test/confirm/sc-race", cycles: 0));
         _pok.GetSubscriptionAsync(_merchant, newId, Arg.Any<CancellationToken>()).Returns(PokSub(newId, "active", null, cycles: 1));
@@ -1200,7 +1203,7 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
         return (studio.Id, plan);
     }
 
-    private async Task<Guid> StoreEventAsync(string pokSubscriptionId, string type, string status = "active")
+    private async Task<Guid> StoreEventAsync(string pokSubscriptionId, string pokPlanId, string type, string status = "active")
     {
         await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);
         PokSubscriptionEvent stored = new()
@@ -1208,7 +1211,7 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
             EventId = $"evt-{Guid.NewGuid():N}",
             EventType = type,
             PokSubscriptionId = pokSubscriptionId,
-            PokPlanId = "pokplan-x",
+            PokPlanId = pokPlanId,
             SubscriptionStatus = status,
             EventCreatedAt = DateTime.UtcNow,
             ReceivedAt = DateTime.UtcNow,

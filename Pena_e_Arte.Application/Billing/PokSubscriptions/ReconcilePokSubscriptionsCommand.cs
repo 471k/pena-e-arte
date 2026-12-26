@@ -25,7 +25,7 @@ public sealed record PokReconciliationSummary(
 /// <list type="number">
 /// <item><b>Catch-up:</b> for every merchant that still has a subscription row, plus the active one (R16), reads POK's
 /// event list for the last 72 hours (at most <see cref="MaxPages"/> pages of <see cref="PageSize"/>), stores each event
-/// not yet stored and enqueues it. The unique EventId index makes the overlap with webhooks harmless. Listed events
+/// for a plan owned by TattooOS under that merchant (including inactive plans) not yet stored and enqueues it. The unique EventId index makes the overlap with webhooks harmless. Listed events
 /// come from POK's API with our key (no signature applies); they are stored in the webhook's envelope shape, marked
 /// <c>"source":"event-list"</c>. Stored events still unprocessed after 10 minutes are enqueued again (fewer than
 /// <see cref="MaxReenqueueAttempts"/> attempts, so a broken event doesn't loop forever).</item>
@@ -140,7 +140,7 @@ public class ReconcilePokSubscriptionsHandler(
             PokSubscriptionEventPage result = await pok.ListEventsAsync(merchant, since, page, PageSize, ct);
             pageCount = Math.Max(result.PageCount, 1);
             fetched += result.Events.Count;
-            stored.AddRange(await StoreNewAsync(result.Events, now, ct));
+            stored.AddRange(await StoreNewAsync(merchant, result.Events, now, ct));
         }
 
         bool capped = pageCount > MaxPages;
@@ -150,9 +150,22 @@ public class ReconcilePokSubscriptionsHandler(
         return (fetched, stored, capped);
     }
 
-    private async Task<List<Guid>> StoreNewAsync(IReadOnlyList<PokSubscriptionEventRecord> events, DateTime now, CancellationToken ct)
+    private async Task<List<Guid>> StoreNewAsync(string merchant, IReadOnlyList<PokSubscriptionEventRecord> events, DateTime now, CancellationToken ct)
     {
         List<PokSubscriptionEventRecord> usable = events.Where(IsStorable).ToList();
+        if (usable.Count == 0)
+            return [];
+
+        // A merchant-wide feed can also contain another product's events. Use the local plan catalogue,
+        // including archived rows: existing subscriptions on archived plans still renew.
+        List<PokSubscriptionPlan> candidates = await db.PokSubscriptionPlans.AsNoTracking()
+            .Where(p => p.PokMerchantId == merchant).ToListAsync(ct);
+        HashSet<string> ownedPlanIds = candidates
+            .Where(p => string.Equals(p.PokMerchantId, merchant, StringComparison.Ordinal))
+            .Select(p => p.PokPlanId).ToHashSet(StringComparer.Ordinal);
+        int foreign = usable.RemoveAll(e => string.IsNullOrEmpty(e.PokPlanId) || !ownedPlanIds.Contains(e.PokPlanId));
+        if (foreign > 0)
+            logger.LogInformation("POK reconciliation: skipped {Count} events for unowned plans", foreign);
         if (usable.Count == 0)
             return [];
 
