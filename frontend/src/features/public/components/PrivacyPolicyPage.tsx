@@ -23,8 +23,11 @@ function Section({ heading, children }: { heading: string; children: React.React
 // (health-consent tick, age check and a fixed log-retention period are NOT built yet, so they are not claimed).
 // Content bar: Albania's Law 124/2024 on Personal Data Protection. Keep this page truthful to the code.
 export function PrivacyPolicyPage() {
-  // META-PIXEL: the two Meta (advertising) texts and their date are published with the pixel itself, in one release.
+  // META-PIXEL: the two Meta (advertising) texts are published with the pixel itself, in one release.
   const hasAdCookies: boolean = adPixelId() !== null;
+  // SUPPORT-REQUEST-POLICY: Legal's five lines about support requests (24 Dec 2026, verbatim) go live with the policy's new
+  // date, on the day the notice names, whether the pixel is there by then or not.
+  const hasNewPrivacyText: boolean = PRIVACY_LAST_UPDATED !== null;
   return (
     <PublicContentLayout
       title={ROUTE_META["/privacy"].title}
@@ -32,7 +35,7 @@ export function PrivacyPolicyPage() {
       canonicalPath="/privacy"
     >
       <h1 className="text-2xl font-semibold tracking-tight">Privacy Policy</h1>
-      <LegalVersionLine lastUpdated={(hasAdCookies ? PRIVACY_LAST_UPDATED : null) ?? LEGAL_LAST_UPDATED} version={LEGAL_VERSION} />
+      <LegalVersionLine lastUpdated={PRIVACY_LAST_UPDATED ?? LEGAL_LAST_UPDATED} version={LEGAL_VERSION} />
 
       <div className="mt-6">
         <LawyerReviewBanner doc="privacy" />
@@ -55,12 +58,12 @@ export function PrivacyPolicyPage() {
         <ul className="list-disc space-y-1 pl-5">
           <li>
             <strong>The studio is the controller</strong> of your booking, consent-form, body-map and
-            health data. It decides why and how it uses them. <strong>TattooOS acts as the studio&apos;s
+            health data{hasNewPrivacyText && ", and of support requests you send to your studio"}. It decides why and how it uses them. <strong>TattooOS acts as the studio&apos;s
             processor</strong> for that data and handles it only on the studio&apos;s instructions.
           </li>
           <li>
             <strong>TattooOS is the controller</strong> of the login details of studio staff and clients,
-            billing data of studios, the website and contact form, security and error logs, and the
+            billing data of studios, the website and contact form,{hasNewPrivacyText && " support requests you send to us,"} security and error logs, and the
             optional portable tattoo profile described in section 3.
           </li>
         </ul>
@@ -89,6 +92,9 @@ export function PrivacyPolicyPage() {
             and we never see or store them.
           </li>
           <li>Messages between you and your studio.</li>
+          {hasNewPrivacyText && (
+            <li>Support requests, with any pictures you attach. If you write to us without an account, your email address.</li>
+          )}
           <li>Technical data: IP address, device and browser type, request and error logs.</li>
           <li>
             Optional Instagram data for artists who connect it: username, recent public photos and an
@@ -130,6 +136,9 @@ export function PrivacyPolicyPage() {
             withdraw consent at any time by asking the studio to delete it.
           </li>
           <li>Optional portable profile and marketing messages: your consent.</li>
+          {hasNewPrivacyText && (
+            <li>Answer support requests: contract, or our legitimate interest in helping people who write to us.</li>
+          )}
           <li>Keep the service secure, prevent fraud, fix errors: legitimate interest.</li>
           <li>Tax, accounting and fiscal invoices: legal obligation.</li>
           <li>Defend legal claims, including keeping consent forms: legitimate interest and defence of legal claims.</li>
@@ -224,6 +233,13 @@ export function PrivacyPolicyPage() {
             deletes them.
           </li>
           <li>Booking drafts: 7 days.</li>
+          {hasNewPrivacyText && (
+            <li>
+              Support requests: 24 months after they are closed; pictures in them 12 months. If you are a client and ask for
+              erasure, we delete your requests within 30 days. Requests that artists and owners send as part of their work are
+              kept for the full period.
+            </li>
+          )}
           <li>
             Account data: while the account is open. After an erasure request we delete it within 30
             days, unless the law or a legal claim requires us to keep it. Logging in is disabled

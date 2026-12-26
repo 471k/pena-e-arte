@@ -14,9 +14,9 @@ import { PolicyNoticeBar } from "../components/PolicyNoticeBar";
 
 const MINE = "http://localhost/api/v1/policy-notice";
 const NOTICE: PolicyNotice = {
-  key: "privacy-meta-2027-01",
+  key: "privacy-2027-01", // gitleaks:allow
   effectiveDate: "2027-01-05",
-  message: "Our Privacy Policy changes on 5 January 2027. We’ll ask before using Meta’s ad cookies, and they stay off unless you allow them.",
+  message: "Our Privacy Policy changes on 5 January 2027. It now covers support requests and their pictures. We’ll also ask before using Meta’s ad cookies, and they stay off unless you allow them.",
 };
 const SAVE_FAILED = "Couldn't save that. Please try again.";
 

@@ -3,8 +3,9 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { PRIVACY_LAST_UPDATED } from "@/features/public/legal/legalMeta";
 
-// META-PIXEL §5.6. Meta's pixel is switched on by one line in cd.yml, in the production image only, and in the same release
-// as the Privacy Policy that tells people about it: one without the other fails here.
+// META-PIXEL §5.6. Meta's pixel is switched on by one line in cd.yml, in the production image only, and never before the
+// Privacy Policy has its new date. The date may come first (SUPPORT-REQUEST-POLICY, 25 Dec 2026): it also publishes the lines
+// about support requests, which can't wait for the pixel.
 const root = resolve(__dirname, "../../..");
 const read = (file: string): string => readFileSync(resolve(root, file), "utf8");
 
@@ -15,8 +16,8 @@ describe("the switch for Meta's pixel", () => {
   const cd = read(".github/workflows/cd.yml");
   const lines = [...cd.matchAll(SETS_IT)];
 
-  it("is on exactly when the Privacy Policy has its new date", () => {
-    expect(lines.length).toBe(PRIVACY_LAST_UPDATED === null ? 0 : 1);
+  it("is not on before the Privacy Policy has its new date", () => {
+    expect(lines.length).toBeLessThanOrEqual(PRIVACY_LAST_UPDATED === null ? 0 : 1);
   });
 
   it("is only ever in the production image's build arguments", () => {

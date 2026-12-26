@@ -10,8 +10,8 @@ const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const ADMIN_TOKEN = makeJwt("admin", "user-id-admin", "admin@tattooos.co");
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
 const NOTICE = {
-  key: "privacy-meta-2027-01", effectiveDate: "2027-01-05",
-  message: "Our Privacy Policy changes on 5 January 2027. We’ll ask before using Meta’s ad cookies, and they stay off unless you allow them.",
+  key: "privacy-2027-01", effectiveDate: "2027-01-05", // gitleaks:allow
+  message: "Our Privacy Policy changes on 5 January 2027. It now covers support requests and their pictures. We’ll also ask before using Meta’s ad cookies, and they stay off unless you allow them.",
 };
 const PROGRESS = {
   key: NOTICE.key, effectiveDate: "2027-01-20", emailDeadlineUtc: "2027-01-12T23:00:00Z", emailsEnabled: true, openAccounts: 1241,
@@ -74,6 +74,13 @@ for (const { name, size, text200 } of SCREENS) {
       await loginAs(page, token, email, /^(?!.*\/login).+/);
       await expect(bar(page)).toContainText(NOTICE.message);
       expect(await tooWide(page, "[data-policy-notice]")).toEqual([]);
+      // Two changes make two lines more on a small phone: the page has to start under the bar, however tall that is.
+      await expect.poll(() => page.evaluate(() => {
+        const notice: DOMRect = document.querySelector("[data-policy-notice]")!.getBoundingClientRect();
+        const published: number = parseFloat(document.documentElement.style.getPropertyValue("--policy-notice-h"));
+        const header: DOMRect = document.querySelector("header[data-pinned-shell]")!.getBoundingClientRect();
+        return { published: Math.abs(published - notice.height) <= 1, headerBelow: Math.abs(header.top - notice.bottom) <= 1 };
+      }), "the page starts right below the bar").toEqual({ published: true, headerBelow: true });
       await scan(page, "the bar", "[data-policy-notice]");
 
       const gotIt = bar(page).getByRole("button", { name: "Got it" });

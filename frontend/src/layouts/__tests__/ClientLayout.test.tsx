@@ -130,7 +130,7 @@ afterEach(() => { server.resetHandlers(); cleanup(); });
 describe("ClientLayout", () => {
   it("PRIVACY-NOTICE: the bar about a changed legal text stands above the top bar", async () => {
     server.use(http.get("http://localhost/api/v1/policy-notice", () => HttpResponse.json({
-      key: "privacy-meta-2027-01", effectiveDate: "2027-01-05", message: "Our Privacy Policy changes on 5 January 2027.",
+      key: "privacy-2027-01", effectiveDate: "2027-01-05", message: "Our Privacy Policy changes on 5 January 2027.", // gitleaks:allow
     })));
     renderLayout();
     const text = await screen.findByText("Our Privacy Policy changes on 5 January 2027.");

@@ -26,7 +26,7 @@ const EMPTY: Record<string, unknown> = {
   "billing/usage": null,
   "artists/*/schedule": { schedule: [], timeOff: [] },
   "platform/policy-notices": {
-    key: "privacy-meta-2027-01", effectiveDate: null, emailDeadlineUtc: null, emailsEnabled: false, openAccounts: 0, sent: 0, waiting: 0,
+    key: "privacy-2027-01", effectiveDate: null, emailDeadlineUtc: null, emailsEnabled: false, openAccounts: 0, sent: 0, waiting: 0, // gitleaks:allow
     failed: 0, notNeeded: 0, dismissed: 0, firstSentAt: null, lastSentAt: null, maxEmailsPerDay: 40, earliestEffectiveDate: "2027-01-04",
     state: "Off",
   },
@@ -46,8 +46,8 @@ const LOADING = [
 
 /** The bar above the top bar that says a legal text changes (PRIVACY-NOTICE): each page gives up its height. */
 const POLICY_NOTICE = {
-  key: "privacy-meta-2027-01", effectiveDate: "2027-01-05",
-  message: "Our Privacy Policy changes on 5 January 2027. We’ll ask before using Meta’s ad cookies, and they stay off unless you allow them.",
+  key: "privacy-2027-01", effectiveDate: "2027-01-05", // gitleaks:allow
+  message: "Our Privacy Policy changes on 5 January 2027. It now covers support requests and their pictures. We’ll also ask before using Meta’s ad cookies, and they stay off unless you allow them.",
 };
 
 interface Role { token: string; email: string; pages: ReadonlyArray<[path: string, header: string]> }
