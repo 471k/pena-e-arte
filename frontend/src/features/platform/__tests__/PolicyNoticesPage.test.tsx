@@ -14,7 +14,7 @@ import { PolicyNoticesPage } from "../components/PolicyNoticesPage";
 
 const PROGRESS = "http://localhost/api/v1/platform/policy-notices";
 const OFF: PolicyNoticeProgress = {
-  key: "privacy-meta-2027-01", effectiveDate: null, emailDeadlineUtc: null, emailsEnabled: false, openAccounts: 41, sent: 0, waiting: 0,
+  key: "privacy-2027-01", effectiveDate: null, emailDeadlineUtc: null, emailsEnabled: false, openAccounts: 41, sent: 0, waiting: 0, // gitleaks:allow
   failed: 0, givenUp: 0, notNeeded: 0, dismissed: 0, firstSentAt: null, lastSentAt: null, maxEmailsPerDay: 40, earliestEffectiveDate: "2027-01-07", state: "Off",
 };
 const ON: PolicyNoticeProgress = {
