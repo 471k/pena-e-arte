@@ -19,8 +19,9 @@ When a legal text changes, everyone with an account gets an email and a notice i
 1. Open Support → Policy notices in the admin menu.
 2. Read how many emails are sent, waiting and failed. The line at the top says where the notice stands.
 3. Check the earliest date the policy can change. It leaves enough days to reach every account, and then seven full days.
+4. If accounts used up their three tries, click "Send again". It works until the last day for emails.
 
 ## Tips
 
 - Emails go out slowly, so studios' booking emails keep their room in the day's email limit.
-- There are no actions on this page.
+- "Send again" only appears when it can help.

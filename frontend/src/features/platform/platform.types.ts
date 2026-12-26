@@ -353,6 +353,8 @@ export interface PolicyNoticeProgress {
   sent:                  number;
   waiting:               number;
   failed:                number;
+  /** Open accounts whose three tries are used up: only "Send again" reaches them. */
+  givenUp:               number;
   notNeeded:             number;
   dismissed:             number;
   firstSentAt:           string | null;
@@ -360,6 +362,10 @@ export interface PolicyNoticeProgress {
   maxEmailsPerDay:       number;
   earliestEffectiveDate: string;
   state:                 PolicyNoticeState;
+}
+
+export interface PolicyNoticeSentAgain {
+  accounts: number;
 }
 
 export interface LaunchOfferStepUpsQueryParams {

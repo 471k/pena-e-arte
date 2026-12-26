@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Pena_e_Arte.Application.Legal;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Responses;
+using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Interfaces;
 
@@ -43,16 +44,15 @@ public class GetPolicyNoticeProgressHandler(
 
         HashSet<Guid> open = [.. await identity.GetOpenAccountIdsAsync(ct)];
         // PolicyNoticeReceipt carries no tenant filter (it belongs to a person): this AdminOnly count needs no IgnoreQueryFilters.
-        List<Row> rows = await db.PolicyNoticeReceipts.AsNoTracking()
+        List<PolicyNoticeReceipt> rows = await db.PolicyNoticeReceipts.AsNoTracking()
             .Where(r => r.NoticeKey == PolicyNotices.Key)
-            .Select(r => new Row(r.UserId, r.EmailState, r.EmailSentAt, r.DismissedAt != null))
             .ToListAsync(ct);
 
         // An account that was closed since then no longer waits for an email.
-        List<Row> ofOpen = rows.Where(r => open.Contains(r.UserId)).ToList();
-        int sent = rows.Count(r => r.State == PolicyNoticeEmailState.Sent);
-        int failed = ofOpen.Count(r => r.State == PolicyNoticeEmailState.Failed);
-        int waiting = ofOpen.Count(r => r.State is PolicyNoticeEmailState.Pending or PolicyNoticeEmailState.Sending);
+        List<PolicyNoticeReceipt> ofOpen = rows.Where(r => open.Contains(r.UserId)).ToList();
+        int sent = rows.Count(r => r.EmailState == PolicyNoticeEmailState.Sent);
+        int failed = ofOpen.Count(r => r.EmailState == PolicyNoticeEmailState.Failed);
+        int waiting = ofOpen.Count(r => r.EmailState is PolicyNoticeEmailState.Pending or PolicyNoticeEmailState.Sending);
         // The job writes new accounts down every ten minutes. After the last day for emails it doesn't: they need none.
         if (schedule is not null && now < schedule.EmailDeadlineUtc)
             waiting += open.Count - ofOpen.Count;
@@ -70,10 +70,11 @@ public class GetPolicyNoticeProgressHandler(
             sent,
             waiting,
             failed,
-            rows.Count(r => r.State == PolicyNoticeEmailState.NotNeeded),
-            rows.Count(r => r.Dismissed),
-            rows.Min(r => r.SentAt),
-            rows.Max(r => r.SentAt),
+            ofOpen.Count(r => r.HasGivenUp(now)),
+            rows.Count(r => r.EmailState == PolicyNoticeEmailState.NotNeeded),
+            rows.Count(r => r.DismissedAt is not null),
+            rows.Min(r => r.EmailSentAt),
+            rows.Max(r => r.EmailSentAt),
             settings.MaxEmailsPerDay,
             EarliestDate(open.Count, today.AddDays(1)),
             state.ToString());
@@ -96,6 +97,4 @@ public class GetPolicyNoticeProgressHandler(
             return PolicyNoticeState.AllSent;
         return deadlinePassed ? PolicyNoticeState.Incomplete : PolicyNoticeState.Sending;
     }
-
-    private sealed record Row(Guid UserId, PolicyNoticeEmailState State, DateTime? SentAt, bool Dismissed);
 }

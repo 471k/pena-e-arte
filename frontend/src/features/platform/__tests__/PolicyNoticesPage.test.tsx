@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, afterAll } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
@@ -15,17 +15,28 @@ import { PolicyNoticesPage } from "../components/PolicyNoticesPage";
 const PROGRESS = "http://localhost/api/v1/platform/policy-notices";
 const OFF: PolicyNoticeProgress = {
   key: "privacy-meta-2027-01", effectiveDate: null, emailDeadlineUtc: null, emailsEnabled: false, openAccounts: 41, sent: 0, waiting: 0,
-  failed: 0, notNeeded: 0, dismissed: 0, firstSentAt: null, lastSentAt: null, maxEmailsPerDay: 40, earliestEffectiveDate: "2027-01-07", state: "Off",
+  failed: 0, givenUp: 0, notNeeded: 0, dismissed: 0, firstSentAt: null, lastSentAt: null, maxEmailsPerDay: 40, earliestEffectiveDate: "2027-01-07", state: "Off",
 };
 const ON: PolicyNoticeProgress = {
   ...OFF, effectiveDate: "2027-01-20", emailDeadlineUtc: "2027-01-12T23:00:00Z", emailsEnabled: true, sent: 30, waiting: 10, failed: 1,
   notNeeded: 2, dismissed: 7, firstSentAt: "2026-12-28T10:08:00Z", lastSentAt: "2026-12-28T23:18:00Z", state: "Sending",
 };
+const SEND_AGAIN = `${PROGRESS}/send-again`;
 let progress: PolicyNoticeProgress = OFF;
+/** How often "Send again" reached the server. It answers like the real one: those accounts wait again afterwards. */
+let sentAgain = 0;
 
-const server = setupServer(http.get(PROGRESS, () => HttpResponse.json(progress)));
+const server = setupServer(
+  http.get(PROGRESS, () => HttpResponse.json(progress)),
+  http.post(SEND_AGAIN, () => {
+    sentAgain++;
+    const accounts = progress.givenUp;
+    progress = { ...progress, givenUp: 0, failed: progress.failed - accounts, waiting: progress.waiting + accounts };
+    return HttpResponse.json({ accounts });
+  }),
+);
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
-beforeEach(() => { progress = OFF; });
+beforeEach(() => { progress = OFF; sentAgain = 0; });
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
@@ -99,10 +110,101 @@ describe("PolicyNoticesPage", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("Not switched on.");
   });
 
-  it("has nothing to click but the reload", async () => {
+  // NOTICE-SEND-AGAIN: a button only where it can help.
+  it.each<[string, PolicyNoticeProgress]>([
+    ["switched off", OFF],
+    ["nobody used up their tries", ON],
+    ["the date is too early", { ...ON, sent: 0, givenUp: 3, state: "TooLate" }],
+    ["everyone has it", { ...ON, sent: 41, waiting: 0, failed: 0, state: "AllSent" }],
+    ["the last day for emails is over", { ...ON, givenUp: 3, failed: 3, state: "Incomplete" }],
+    ["the emails were switched off half way", { ...ON, givenUp: 3, failed: 3, emailsEnabled: false }],
+  ])("has nothing to click: %s", async (_when, answer) => {
+    progress = answer;
     renderPage();
-    await screen.findByRole("status");
+    await fact("Emails sent");
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(screen.queryByText(/used up/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [1, "1 account used up its three tries.", "Send the email again to 1 account?",
+      "It's tried again within ten minutes, up to three times.", "1 account will be tried again."],
+    [3, "3 accounts used up their three tries.", "Send the email again to 3 accounts?",
+      "They're tried again within ten minutes, up to three times.", "3 accounts will be tried again."],
+  ])("Send again, %i used up: it asks first, then says what happens, and the figures follow", async (givenUp, line, question, answer, done) => {
+    progress = { ...ON, failed: givenUp, givenUp };
+    const user = renderPage();
+    expect(await screen.findByText(line)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Send again" }));
+    const dialog = await screen.findByRole("alertdialog", { name: question });
+    expect(dialog).toHaveAccessibleDescription(answer);
+    expect(sentAgain).toBe(0);
+    await user.click(screen.getByRole("button", { name: "Send again" }));
+
+    const message = await screen.findByText(done);
+    expect(sentAgain).toBe(1);
+    await waitFor(async () => expect(await fact("Failed")).toBe("0"));
+    expect(await fact("Waiting")).toBe(String(10 + givenUp));
+    expect(screen.queryByText(/used up/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Send again" })).not.toBeInTheDocument();
+    await waitFor(() => expect(message.closest("[role='status']")).toHaveFocus());
+  });
+
+  it("Cancel sends nothing, and the keyboard is back on the button", async () => {
+    progress = { ...ON, failed: 3, givenUp: 3 };
+    const user = renderPage();
+    await user.click(await screen.findByRole("button", { name: "Send again" }));
+    await user.click(await screen.findByRole("button", { name: "Cancel" }));
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Send again" })).toHaveFocus());
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(sentAgain).toBe(0);
+  });
+
+  it("a refusal shows the server's sentence, and the page follows the new state", async () => {
+    progress = { ...ON, failed: 3, givenUp: 3 };
+    server.use(http.post(SEND_AGAIN, () => {
+      progress = { ...progress, state: "Incomplete" };
+      return HttpResponse.json({ message: "The last day for emails is over." }, { status: 422 });
+    }));
+    const user = renderPage();
+    await user.click(await screen.findByRole("button", { name: "Send again" }));
+    await user.click(await screen.findByRole("button", { name: "Send again" }));
+
+    expect(await screen.findByText("The last day for emails is over.")).toBeInTheDocument();
+    expect(await screen.findByText("13 accounts didn't get the email before the deadline.")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("while it runs the button can't be clicked again", async () => {
+    progress = { ...ON, failed: 3, givenUp: 3 };
+    let asked = 0;
+    server.use(http.post(SEND_AGAIN, () => { asked++; return new Promise<never>(() => {}); }));
+    const user = renderPage();
+    await user.click(await screen.findByRole("button", { name: "Send again" }));
+    await user.click(await screen.findByRole("button", { name: "Send again" }));
+
+    const button = await screen.findByRole("button", { name: /send again/i });
+    await waitFor(() => expect(button).toHaveAttribute("aria-disabled", "true"));
+    await user.click(button);
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(asked).toBe(1);
+  });
+
+  it("once everyone has the email, nothing else is said", async () => {
+    progress = { ...ON, failed: 3, givenUp: 3, waiting: 0 };
+    server.use(http.post(SEND_AGAIN, () => {
+      progress = { ...progress, sent: 41, failed: 0, givenUp: 0, state: "AllSent" };
+      return HttpResponse.json({ accounts: 3 });
+    }));
+    const user = renderPage();
+    await user.click(await screen.findByRole("button", { name: "Send again" }));
+    await user.click(await screen.findByRole("button", { name: "Send again" }));
+
+    expect(await screen.findByText(/Everyone has the email/)).toBeInTheDocument();
+    expect(screen.queryByText(/will be tried again/)).not.toBeInTheDocument();
+    expect(screen.getAllByRole("status")).toHaveLength(1);
   });
 });
