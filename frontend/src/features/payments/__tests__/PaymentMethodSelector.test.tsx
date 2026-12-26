@@ -12,6 +12,7 @@ import { giftCardsApi } from "@/features/gift-cards/giftCardsApi";
 import { savedPaymentMethodsApi } from "@/features/saved-payment-methods/savedPaymentMethodsApi";
 import { studiosApi } from "@/features/studios/studiosApi";
 import { PaymentMethodSelector } from "@/features/payments/components/PaymentMethodSelector";
+import { CardUnavailableReasons } from "@/features/payments/payment.types";
 import type {
   PaymentResponse,
   PaymentIntentResponse,
@@ -175,15 +176,15 @@ function renderSelector(
     </Provider>
   );
   const utils = render(tree());
-  return { rerender: () => utils.rerender(tree()) };
+  return { rerender: () => utils.rerender(tree()), store, container: utils.container };
 }
 
 // ── Tests ──────────────────────────────────────────────────────────────────────
 
 describe("PaymentMethodSelector", () => {
-  it("renders card tab by default", () => {
+  it("renders card tab by default", async () => {
     renderSelector();
-    expect(screen.getByRole("button", { name: /card/i })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /card/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /cash/i })).toBeInTheDocument();
   });
 
@@ -370,7 +371,7 @@ describe("PaymentMethodSelector", () => {
     const user = userEvent.setup();
     renderSelector();
 
-    await user.click(screen.getByRole("button", { name: /cash/i }));
+    await user.click(await screen.findByRole("button", { name: /cash/i }));
 
     expect(screen.getByText(/pay at the studio/i)).toBeInTheDocument();
   });
@@ -379,7 +380,7 @@ describe("PaymentMethodSelector", () => {
     const user = userEvent.setup();
     renderSelector();
 
-    await user.click(screen.getByRole("button", { name: /cash/i }));
+    await user.click(await screen.findByRole("button", { name: /cash/i }));
 
     expect(screen.getByText("€75")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /confirm.*cash/i })).toBeInTheDocument();
@@ -390,7 +391,7 @@ describe("PaymentMethodSelector", () => {
     const onSuccess = vi.fn();
     renderSelector(onSuccess);
 
-    await user.click(screen.getByRole("button", { name: /cash/i }));
+    await user.click(await screen.findByRole("button", { name: /cash/i }));
     await user.click(screen.getByRole("button", { name: /confirm.*cash/i }));
 
     await vi.waitFor(() => {
@@ -410,7 +411,7 @@ describe("PaymentMethodSelector", () => {
 
     renderSelector(vi.fn(), onError);
 
-    await user.click(screen.getByRole("button", { name: /cash/i }));
+    await user.click(await screen.findByRole("button", { name: /cash/i }));
     await user.click(screen.getByRole("button", { name: /confirm.*cash/i }));
 
     await vi.waitFor(() => {
@@ -661,6 +662,84 @@ describe("PaymentMethodSelector", () => {
   });
 });
 
+// Every new studio starts without POK. Its clients read "Card payments are temporarily unavailable" in red, on an open
+// Card tab, while Help promised them cash only.
+describe("PaymentMethodSelector: a studio that takes no cards (CASH-ONLY-STUDIO, 25 Dec 2026)", () => {
+  const capabilitiesAnswer = (patch: Partial<PaymentCapabilitiesResponse>) =>
+    http.get("http://localhost/api/v1/payments/capabilities", () => HttpResponse.json({ ...CAPABILITIES_AVAILABLE, ...patch }));
+  const noCards = (reason: string): Partial<PaymentCapabilitiesResponse> =>
+    ({ cardPaymentsAvailable: false, pokEnvironment: null, cardUnavailableReason: reason });
+
+  it.each([
+    [CardUnavailableReasons.ProviderNotConnected, false],
+    [CardUnavailableReasons.ProviderDisabled, false],
+    // The server never sends this pair; the page mustn't depend on that.
+    [CardUnavailableReasons.ProviderNotConnected, true],
+  ])("%s (saved cards on: %s): the cash panel at once, no tabs, no word about cards, no card order", async (reason, savedCardsAvailable) => {
+    let depositRequested = false;
+    server.use(
+      capabilitiesAnswer({ ...noCards(reason), savedCardsAvailable }),
+      http.get("http://localhost/api/v1/saved-payment-methods", () => HttpResponse.json([SAVED_METHOD])),
+      http.post("http://localhost/api/v1/payments/deposit", () => {
+        depositRequested = true;
+        return HttpResponse.json(INTENT_RESP);
+      }),
+    );
+    const { container } = renderSelector();
+
+    expect(await screen.findByText("Pay at the studio")).toBeInTheDocument();
+    expect(container).toHaveTextContent("in cash when you arrive. Your booking will be held");
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Confirm — I'll pay cash at the studio"]);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(container).not.toHaveTextContent(/card|unavailable/i);
+    expect(depositRequested).toBe(false);
+  });
+
+  it("shows the loading line and no tab until the studio's answer is there", async () => {
+    let answer: () => void = () => undefined;
+    const waiting = new Promise<void>((resolve) => { answer = resolve; });
+    server.use(http.get("http://localhost/api/v1/payments/capabilities", async () => {
+      await waiting;
+      return HttpResponse.json({ ...CAPABILITIES_AVAILABLE, ...noCards(CardUnavailableReasons.ProviderNotConnected) });
+    }));
+    renderSelector();
+
+    expect(screen.getByText(/preparing payment form/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    answer();
+    expect(await screen.findByText("Pay at the studio")).toBeInTheDocument();
+  });
+
+  it("if the answer can't be loaded, the tabs stay and the card tab points to cash", async () => {
+    let requests = 0;
+    server.use(http.get("http://localhost/api/v1/payments/capabilities", () => {
+      requests++;
+      return new HttpResponse(null, { status: 500 });
+    }));
+    renderSelector();
+
+    expect(await screen.findByText("Card payments are temporarily unavailable. Pay in cash instead, or contact the studio.")).toBeInTheDocument();
+    // The card tab asks once more as it opens. It must not go on asking.
+    const settled = requests;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(requests).toBe(settled);
+    expect(requests).toBeLessThanOrEqual(3);
+    fireEvent.click(screen.getByRole("button", { name: /^cash$/i }));
+    expect(screen.getByText("Pay at the studio")).toBeInTheDocument();
+  });
+
+  it("a studio that loses its connection while this is open: the tabs stay and the card tab says so", async () => {
+    const { store } = renderSelector();
+    await openCardForm();
+
+    server.use(capabilitiesAnswer(noCards(CardUnavailableReasons.ProviderNotConnected)));
+    store.dispatch(paymentsApi.util.invalidateTags(["Payment"]));
+
+    expect(await screen.findByText(/temporarily unavailable\. pay in cash instead/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^cash$/i })).toBeInTheDocument();
+  });
+});
+
 describe("PaymentMethodSelector: card payment not open yet (2 Dec 2026)", () => {
   // 50 days before the appointment; POK refuses refunds after 55 days, so no card order is made before then.
   const OPENS_AT = "2027-07-27T10:00:00.000Z";
@@ -686,12 +765,13 @@ describe("PaymentMethodSelector: card payment not open yet (2 Dec 2026)", () => 
   it("at a studio without card, says nothing about card opening later", async () => {
     server.use(
       http.get("http://localhost/api/v1/payments/capabilities", () =>
-        HttpResponse.json({ ...CAPABILITIES_AVAILABLE, cardPaymentsAvailable: false, pokEnvironment: null, cardUnavailableReason: "not_connected" })),
+        HttpResponse.json({ ...CAPABILITIES_AVAILABLE, cardPaymentsAvailable: false, pokEnvironment: null,
+          cardUnavailableReason: CardUnavailableReasons.ProviderNotConnected })),
     );
 
     renderSelector(vi.fn(), vi.fn(), OPENS_AT);
 
-    expect(await screen.findByText(/card payments are temporarily unavailable/i)).toBeInTheDocument();
+    expect(await screen.findByText("Pay at the studio")).toBeInTheDocument();
     expect(screen.queryByText(/card payment for this booking opens/i)).not.toBeInTheDocument();
   });
 });

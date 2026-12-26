@@ -3,7 +3,7 @@ import { render, screen, cleanup, within, fireEvent } from "@testing-library/rea
 import { Provider } from "react-redux";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { configureStore } from "@reduxjs/toolkit";
-import { http, HttpResponse } from "msw";
+import { http, HttpResponse, delay } from "msw";
 import { setupServer } from "msw/node";
 
 import authReducer from "@/features/auth/authSlice";
@@ -11,7 +11,7 @@ import uiReducer from "@/features/ui/uiSlice";
 import { paymentsApi } from "@/features/payments/paymentsApi";
 import { savedPaymentMethodsApi } from "@/features/saved-payment-methods/savedPaymentMethodsApi";
 import { DepositCheckoutPage } from "@/features/payments/components/DepositCheckoutPage";
-import type { ClientTokenResponse, PaymentCapabilitiesResponse } from "@/features/payments/payment.types";
+import { CardUnavailableReasons, type ClientTokenResponse, type PaymentCapabilitiesResponse } from "@/features/payments/payment.types";
 
 // ── POK widget mock ──────────────────────────────────────────────────────────
 // GuestCheckoutForm mounts a real card form against POK's servers — mock the whole module.
@@ -282,6 +282,27 @@ describe("DepositCheckoutPage", () => {
     renderPage("pay-001");
     expect(await screen.findByText(/temporarily unavailable for this link/i)).toBeInTheDocument();
     expect(screen.queryByTestId("pok-checkout-form")).not.toBeInTheDocument();
+  });
+
+  // CASH-ONLY-STUDIO: the studio stopped taking cards after it made the link.
+  it.each(Object.values(CardUnavailableReasons))("%s: says to pay in cash, not that it's temporary", async (reason) => {
+    server.use(http.get("http://localhost/api/v1/payments/capabilities", () =>
+      HttpResponse.json({ ...CAPABILITIES_AVAILABLE, cardPaymentsAvailable: false, pokEnvironment: null, cardUnavailableReason: reason })));
+    renderPage("pay-001");
+    expect(await screen.findByText("You can't pay this deposit by card. Pay it in cash at the studio.")).toBeInTheDocument();
+    expect(screen.queryByText(/temporarily/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Pay by card" })).not.toBeInTheDocument();
+  });
+
+  it("shows no message about cards while it is still asking", async () => {
+    server.use(http.get("http://localhost/api/v1/payments/capabilities", async () => {
+      await delay("infinite");
+      return HttpResponse.json(CAPABILITIES_AVAILABLE);
+    }));
+    renderPage("pay-001");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(screen.getByText(/loading payment details/i)).toBeInTheDocument();
+    expect(screen.queryByText(/unavailable|by card/i)).not.toBeInTheDocument();
   });
 });
 

@@ -17,6 +17,7 @@ import {
 } from "@/features/payments/paymentsApi";
 import {
   CardUnavailableReasons,
+  studioTakesNoCards,
   type PayWithSavedCardDeviceDataCollection,
   type PayWithSavedCardSetupResponse,
 } from "@/features/payments/payment.types";
@@ -195,8 +196,7 @@ function CardTab({
   if (!cardPaymentsAvailable) {
     return (
       <p className="text-sm text-destructive-text py-4 text-center">
-        Card payments are temporarily unavailable. Use the Cash option below,
-        or contact the studio directly.
+        Card payments are temporarily unavailable. Pay in cash instead, or contact the studio.
       </p>
     );
   }
@@ -518,7 +518,7 @@ function CashInfoPanel({
           ) : (
             // Capabilities still loading — never show the bare number (G-2).
             "Your deposit will be collected in cash when you arrive."
-          )}
+          )}{" "}
           Your booking will be held as pending until the studio confirms receipt.
         </p>
         <p className="text-muted-foreground text-xs">
@@ -544,7 +544,7 @@ export function PaymentMethodSelector({
   onError,
   cardPaymentOpensAt = null,
 }: PaymentMethodSelectorProps) {
-  const { data: capabilities } = useGetPaymentCapabilitiesQuery();
+  const { data: capabilities, isLoading: isLoadingCapabilities } = useGetPaymentCapabilitiesQuery();
   // Saved cards have their own platform switch (Payments:SavedCardsEnabled, C-9; on in production since 31 Oct 2026).
   // While it is off, the saved-card list isn't even fetched and the card tab is just "Card".
   const savedCardsAvailable = capabilities?.savedCardsAvailable === true;
@@ -555,9 +555,17 @@ export function PaymentMethodSelector({
   // later than before. Until it does, open no tab by default: the Card tab creates a deposit order
   // as soon as it mounts, and the Saved card tab may be the one the client lands on.
   const choosingDefaultTab = savedCardsAvailable && savedMethods === undefined && !isSavedMethodsError;
-  // A currency the connected provider can't take at all is a studio-level fact, unlike the
-  // generic "not connected"/"disabled" reasons — card (new or saved) is never coming back for
-  // this appointment, so both card tabs are hidden rather than shown-then-erroring.
+  // A studio that takes no cards (POK not connected, or card deposits switched off): cash at once, no tabs and no word
+  // about cards. Capabilities are read again after every payment action, so a studio that loses its connection while this
+  // is open keeps its tabs: the card tab then says so, instead of the form vanishing under the client's hands.
+  const [offeredCard, setOfferedCard] = useState(false);
+  if (capabilities?.cardPaymentsAvailable === true && !offeredCard) setOfferedCard(true);
+  const cashOnlyStudio = !offeredCard && studioTakesNoCards(capabilities);
+  // Only the first answer is waited for, good or bad. After a failed one the card tab asks again as it mounts, and "loading"
+  // is true once more: waiting for that too would take the tab away and start over, without end.
+  const [answered, setAnswered] = useState(false);
+  if (!isLoadingCapabilities && !answered) setAnswered(true);
+  // A currency the connected provider can't take: also cash only, but the studio does take cards, so it says why.
   const cardCurrencyUnsupported =
     capabilities?.cardUnavailableReason === CardUnavailableReasons.ProviderUnsupportedCurrency;
   // The 50-day card-deposit rule: card exists for this studio, but not yet for this booking. Only said when card is
@@ -569,7 +577,9 @@ export function PaymentMethodSelector({
   // saved card mid-session doesn't yank them off whichever tab they're already on, since a
   // non-null tab always wins over this default.
   const [tab, setTab] = useState<Tab | null>(null);
-  const effectiveTab: Tab = cardCurrencyUnsupported || cardNotYetOpen ? "cash" : tab ?? (hasSavedMethods ? "saved" : "card");
+  const effectiveTab: Tab = cashOnlyStudio || cardCurrencyUnsupported || cardNotYetOpen
+    ? "cash"
+    : tab ?? (hasSavedMethods ? "saved" : "card");
 
   const tabClass = (active: boolean) =>
     cn(
@@ -579,6 +589,17 @@ export function PaymentMethodSelector({
         : "text-muted-foreground hover:text-foreground"
     );
 
+  // Whether there are tabs at all isn't known yet, so "Card" never flashes at a studio that takes no cards. If the answer
+  // doesn't come, the tabs show and the card tab says that cards don't work right now.
+  if (!answered) {
+    return (
+      <div className="flex items-center justify-center py-8 text-muted-foreground gap-2">
+        <Loader2 className="h-4 w-4 animate-spin" />
+        <span className="text-sm">Preparing payment form…</span>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
       {/* No code can exist while gift cards aren't sold online (C-3), so there is nothing to type in. */}
@@ -586,7 +607,7 @@ export function PaymentMethodSelector({
         <RedeemGiftCardField appointmentId={appointmentId} amount={amount} />
       )}
 
-      {cardCurrencyUnsupported ? (
+      {cashOnlyStudio ? null : cardCurrencyUnsupported ? (
         <p className="text-sm text-muted-foreground">
           Card payments aren't available in {capabilities?.currency} for this studio yet — you can
           pay the deposit in cash.

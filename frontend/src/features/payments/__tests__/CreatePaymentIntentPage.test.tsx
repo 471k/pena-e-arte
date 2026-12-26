@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterEach, afterAll } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, cleanup, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -16,7 +16,7 @@ import { studiosApi } from "@/features/studios/studiosApi";
 import { CreatePaymentIntentPage } from "@/features/payments/components/CreatePaymentIntentPage";
 import type { AppointmentResponse } from "@/features/appointments/appointment.types";
 import type { ClientResponse } from "@/features/clients/clientsApi";
-import type { PaymentIntentResponse, PaymentResponse } from "@/features/payments/payment.types";
+import { CardUnavailableReasons, type PaymentIntentResponse, type PaymentResponse } from "@/features/payments/payment.types";
 import type { StudioResponse } from "@/features/studios/studiosApi";
 
 // ── Seed data ──────────────────────────────────────────────────────────────────
@@ -461,5 +461,24 @@ describe("CreatePaymentIntentPage", () => {
     expect(await screen.findByText(/card payments are temporarily unavailable/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^card$/i })).toBeDisabled();
     expect(screen.getByRole("button", { name: /record cash payment/i })).toBeInTheDocument();
+  });
+
+  // CASH-ONLY-STUDIO: the owner reads the true reason, and can do something about the first one.
+  it.each([
+    [CardUnavailableReasons.ProviderNotConnected, /connect pok to take cards\. until then, record deposits in cash\./i],
+    [CardUnavailableReasons.ProviderDisabled, /card deposits aren't switched on in tattooos yet/i],
+    [CardUnavailableReasons.ProviderUnsupportedCurrency, /card payments aren't available in (eur|your studio's currency) yet/i],
+  ])("%s: says why, never 'temporarily'", async (reason, words) => {
+    server.use(http.get("http://localhost/api/v1/payments/capabilities", () =>
+      HttpResponse.json({ cardPaymentsAvailable: false, currency: "EUR", cardUnavailableReason: reason })));
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByText("Maria Silva"));
+    await waitFor(() => expect(document.body).toHaveTextContent(words));
+    expect(screen.queryByText(/temporarily/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^card$/i })).toBeDisabled();
+    const link = screen.queryByRole("link", { name: "Connect POK" });
+    if (reason === CardUnavailableReasons.ProviderNotConnected) expect(link).toHaveAttribute("href", "/studios/me?section=money");
+    else expect(link).not.toBeInTheDocument();
   });
 });

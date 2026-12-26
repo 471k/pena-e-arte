@@ -20,6 +20,7 @@ import { useStudioCurrency } from "@/shared/hooks/useStudioCurrency";
 import { formatNoticeWindow } from "@/shared/utils/noticeWindow";
 import { cn } from "@/shared/utils/cn";
 import { PaymentMethodSelector } from "@/features/payments/components/PaymentMethodSelector";
+import { isCashOnly } from "@/features/payments/payment.types";
 import { cardPaymentOpensText } from "@/features/payments/cardPaymentOpens";
 import { extractErrorMessage } from "@/shared/utils/extractErrorMessage";
 import { AppointmentStatusBadge } from "./AppointmentStatusBadge";
@@ -267,6 +268,7 @@ export function DepositArea({ appt, prominent = false }: { appt: AppointmentResp
   // The 50-day card-deposit rule: card opens later for this booking (only said where the studio takes card at all).
   const cardPaymentOpensAt = appt.selfService?.cardPaymentOpensAt ?? null;
   const cardOpensLater = !!cardPaymentOpensAt && capabilities?.cardPaymentsAvailable === true;
+  const cashOnly = isCashOnly(capabilities);
 
   const { data: payment, isLoading } = useGetPaymentByAppointmentQuery(appt.id, {
     skip: appt.depositAmount <= 0,
@@ -361,10 +363,12 @@ export function DepositArea({ appt, prominent = false }: { appt: AppointmentResp
           <Banknote className="h-3.5 w-3.5" />
           Paying <Money amount={appt.depositAmount} currency={payment.currency} studio={moneyStudio} /> in cash at the studio
         </p>
-        <Button size="sm" variant="ghost" className="h-7 px-2 text-xs"
-          onClick={() => setPaying(true)}>
-          Pay by card instead
-        </Button>
+        {!cashOnly && (
+          <Button size="sm" variant="ghost" className="h-7 px-2 text-xs"
+            onClick={() => setPaying(true)}>
+            Pay by card instead
+          </Button>
+        )}
       </div>
     );
   }
@@ -373,7 +377,7 @@ export function DepositArea({ appt, prominent = false }: { appt: AppointmentResp
   const payButton = (
     <Button size="sm" variant={prominent ? "default" : "outline"} className="h-8 gap-1.5 text-xs"
       onClick={() => setPaying(true)}>
-      {cardOpensLater ? <Banknote className="h-3.5 w-3.5" /> : <CreditCard className="h-3.5 w-3.5" />}
+      {cardOpensLater || cashOnly ? <Banknote className="h-3.5 w-3.5" /> : <CreditCard className="h-3.5 w-3.5" />}
       {payment?.status === "Pending"
         ? "Finish deposit payment"
         : depositCurrency

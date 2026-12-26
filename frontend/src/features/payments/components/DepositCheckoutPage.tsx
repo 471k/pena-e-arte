@@ -12,7 +12,7 @@ import {
   useGetPaymentCapabilitiesQuery,
   useConfirmCardPaymentMutation,
 } from "../paymentsApi";
-import { PaymentStatus } from "../payment.types";
+import { PaymentStatus, isCashOnly } from "../payment.types";
 import { PokCardForm } from "./PokCardForm";
 import { PayByCardButton } from "./PayByCardButton";
 import { extractErrorMessage } from "@/shared/utils/extractErrorMessage";
@@ -146,7 +146,7 @@ export function DepositCheckoutPage() {
     error && "status" in error && error.status === 422
       ? extractErrorMessage(error, "There is nothing to pay for this link.")
       : null;
-  const { data: capabilities } = useGetPaymentCapabilitiesQuery(undefined, {
+  const { data: capabilities, isLoading: isLoadingCapabilities } = useGetPaymentCapabilitiesQuery(undefined, {
     skip: redirectStatus === "complete",
   });
   // pokEnvironment must be present whenever the backend reports card payments available — if it's
@@ -174,7 +174,7 @@ export function DepositCheckoutPage() {
             <CardTitle className="text-base">Pay deposit</CardTitle>
           </CardHeader>
           <CardContent>
-            {isLoading && (
+            {(isLoading || (data?.clientToken && isLoadingCapabilities)) && (
               <div className="flex items-center justify-center gap-2 py-8 text-muted-foreground">
                 <Loader2 className="h-5 w-5 animate-spin" />
                 <span className="text-sm">Loading payment details…</span>
@@ -197,7 +197,16 @@ export function DepositCheckoutPage() {
               </div>
             )}
 
-            {data?.clientToken && !cardPaymentsAvailable && (
+            {/* The link was made while the studio took cards; it doesn't any more. Not a fault, and not "temporary". */}
+            {data?.clientToken && isCashOnly(capabilities) && (
+              <div role="status" className="flex flex-col items-center gap-3 py-8 text-center">
+                <AlertCircle className="h-8 w-8 text-muted-foreground" />
+                {/* TODO(marketing): placeholder */}
+                <p className="text-sm">You can&apos;t pay this deposit by card. Pay it in cash at the studio.</p>
+              </div>
+            )}
+
+            {data?.clientToken && !isLoadingCapabilities && !cardPaymentsAvailable && !isCashOnly(capabilities) && (
               <div className="flex flex-col items-center gap-3 py-8 text-center">
                 <AlertCircle className="h-8 w-8 text-destructive" />
                 <p className="text-sm text-destructive-text">

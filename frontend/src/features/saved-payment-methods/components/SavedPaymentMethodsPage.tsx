@@ -10,6 +10,7 @@ import { Card, CardContent } from "@/shared/components/ui/card";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { useDocumentMeta } from "@/shared/utils/useDocumentMeta";
 import { PayByCardButton } from "@/features/payments/components/PayByCardButton";
+import { studioTakesNoCards } from "@/features/payments/payment.types";
 import { useGetPaymentCapabilitiesQuery } from "@/features/payments/paymentsApi";
 import {
   useGetSavedPaymentMethodsQuery,
@@ -198,7 +199,10 @@ export function SavedPaymentMethodsPage() {
 
         {savingOff ? (
           <p className="text-sm text-muted-foreground text-center py-4">
-            Saving cards isn&apos;t available yet. You can pay with a card or in cash when you book.
+            {/* TODO(marketing): the second sentence is a placeholder. */}
+            {studioTakesNoCards(capabilities)
+              ? "This studio takes deposits in cash, so there's no card to save."
+              : "Saving cards isn't available yet. You can pay with a card or in cash when you book."}
           </p>
         ) : (
           <div className="space-y-2">
