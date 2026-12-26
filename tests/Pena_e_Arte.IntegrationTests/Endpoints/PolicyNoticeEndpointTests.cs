@@ -26,6 +26,7 @@ using Pena_e_Arte.Application.Legal;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Contracts.Responses;
+using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Persistence;
@@ -46,6 +47,7 @@ public class PolicyNoticeEndpointTests(DatabaseFixture fixture)
     private const string Mine = "/api/v1/policy-notice";
     private const string Dismiss = "/api/v1/policy-notice/dismiss";
     private const string Progress = "/api/v1/platform/policy-notices";
+    private const string SendAgain = "/api/v1/platform/policy-notices/send-again";
     private const string OtherRoute = "/api/v1/other";
     private const string FarDate = "2099-01-20";
 
@@ -160,6 +162,52 @@ public class PolicyNoticeEndpointTests(DatabaseFixture fixture)
         counts.Should().Match<PolicyNoticeProgressResponse>(c => c.State == "Off" && c.OpenAccounts == 2 && c.EffectiveDate == null);
     }
 
+    // NOTICE-SEND-AGAIN
+    [Fact]
+    public async Task SendAgain_IsForTheAdminOnly_AndGivesUsedUpAccountsTheirTriesBack()
+    {
+        Guid person = Guid.NewGuid();
+        using IHost host = await BuildHostAsync(emails: true, openAccounts: [person]);
+        await using (AsyncServiceScope scope = host.Services.CreateAsyncScope())
+        {
+            AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            PolicyNoticeReceipt receipt = PolicyNoticeReceipt.Create(PolicyNotices.Key, person, needsEmail: true, DateTime.UtcNow.AddDays(-1));
+            for (int i = 0; i < PolicyNoticeReceipt.MaxAttempts; i++) receipt.StartSending(DateTime.UtcNow.AddHours(-2));
+            receipt.MarkFailed(DateTime.UtcNow.AddHours(-2));
+            db.PolicyNoticeReceipts.Add(receipt);
+            await db.SaveChangesAsync();
+        }
+
+        using HttpClient nobody = host.GetTestServer().CreateClient();
+        (await nobody.PostAsync(SendAgain, null)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        foreach (string role in new[] { "client", "artist", "owner" })
+        {
+            using HttpClient someone = Client(host, Guid.NewGuid(), Guid.NewGuid(), role);
+            (await someone.PostAsync(SendAgain, null)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        }
+
+        using HttpClient admin = Client(host, studioId: null, Guid.NewGuid(), "admin");
+        (await admin.GetFromJsonAsync<PolicyNoticeProgressResponse>(Progress))!.GivenUp.Should().Be(1);
+        HttpResponseMessage first = await admin.PostAsync(SendAgain, null);
+        first.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await first.Content.ReadFromJsonAsync<PolicyNoticeSentAgainResponse>()).Should().Be(new PolicyNoticeSentAgainResponse(1));
+        (await admin.GetFromJsonAsync<PolicyNoticeProgressResponse>(Progress))!.GivenUp.Should().Be(0);
+        (await (await admin.PostAsync(SendAgain, null)).Content.ReadFromJsonAsync<PolicyNoticeSentAgainResponse>())
+            .Should().Be(new PolicyNoticeSentAgainResponse(0));
+    }
+
+    [Fact]
+    public async Task SendAgain_WhileTheNoticeIsOff_IsRefusedWithASentence()
+    {
+        using IHost host = await BuildHostAsync(date: null);
+        using HttpClient admin = Client(host, studioId: null, Guid.NewGuid(), "admin");
+
+        HttpResponseMessage answer = await admin.PostAsync(SendAgain, null);
+
+        answer.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await answer.Content.ReadAsStringAsync()).Should().MatchRegex(@"The notice isn('|\\u0027)t switched on\.");
+    }
+
     private static HttpClient Client(IHost host, Guid? studioId, Guid userId, string role)
     {
         HttpClient client = host.GetTestServer().CreateClient();
@@ -183,12 +231,17 @@ public class PolicyNoticeEndpointTests(DatabaseFixture fixture)
         return subscriptions;
     }
 
-    private async Task<IHost> BuildHostAsync(Problem problem = Problem.None, string? date = FarDate)
+    private async Task<IHost> BuildHostAsync(
+        Problem problem = Problem.None, string? date = FarDate, bool emails = false, Guid[]? openAccounts = null)
     {
         IConfiguration configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["PolicyNotice:EffectiveDate"] = date }).Build();
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["PolicyNotice:EffectiveDate"] = date,
+                ["PolicyNotice:EmailsEnabled"] = emails.ToString(),
+            }).Build();
         IIdentityService identity = Substitute.For<IIdentityService>();
-        identity.GetOpenAccountIdsAsync(Arg.Any<CancellationToken>()).Returns([Guid.NewGuid(), Guid.NewGuid()]);
+        identity.GetOpenAccountIdsAsync(Arg.Any<CancellationToken>()).Returns(openAccounts ?? [Guid.NewGuid(), Guid.NewGuid()]);
 
         IHostBuilder builder = new HostBuilder()
             .UseDefaultServiceProvider(options =>

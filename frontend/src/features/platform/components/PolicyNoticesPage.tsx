@@ -1,10 +1,15 @@
-import type { ReactElement } from "react";
+import { useCallback, useState, type ReactElement } from "react";
 import { MailCheck } from "lucide-react";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/shared/components/ui/alert-dialog";
 import { Button } from "@/shared/components/ui/button";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { StatusMessage, type StatusMessageKind } from "@/shared/components/ui/status-message";
+import { extractErrorMessage } from "@/shared/utils/extractErrorMessage";
 import { useDocumentMeta } from "@/shared/utils/useDocumentMeta";
-import { useGetPolicyNoticeProgressQuery } from "../platformApi";
+import { useGetPolicyNoticeProgressQuery, useSendPolicyNoticeAgainMutation } from "../platformApi";
 import type { PolicyNoticeProgress } from "../platform.types";
 
 /** A date in Tirana as the server sends it ("2027-01-05"), never shifted to the browser's day. */
@@ -33,7 +38,8 @@ function stateLine(notice: PolicyNoticeProgress): { kind: StatusMessageKind; tex
   }
 }
 
-/** How far the notice before a legal text changes is: counts only, no person and nothing to click (PRIVACY-NOTICE). */
+/** How far the notice before a legal text changes is: counts only, no person. The one thing to click is "Send again", for emails
+ *  whose tries are used up (PRIVACY-NOTICE, NOTICE-SEND-AGAIN). */
 export function PolicyNoticesPage(): ReactElement {
   useDocumentMeta({ title: "Policy notices — Platform Admin", canonical: "/platform/policy-notices" });
   const { data, isError, refetch } = useGetPolicyNoticeProgressQuery();
@@ -64,6 +70,56 @@ export function PolicyNoticesPage(): ReactElement {
   );
 }
 
+/** Gives emails whose three tries are used up their tries back. It only appears while that still helps. */
+function SendAgain({ notice }: { notice: PolicyNoticeProgress }): ReactElement | null {
+  const [asking, setAsking] = useState(false);
+  const [sendAgain, { data: done, error, isLoading }] = useSendPolicyNoticeAgainMutation();
+  // The button that was clicked is gone once the figures are back, so the keyboard goes to the answer.
+  const focusOnMount = useCallback((el: HTMLDivElement | null) => el?.focus(), []);
+
+  const sending: boolean = notice.state === "Sending";
+  const canSend: boolean = sending && notice.emailsEnabled && notice.givenUp > 0;
+  const one: boolean = notice.givenUp === 1;
+
+  return (
+    <>
+      {error && notice.state !== "AllSent" ? (
+        <StatusMessage ref={focusOnMount} kind="error">
+          {extractErrorMessage(error, "That didn't work. Try again in a moment.")}
+        </StatusMessage>
+      ) : done && sending ? (
+        <StatusMessage ref={focusOnMount} kind="success">
+          {done.accounts > 0 ? `${accounts(done.accounts)} will be tried again.` : "No account needs another try any more."}
+        </StatusMessage>
+      ) : null}
+
+      {canSend && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <p className="text-sm">{accounts(notice.givenUp)} used up {one ? "its" : "their"} three tries.</p>
+          <Button size="sm" variant="outline" className="min-h-11" loading={isLoading} onClick={() => setAsking(true)}>
+            Send again
+          </Button>
+        </div>
+      )}
+
+      <AlertDialog open={asking} onOpenChange={setAsking}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Send the email again to {accounts(notice.givenUp)}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {one ? "It's" : "They're"} tried again within ten minutes, up to three times.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void sendAgain()}>Send again</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}
+
 function Progress({ notice }: { notice: PolicyNoticeProgress }): ReactElement {
   const { kind, text } = stateLine(notice);
   const isOn: boolean = notice.effectiveDate !== null;
@@ -85,6 +141,7 @@ function Progress({ notice }: { notice: PolicyNoticeProgress }): ReactElement {
   return (
     <>
       <StatusMessage kind={kind}>{text}</StatusMessage>
+      <SendAgain notice={notice} />
       <dl className="grid gap-x-6 rounded-md border px-4 text-sm sm:grid-cols-2">
         {facts.map(([label, value]) => (
           <div key={label} className="flex flex-wrap items-baseline justify-between gap-x-4 border-b py-2.5 last:border-b-0 sm:nth-last-2:border-b-0">

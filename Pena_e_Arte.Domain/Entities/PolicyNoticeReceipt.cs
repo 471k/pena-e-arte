@@ -53,6 +53,20 @@ public class PolicyNoticeReceipt
         _ => false,
     };
 
+    /// <summary>Every try is used up and the last one is over: nothing sends this email any more by itself.</summary>
+    public bool HasGivenUp(DateTime now) =>
+        EmailState is PolicyNoticeEmailState.Failed or PolicyNoticeEmailState.Sending
+        && Attempts >= MaxAttempts && LastAttemptAt <= now - RetryAfter;
+
+    /// <summary>Gives a used-up email its tries back (NOTICE-SEND-AGAIN). The job sends it. False: there was nothing to do.</summary>
+    public bool TryAgain(DateTime now)
+    {
+        if (!HasGivenUp(now)) return false;
+        Attempts = 0;
+        Move(PolicyNoticeEmailState.Pending, now);
+        return true;
+    }
+
     /// <summary>A closed account needs no email any more; one that was opened again does.</summary>
     public void FollowAccount(bool isOpen, DateTime now)
     {

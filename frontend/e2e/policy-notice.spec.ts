@@ -15,7 +15,7 @@ const NOTICE = {
 };
 const PROGRESS = {
   key: NOTICE.key, effectiveDate: "2027-01-20", emailDeadlineUtc: "2027-01-12T23:00:00Z", emailsEnabled: true, openAccounts: 1241,
-  sent: 980, waiting: 259, failed: 2, notNeeded: 14, dismissed: 311, firstSentAt: "2026-12-28T10:08:00Z",
+  sent: 980, waiting: 259, failed: 2, givenUp: 0, notNeeded: 14, dismissed: 311, firstSentAt: "2026-12-28T10:08:00Z",
   lastSentAt: "2026-12-30T23:18:00Z", maxEmailsPerDay: 40, earliestEffectiveDate: "2027-02-06", state: "Incomplete",
 };
 
@@ -101,5 +101,49 @@ for (const { name, size, text200 } of SCREENS) {
     await expect(page.getByRole("alert")).toContainText("261 accounts didn't get the email before the deadline.");
     expect(await tooWide(page, "main")).toEqual([]);
     await scan(page, "the admin's page", "main");
+  });
+
+  // NOTICE-SEND-AGAIN: the button, its question and the answer.
+  test(`the admin sends the email again to accounts that used up their tries ${name}`, async ({ page }, info) => {
+    await page.setViewportSize(size);
+    const server = await prepare(page, { text200 });
+    server.closed.push("before");
+    let progress = { ...PROGRESS, state: "Sending", failed: 3, givenUp: 3 };
+    let asked = 0;
+    await page.route("**/api/v1/platform/policy-notices", (route) => route.fulfill(json(progress)));
+    await page.route("**/api/v1/platform/policy-notices/send-again", (route) => {
+      asked++;
+      progress = { ...progress, failed: 0, givenUp: 0, waiting: 262 };
+      return route.fulfill(json({ accounts: 3 }));
+    });
+    await loginAs(page, ADMIN_TOKEN, "admin@tattooos.co", /^(?!.*\/login).+/);
+    await page.goto("/platform/policy-notices");
+
+    const button = page.getByRole("button", { name: "Send again" });
+    await expect(page.getByText("3 accounts used up their three tries.")).toBeVisible();
+    expect(await tooWide(page, "main")).toEqual([]);
+    await scan(page, "the page with the button", "main");
+    await page.screenshot({ path: info.outputPath("send-again-page.png") });
+
+    await button.focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("alertdialog", { name: "Send the email again to 3 accounts?" });
+    await expect(dialog).toBeVisible();
+    await dialog.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+    const box = (await dialog.boundingBox())!;
+    expect([box.x >= 0, box.y >= 0, box.x + box.width <= size.width, box.y + box.height <= size.height], "the question fits").toEqual([true, true, true, true]);
+    await scan(page, "the question", "[role='alertdialog']");
+    await page.screenshot({ path: info.outputPath("send-again-question.png") });
+    await page.keyboard.press("Escape");
+    await expect(button).toBeFocused();
+    expect(asked).toBe(0);
+
+    await button.click();
+    await dialog.getByRole("button", { name: "Send again" }).click();
+    await expect(page.getByText("3 accounts will be tried again.")).toBeVisible();
+    await expect(button).toBeHidden();
+    expect(asked).toBe(1);
+    await expect(page.getByRole("status").filter({ hasText: "will be tried again" })).toBeFocused();
+    await scan(page, "the answer", "main");
   });
 }

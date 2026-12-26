@@ -3,6 +3,7 @@ using Pena_e_Arte.Application.Billing.BillingDetails;
 using Pena_e_Arte.Application.Billing.Commands;
 using Pena_e_Arte.Application.Billing.PokSubscriptions;
 using Pena_e_Arte.Application.Billing.Queries;
+using Pena_e_Arte.Application.Legal.Commands;
 using Pena_e_Arte.Application.Platform.Commands;
 using Pena_e_Arte.Application.Platform.Invoices;
 using Pena_e_Arte.Application.Platform.Queries;
@@ -76,8 +77,10 @@ public static class PlatformEndpoints
         group.MapPost("reports/owner-monthly/{month}/rerun", RerunOwnerMonthlyReports);
         group.MapGet("plan-usage-report", GetPlanUsageReport);
         group.MapGet("help-search-insights", GetHelpSearchInsights);
-        // PRIVACY-NOTICE: how far the notice before a legal text changes is (counts only, read-only).
+        // PRIVACY-NOTICE: how far the notice before a legal text changes is (counts only). NOTICE-SEND-AGAIN: accounts whose
+        // tries are used up get them back; the job sends, inside the daily limits.
         group.MapGet("policy-notices", GetPolicyNoticeProgress);
+        group.MapPost("policy-notices/send-again", SendPolicyNoticeAgain);
         group.MapGet("audit-log", GetAuditLog);
         group.MapGet("audit-log/vocabulary", GetAuditLogVocabulary);
         group.MapGet("traffic/live", GetLiveTrafficSnapshot);
@@ -470,6 +473,9 @@ public static class PlatformEndpoints
 
     private static async Task<IResult> GetPolicyNoticeProgress(ISender mediator, CancellationToken ct) =>
         Results.Ok(await mediator.Send(new GetPolicyNoticeProgressQuery(), ct));
+
+    private static async Task<IResult> SendPolicyNoticeAgain(ISender mediator, CancellationToken ct) =>
+        Results.Ok(await mediator.Send(new SendPolicyNoticeAgainCommand(), ct));
 
     private static async Task<IResult> GetAuditLog(
         ISender mediator,

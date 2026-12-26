@@ -99,6 +99,11 @@ public static class AuditMetadataBuilder
             ["created"] = c.Created,
             ["overwritten"] = c.Overwritten,
         },
+        Legal.Commands.SendPolicyNoticeAgainCommand c => new Dictionary<string, object?>
+        {
+            ["notice"] = Legal.PolicyNotices.Key,
+            ["accounts"] = c.Accounts,
+        },
         BackfillRevenueLedgerCommand c => new Dictionary<string, object?>
         {
             ["created"] = c.Created,

@@ -48,7 +48,7 @@ public class GetPolicyNoticeProgressTests
         PolicyNoticeProgressResponse answer = await AskAsync(Settings(date: null, emails: false));
 
         answer.Should().Be(new PolicyNoticeProgressResponse(
-            PolicyNotices.Key, null, null, EmailsEnabled: false, OpenAccounts: 41, Sent: 0, Waiting: 0, Failed: 0, NotNeeded: 0,
+            PolicyNotices.Key, null, null, EmailsEnabled: false, OpenAccounts: 41, Sent: 0, Waiting: 0, Failed: 0, GivenUp: 0, NotNeeded: 0,
             Dismissed: 0, null, null, MaxEmailsPerDay: 40,
             EarliestEffectiveDate: new DateOnly(2027, 1, 7), // 29 December is the first day, two days of sending, then seven
             State: "Off"));
@@ -93,8 +93,24 @@ public class GetPolicyNoticeProgressTests
 
         answer.Should().Be(new PolicyNoticeProgressResponse(
             PolicyNotices.Key, new DateOnly(2027, 1, 20), new DateTime(2027, 1, 12, 23, 0, 0, DateTimeKind.Utc), EmailsEnabled: true,
-            OpenAccounts: 6, Sent: 2, Waiting: 3, Failed: 1, NotNeeded: 1, Dismissed: 1, Now.AddHours(-3), Now.AddHours(-1),
+            OpenAccounts: 6, Sent: 2, Waiting: 3, Failed: 1, GivenUp: 0, NotNeeded: 1, Dismissed: 1, Now.AddHours(-3), Now.AddHours(-1),
             MaxEmailsPerDay: 40, EarliestEffectiveDate: new DateOnly(2027, 1, 6), State: "Sending"));
+    }
+
+    // NOTICE-SEND-AGAIN: only what the button can help with.
+    [Fact]
+    public async Task GivenUp_CountsOpenAccountsWithoutATryLeft()
+    {
+        static void ThreeTries(PolicyNoticeReceipt r, DateTime at) { for (int i = 0; i < 3; i++) r.StartSending(at); }
+        Person(r => { ThreeTries(r, Now.AddHours(-2)); r.MarkFailed(Now.AddHours(-2)); });
+        Person(r => ThreeTries(r, Now.AddHours(-1)));                                       // stuck, an hour ago
+        Person(r => { ThreeTries(r, Now.AddMinutes(-59)); r.MarkFailed(Now); });            // may still be running
+        Person(FailedOnce);                                                                 // the job tries it again
+        Person(r => { ThreeTries(r, Now.AddHours(-2)); r.MarkFailed(Now.AddHours(-2)); }, isOpen: false);
+
+        PolicyNoticeProgressResponse answer = await AskAsync(Settings());
+
+        answer.Should().Match<PolicyNoticeProgressResponse>(a => a.GivenUp == 2 && a.Failed == 3 && a.Waiting == 1);
     }
 
     [Fact]

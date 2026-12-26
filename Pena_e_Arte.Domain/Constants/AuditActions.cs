@@ -88,6 +88,10 @@ public static class AuditActions
     /// <summary>RUN10: a run of the private-storage move (or its reverse). Counts only; a dry run isn't recorded.</summary>
     public const string FilesMovedToPrivateStorage = "Platform.FilesMovedToPrivateStorage";
     public const string OwnerMonthlyReportsRerun = "Platform.OwnerMonthlyReportsRerun";
+
+    /// <summary>NOTICE-SEND-AGAIN: accounts whose tries were used up get the policy notice's email again. Metadata: the
+    /// notice's key and how many accounts, never which.</summary>
+    public const string PolicyNoticeSentAgain = "PolicyNotice.SentAgain";
     public const string PlanCreated = "Plan.Created";
     public const string PlanUpdated = "Plan.Updated";
     /// <summary>Metadata carries the deleted plan's name, since the row is gone afterwards.</summary>

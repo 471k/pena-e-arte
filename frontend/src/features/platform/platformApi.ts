@@ -20,6 +20,7 @@ import type {
   PlanUsageReportResponse,
   HelpSearchInsightsResponse,
   PolicyNoticeProgress,
+  PolicyNoticeSentAgain,
   SupportFigures,
   SupportFiguresPeriod,
   AuditLogPageResponse,
@@ -288,6 +289,11 @@ export const platformApi = createApi({
       query: () => "platform/policy-notices",
       providesTags: ["PlatformStats"],
     }),
+    // Refused or not, the figures are read again: a refusal means that they were out of date.
+    sendPolicyNoticeAgain: builder.mutation<PolicyNoticeSentAgain, void>({
+      query: () => ({ url: "platform/policy-notices/send-again", method: "POST" }),
+      invalidatesTags: ["PlatformStats"],
+    }),
     getSupportFigures: builder.query<SupportFigures, SupportFiguresPeriod>({
       query: (days) => `platform/support-figures?days=${days}`,
       providesTags: ["PlatformStats"],
@@ -378,6 +384,7 @@ export const {
   useGetPlanUsageReportQuery,
   useGetHelpSearchInsightsQuery,
   useGetPolicyNoticeProgressQuery,
+  useSendPolicyNoticeAgainMutation,
   useGetSupportFiguresQuery,
   useGetAuditLogQuery,
   useGetAuditLogVocabularyQuery,
