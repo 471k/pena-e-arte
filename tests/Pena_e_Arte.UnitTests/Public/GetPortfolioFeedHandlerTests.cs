@@ -40,6 +40,21 @@ public class GetPortfolioFeedHandlerTests
         return artist;
     }
 
+    /// <summary>FEED-500-ON-LEAVING: a visitor who leaves cancels the query. ExceptionHandlingMiddleware knows an
+    /// OperationCanceledException as a closed request; wrapped in an AggregateException it was logged as an error.</summary>
+    [Fact]
+    public async Task AVisitorWhoLeaves_IsACancelledRequest_AlsoWithTheirLocation()
+    {
+        using CancellationTokenSource gone = new();
+        await gone.CancelAsync();
+
+        // Caught by hand: FluentAssertions looks inside an AggregateException, and the difference is what counts here.
+        Exception? thrown = await Record.ExceptionAsync(
+            () => CreateSut().Handle(new GetPortfolioFeedQuery(38.7, -9.1, 50, 1), gone.Token));
+
+        Assert.IsAssignableFrom<OperationCanceledException>(thrown);
+    }
+
     [Fact]
     public async Task Returns_images_for_artists_with_portfolio()
     {

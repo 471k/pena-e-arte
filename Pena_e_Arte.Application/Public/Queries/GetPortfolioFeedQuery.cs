@@ -49,13 +49,15 @@ public class GetPortfolioFeedHandler(IAppDbContext db, IConnectionMultiplexer re
         Dictionary<Guid, double>? studioDistance = null;
         if (query.Lat.HasValue && query.Lng.HasValue)
         {
-            List<(Guid Id, double Lat, double Lng)> allStudios = await db.Studios
-                .IgnoreQueryFilters()
-                .Where(s => s.IsActive)
-                .Select(s => new { s.Id, s.Latitude, s.Longitude })
-                .ToListAsync(ct)
-                .ContinueWith(t => t.Result.Select(s => (s.Id, s.Latitude, s.Longitude)).ToList(),
-                    TaskContinuationOptions.ExecuteSynchronously);
+            // Awaited before anything reads it: a visitor who leaves cancels the query, and only an awaited one says so
+            // (OperationCanceledException). The middleware knows that as a closed request, not as an error.
+            List<(Guid Id, double Lat, double Lng)> allStudios = (await db.Studios
+                    .IgnoreQueryFilters()
+                    .Where(s => s.IsActive)
+                    .Select(s => new { s.Id, s.Latitude, s.Longitude })
+                    .ToListAsync(ct))
+                .Select(s => (s.Id, s.Latitude, s.Longitude))
+                .ToList();
 
             studioDistance = allStudios
                 .Select(s => (s.Id, Km: Haversine(query.Lat.Value, query.Lng.Value, s.Lat, s.Lng)))
