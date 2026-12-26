@@ -47,3 +47,8 @@ export function showOnPage(target: string, isCovered: (control: DOMRect) => bool
     shown?.removeAttribute(SHOWN_ATTR);
   };
 }
+
+/** Test-only: ends the looking and the outline, which would otherwise go on after the last test and its document. */
+export function stopShowingForTests(): void {
+  stop();
+}
