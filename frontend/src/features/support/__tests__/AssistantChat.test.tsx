@@ -13,6 +13,7 @@ import { Role } from "@/shared/types/roles";
 import { COOKIE_NOTICE_ACCEPTED_EVENT, COOKIE_NOTICE_KEY } from "@/shared/utils/cookieNotice";
 import { AssistantHost } from "../components/AssistantHost";
 import { closeAssistant, openAssistant } from "../assistantWindow";
+import { stopShowingForTests } from "../showOnPage";
 import type { SupportAnswer } from "../support.types";
 import { asSheet } from "./asSheet";
 
@@ -303,7 +304,10 @@ describe("Show me", () => {
   beforeEach(() => {
     HTMLButtonElement.prototype.getClientRects = () => [new DOMRect(0, 0, 10, 10)] as unknown as DOMRectList;
   });
-  afterEach(() => { delete (HTMLButtonElement.prototype as Partial<HTMLButtonElement>).getClientRects; });
+  afterEach(() => {
+    stopShowingForTests();
+    delete (HTMLButtonElement.prototype as Partial<HTMLButtonElement>).getClientRects;
+  });
 
   it("goes to the page and outlines the control, with the window beside it", async () => {
     server.use(http.post(`${API}/support/conversations/:id/messages`, answers(offer)));
