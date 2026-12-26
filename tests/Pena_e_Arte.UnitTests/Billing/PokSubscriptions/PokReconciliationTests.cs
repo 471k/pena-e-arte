@@ -57,6 +57,36 @@ public class PokReconciliationTests
     }
 
     [Fact]
+    public async Task Shared_merchant_catch_up_stores_only_exact_owned_plans_including_archived_plans()
+    {
+        _bed.SeedBilled();
+        PokSubscriptionPlan archived = await _bed.Db.PokSubscriptionPlans.SingleAsync(p => p.Id == _bed.SoloEurYearly.Id);
+        archived.IsActive = false;
+        PokSubscriptionPlan otherMerchant = PlanRow(_bed.SoloEurMonthly.PlanId, BillingInterval.Monthly,
+            "EUR", 22m, "pokplan-other-merchant");
+        otherMerchant.PokMerchantId = "merchant-other";
+        _bed.Db.PokSubscriptionPlans.Add(otherMerchant);
+        await _bed.Db.SaveChangesAsync();
+        ListReturns(Merchant,
+            Listed("evt-owned"),
+            Listed("evt-archived") with { PokPlanId = _bed.SoloEurYearly.PokPlanId },
+            Listed("evt-foreign") with { PokPlanId = "pokplan-vetaura" },
+            Listed("evt-missing") with { PokPlanId = null },
+            Listed("evt-case") with { PokPlanId = "POKPLAN-SOLO-EUR-M" },
+            Listed("evt-other-merchant") with { PokPlanId = otherMerchant.PokPlanId });
+
+        PokReconciliationSummary summary = await Reconcile().Handle(new ReconcilePokSubscriptionsCommand(), default);
+
+        summary.EventsFetched.Should().Be(6);
+        summary.EventsNew.Should().Be(2);
+        summary.EventsEnqueued.Should().Be(2);
+        List<PokSubscriptionEvent> stored = await _bed.Db.PokSubscriptionEvents.ToListAsync();
+        stored.Select(e => e.EventId).Should().BeEquivalentTo(new[] { "evt-owned", "evt-archived" });
+        foreach (PokSubscriptionEvent row in stored)
+            _bed.Jobs.Received(1).EnqueuePokSubscriptionEvent(row.Id);
+    }
+
+    [Fact]
     public async Task The_catch_up_reads_at_most_twenty_pages_and_says_so()
     {
         _bed.SeedBilled();

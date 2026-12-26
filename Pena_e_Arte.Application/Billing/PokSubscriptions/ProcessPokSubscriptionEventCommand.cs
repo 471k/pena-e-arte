@@ -18,7 +18,7 @@ namespace Pena_e_Arte.Application.Billing.PokSubscriptions;
 /// R2); the event body only says that something happened. Event-specific side effects use the event's own data: a
 /// <c>charged</c> event records its payment (R11) and emails the owner a confirmation, <c>card_expiring</c> emails the owner, a customer's
 /// <c>cancellation_scheduled</c> writes an audit entry (R9).
-/// <para>Every run counts in <see cref="PokSubscriptionEvent.ProcessingAttempts"/>; a failed run leaves the exception
+/// <para>Events for unowned plans are ignored before counting an attempt. Every other run counts in <see cref="PokSubscriptionEvent.ProcessingAttempts"/>; a failed run leaves the exception
 /// TYPE (and POK's status code) in <see cref="PokSubscriptionEvent.LastError"/>, never a message, and rethrows so
 /// Hangfire retries. A processed event is never processed again.</para>
 /// <para>Platform scope: no tenant context in a job. <see cref="Subscription"/>, <see cref="PokSubscriptionEvent"/>
@@ -74,6 +74,22 @@ public class ProcessPokSubscriptionEventHandler(
             .FirstOrDefaultAsync(e => e.Id == command.PokSubscriptionEventId, ct);
         if (stored is null || stored.ProcessedAt is not null)
             return;
+
+        // The catch-up used to accept the shared merchant's entire event feed. Ignore old unowned rows
+        // before reading payloads, making provider calls, changing subscriptions or sending notifications.
+        // Compare the ID ordinally even when the database collation is case-insensitive.
+        List<string> candidates = string.IsNullOrEmpty(stored.PokPlanId)
+            ? []
+            : await db.PokSubscriptionPlans.AsNoTracking().Where(p => p.PokPlanId == stored.PokPlanId)
+                .Select(p => p.PokPlanId).ToListAsync(ct);
+        if (!candidates.Contains(stored.PokPlanId, StringComparer.Ordinal))
+        {
+            stored.ProcessedAt = clock.GetUtcNow().UtcDateTime;
+            stored.LastError = null;
+            await db.SaveChangesAsync(ct);
+            logger.LogInformation("POK event skipped: unowned plan");
+            return;
+        }
 
         // Counted (and saved) before the work, so a run that dies half-way still shows as an attempt.
         stored.ProcessingAttempts++;
