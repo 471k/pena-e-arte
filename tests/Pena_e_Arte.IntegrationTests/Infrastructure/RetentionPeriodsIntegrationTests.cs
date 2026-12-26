@@ -38,6 +38,10 @@ public class RetentionPeriodsIntegrationTests(DatabaseFixture fixture)
         defaults.BookingPhotos.Should().Be(365);
         defaults.CancelledBookingPhotos.Should().Be(30);
         defaults.FileBackups.Should().Be(30);
+        // Legal, 24 Dec 2026 (SUPPORT-REQUEST-RETENTION).
+        defaults.ErasedClientRequestsToStudio.Should().Be(7);
+        defaults.ErasedClientRequestsToUs.Should().Be(25);
+        defaults.SupportRequestPictures.Should().Be(365);
     }
 
     [Fact]

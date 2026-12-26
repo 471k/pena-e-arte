@@ -33,6 +33,10 @@ public class FeedbackReport
     // used elsewhere (Design revisions, appointment reference images).
     public List<string> AttachmentUrls { get; private set; } = [];
 
+    /// <summary>How many pictures there were before they were deleted on time (RetentionOptions.SupportRequestPictures). Without
+    /// it a request whose text says "see the picture" looks as if nobody had sent one.</summary>
+    public int RemovedPictureCount { get; private set; }
+
     public ICollection<FeedbackMessage> Messages { get; private set; } = [];
 
     /// <summary>Each time an admin read the chat it came from.</summary>
@@ -176,4 +180,11 @@ public class FeedbackReport
     /// <summary>The same file under a new reference (the move to private storage). No other change.</summary>
     public void ReplaceAttachment(string current, string replacement) =>
         AttachmentUrls = AttachmentUrls.Select(u => u == current ? replacement : u).ToList();
+
+    /// <summary>Its pictures are deleted; the text stays. Call it once the files are gone.</summary>
+    public void ForgetPictures()
+    {
+        RemovedPictureCount += AttachmentUrls.Count;
+        AttachmentUrls = [];
+    }
 }

@@ -15,6 +15,7 @@ using Microsoft.EntityFrameworkCore;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Infrastructure.Persistence.Seed;
+using Pena_e_Arte.Infrastructure.Services;
 using Pena_e_Arte.Infrastructure.Services.DataProtection;
 using Pena_e_Arte.Infrastructure.Services.Legal;
 using Pena_e_Arte.Infrastructure.Services.Pok;
@@ -82,6 +83,8 @@ try
     LaunchOfferStartupCheck.Ensure(app.Services);
     // Refuses to start with a PolicyNotice date or number that can't be meant (PRIVACY-NOTICE); no date = no notice.
     PolicyNoticeStartupCheck.Ensure(app.Services);
+    // Refuses to start with a period that would break a promise about an erased client's support requests.
+    RetentionStartupCheck.Ensure(app.Services);
 
     // RUN10: a one-off Job that moves files to private storage and exits. Before migrations and seeding on purpose.
     if (args.Length > 0 && args[0] == MoveStorageCommandLine.Verb)

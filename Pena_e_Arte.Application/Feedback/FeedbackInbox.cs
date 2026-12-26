@@ -40,5 +40,6 @@ internal static class FeedbackInbox
             r.AboutStudioOwner,
             r.AssignedToUserId,
             db.SupportConversations.Any(c => c.Id == r.SupportConversationId),
-            r.ChatReads.OrderBy(l => l.ReadAt).Select(l => l.ReadAt).ToList());
+            r.ChatReads.OrderBy(l => l.ReadAt).Select(l => l.ReadAt).ToList(),
+            r.RemovedPictureCount);
 }

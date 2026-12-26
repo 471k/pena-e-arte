@@ -139,7 +139,7 @@ public class ExportMyDataHandler(IAppDbContext db, ICurrentUser currentUser, IR2
         return requests
             .Select(r => new ClientDataExportSupportRequest(
                 SupportReference.For(r.Id), r.CreatedAt, r.RoutedTo == SupportRoute.StudioOwner ? r.StudioName : Team,
-                r.Status.ToString(), r.Body, r2.GetReadUrls(r.AttachmentUrls),
+                r.Status.ToString(), r.Body, r2.GetReadUrls(r.AttachmentUrls), RemovedPictures(r.RemovedPictureCount),
                 r.Messages.OrderBy(m => m.CreatedAt)
                     .Select(m => new ClientDataExportSupportReply(
                         m.CreatedAt, m.AuthorUserId == me ? "you" : m.AuthorRole == "admin" ? Team : "studio", m.Body))
@@ -149,6 +149,14 @@ public class ExportMyDataHandler(IAppDbContext db, ICurrentUser currentUser, IR2
     }
 
     private const string Team = "TattooOS team";
+
+    // The app says the same under the request (SupportTicketThread.tsx).
+    private static string? RemovedPictures(int count) => count switch
+    {
+        0 => null,
+        1 => "1 picture is no longer kept.",
+        _ => $"{count} pictures are no longer kept.",
+    };
 
     /// <summary>The caller's chats with the assistant (SUPPORT-ASSISTANT): by their own user id, no studio involved.</summary>
     private async Task<List<ClientDataExportAssistantChat>> ReadAssistantChatsAsync(CancellationToken ct)

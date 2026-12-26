@@ -4,6 +4,7 @@ namespace Pena_e_Arte.Contracts.Responses;
 /// <param name="SubmitterName">From the studio's own client or artist record; null when there is none any more.</param>
 /// <param name="ClientId">The sender's client record in this studio.</param>
 /// <param name="ChatReadAt">When a TattooOS admin read the chat it came from.</param>
+/// <param name="RemovedPictureCount">Pictures that came with it and are deleted by now.</param>
 public record StudioSupportRequestResponse(
     Guid Id,
     string Type,
@@ -18,7 +19,8 @@ public record StudioSupportRequestResponse(
     DateTime CreatedAt,
     DateTime? ResolvedAt,
     IReadOnlyList<DateTime> ChatReadAt,
-    IReadOnlyList<string> AttachmentUrls);
+    IReadOnlyList<string> AttachmentUrls,
+    int RemovedPictureCount);
 
 public record StudioSupportRequestPageResponse(List<StudioSupportRequestResponse> Items, int TotalCount, int Page, int PageSize);
 

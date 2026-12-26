@@ -33,7 +33,8 @@ public class GetMyFeedbackReportsHandler(IAppDbContext db, ICurrentUser user, IC
             r.Type == FeedbackType.SupportRequest
                 && r.Messages.Any(m => m.AuthorUserId != me && (r.RequesterReadAt == null || m.CreatedAt > r.RequesterReadAt)),
             r.ChatReads.OrderBy(l => l.ReadAt).Select(l => l.ReadAt).ToList(),
-            r.AttachmentUrls);
+            r.AttachmentUrls,
+            r.RemovedPictureCount);
 
     public async Task<List<MyFeedbackReportResponse>> Handle(GetMyFeedbackReportsQuery query, CancellationToken ct)
     {

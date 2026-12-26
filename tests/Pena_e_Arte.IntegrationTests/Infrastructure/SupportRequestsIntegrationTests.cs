@@ -69,9 +69,65 @@ public class SupportRequestsIntegrationTests(DatabaseFixture fixture)
         (await ExistsAsync(visitor)).Should().BeFalse();
     }
 
-    [Fact]
-    public async Task ThirtyDaysAfterTheErasure_ThePersonsRequestsAreGone_FilesIncluded_AndNothingElse()
+    // SUPPORT-REQUEST-RETENTION: 7 days for what went to a studio, 25 for what went to TattooOS.
+    [Theory]
+    [InlineData(SupportRoute.StudioOwner, 6, 0, true)]
+    [InlineData(SupportRoute.StudioOwner, 7, 0, true)]
+    [InlineData(SupportRoute.StudioOwner, 7, 1, false)]
+    [InlineData(SupportRoute.StudioOwner, 8, 0, false)]
+    [InlineData(SupportRoute.PlatformAdmin, 24, 0, true)]
+    [InlineData(SupportRoute.PlatformAdmin, 25, 0, true)]
+    [InlineData(SupportRoute.PlatformAdmin, 25, 1, false)]
+    [InlineData(SupportRoute.PlatformAdmin, 26, 0, false)]
+    public async Task AnErasedClientsRequest_GoesByWhoGotIt(SupportRoute reader, int days, int seconds, bool kept)
     {
+        Guid login = Guid.NewGuid();
+        Guid studio = Guid.NewGuid();
+        await AddClientAsync(studio, login, erasedAt: Now.UtcDateTime.AddDays(-days).AddSeconds(-seconds));
+        FeedbackReport request = await AddAsync(Request(login, "client", studio, reader: reader));
+
+        await RunJobAsync();
+
+        (await ExistsAsync(request)).Should().Be(kept);
+        (await MessagesOfAsync(request)).Should().Be(kept ? 1 : 0);
+    }
+
+    [Fact]
+    public async Task OneClientsTwoRequests_EachHasItsOwnPeriod_AndThePersonStaysUntilDay30()
+    {
+        Guid login = Guid.NewGuid();
+        Guid studio = Guid.NewGuid();
+        Client client = await AddClientAsync(studio, login, erasedAt: Now.UtcDateTime);
+        FeedbackReport toStudio = await AddAsync(Request(login, "client", studio, reader: SupportRoute.StudioOwner));
+        FeedbackReport toUs = await AddAsync(Request(login, "client", studio));
+
+        await RunJobAsync(Now.AddDays(8));
+        (await ExistsAsync(toStudio)).Should().BeFalse();
+        (await ExistsAsync(toUs)).Should().BeTrue();
+
+        await RunJobAsync(Now.AddDays(26));
+        (await ExistsAsync(toUs)).Should().BeFalse();
+        (await UserIdOfAsync(client)).Should().Be(login, "everything else waits for the grace period, which an owner can still stop");
+    }
+
+    [Fact]
+    public async Task ASettingLongerThanTheGracePeriod_DoesNotLeaveARequestBehind()
+    {
+        Guid login = Guid.NewGuid();
+        Guid studio = Guid.NewGuid();
+        Client client = await AddClientAsync(studio, login, erasedAt: Now.UtcDateTime.AddDays(-6));
+        FeedbackReport request = await AddAsync(Request(login, "client", studio));
+
+        await RunJobAsync(graceDays: 5);
+
+        (await UserIdOfAsync(client)).Should().BeNull();
+        (await ExistsAsync(request)).Should().BeFalse("after the anonymization nothing leads to it any more");
+    }
+
+    [Fact]
+    public async Task AfterTheErasure_ThePersonsRequestsGo_FilesIncluded_AndNothingElse()
+    {
+        await EmptyAsync();
         Guid login = Guid.NewGuid();
         Guid studio = Guid.NewGuid();
         Client client = await AddClientAsync(studio, login);
@@ -80,10 +136,8 @@ public class SupportRequestsIntegrationTests(DatabaseFixture fixture)
         // The same person also works somewhere: that request belongs to the work.
         FeedbackReport asArtist = await AddAsync(Request(login, "artist", studio));
         FeedbackReport someoneElses = await AddAsync(Request(Guid.NewGuid(), "client", studio, "feedback/theirs.png"));
+        FeedbackReport toStudio = await AddAsync(Request(login, "client", studio, reader: SupportRoute.StudioOwner));
         await EraseAsync(client);
-
-        await RunJobAsync(DateTimeOffset.UtcNow.AddDays(29));
-        (await ExistsAsync(open)).Should().BeTrue("the person can still change their mind");
 
         ListLogger<RetentionPurgeJob> log = new();
         await RunJobAsync(DateTimeOffset.UtcNow.AddDays(31), log);
@@ -91,13 +145,14 @@ public class SupportRequestsIntegrationTests(DatabaseFixture fixture)
         (await ExistsAsync(open)).Should().BeFalse();
         (await MessagesOfAsync(open)).Should().Be(0);
         (await ExistsAsync(withoutStudio)).Should().BeFalse();
+        (await ExistsAsync(toStudio)).Should().BeFalse();
         (await ExistsAsync(asArtist)).Should().BeTrue();
         (await ExistsAsync(someoneElses)).Should().BeTrue();
         await _storage.Received(1).DeleteAsync(Arg.Any<StorageBucket>(), "feedback/open.png", Arg.Any<CancellationToken>());
         await _storage.DidNotReceive().DeleteAsync(Arg.Any<StorageBucket>(), "feedback/theirs.png", Arg.Any<CancellationToken>());
         (await UserIdOfAsync(client)).Should().BeNull();
         log.Messages(LogLevel.Information).Should().ContainSingle(m => m.StartsWith("RetentionPurgeJob finished"))
-            .Which.Should().Contain("2 of erased clients").And.NotContain(Marker);
+            .Which.Should().Contain("1 to a studio and 2 to TattooOS of erased clients (0 deferred)").And.NotContain(Marker);
     }
 
     [Fact]
@@ -120,6 +175,116 @@ public class SupportRequestsIntegrationTests(DatabaseFixture fixture)
 
         (await ExistsAsync(request)).Should().BeFalse();
         (await UserIdOfAsync(client)).Should().BeNull();
+    }
+
+    // SUPPORT-REQUEST-RETENTION: the pictures go 12 months after the closing, the request itself stays another 12.
+    [Theory]
+    [InlineData(364, 0, true)]
+    [InlineData(365, 0, true)]
+    [InlineData(365, 1, false)]
+    [InlineData(366, 0, false)]
+    public async Task ThePicturesOfAClosedRequest_AreKeptAYear_AndTheTextStays(int days, int seconds, bool kept)
+    {
+        FeedbackReport request = Request(Guid.NewGuid(), "client", Guid.NewGuid(), "feedback/one.png");
+        request.AttachmentUrls.Add(FakeStorage.PrivateRef("feedback/two.png"));
+        await AddAsync(request, closedAt: Now.UtcDateTime.AddDays(-days).AddSeconds(-seconds));
+
+        await RunJobAsync();
+
+        FeedbackReport after = await ReadAsync(request);
+        after.Body.Should().Contain(Marker);
+        after.AttachmentUrls.Should().HaveCount(kept ? 2 : 0);
+        after.RemovedPictureCount.Should().Be(kept ? 0 : 2);
+        (await MessagesOfAsync(request)).Should().Be(1);
+        foreach (string key in new[] { "feedback/one.png", "feedback/two.png" })
+            await _storage.Received(kept ? 0 : 1).DeleteAsync(Arg.Any<StorageBucket>(), key, Arg.Any<CancellationToken>());
+
+        await RunJobAsync(Now.AddDays(2));
+        (await ReadAsync(request)).RemovedPictureCount.Should().Be(2, "a second night doesn't count them again");
+    }
+
+    [Fact]
+    public async Task ThePicturesOfAnOpenRequest_AndOfABugReport_Stay()
+    {
+        DateTime longAgo = Now.UtcDateTime.AddDays(-600);
+        FeedbackReport open = await AddAsync(Request(Guid.NewGuid(), "client", file: "feedback/open-one.png"), writtenAt: longAgo);
+        FeedbackReport bug = await AddAsync(
+            FeedbackReport.Create(Guid.NewGuid(), Guid.NewGuid(), "owner", "Ink Soul", FeedbackType.BugReport, "Bug", "Something is broken.",
+                [FakeStorage.PrivateRef("feedback/bug.png")]),
+            closedAt: longAgo);
+
+        await RunJobAsync();
+
+        (await ReadAsync(open)).AttachmentUrls.Should().ContainSingle();
+        (await ReadAsync(bug)).AttachmentUrls.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task APictureThatCantBeDeleted_IsTriedAgain_AndTheLogSaysHowMany()
+    {
+        await EmptyAsync();
+        DateTime overAYear = Now.UtcDateTime.AddDays(-366);
+        FeedbackReport stuck = Request(Guid.NewGuid(), "client", file: "feedback/fine.png");
+        stuck.AttachmentUrls.Add(FakeStorage.PrivateRef("feedback/stuck-picture.png"));
+        await AddAsync(stuck, closedAt: overAYear);
+        FeedbackReport other = await AddAsync(Request(Guid.NewGuid(), "client", file: "feedback/other.png"), closedAt: overAYear);
+        _storage.DeleteAsync(Arg.Any<StorageBucket>(), "feedback/stuck-picture.png", Arg.Any<CancellationToken>())
+            .ThrowsAsync(new HttpRequestException("The storage is down."));
+
+        ListLogger<RetentionPurgeJob> log = new();
+        await RunJobAsync(log: log);
+
+        (await ReadAsync(stuck)).AttachmentUrls.Should().HaveCount(2, "the next run needs their names");
+        (await ReadAsync(stuck)).RemovedPictureCount.Should().Be(0);
+        (await ReadAsync(other)).RemovedPictureCount.Should().Be(1);
+        log.Messages(LogLevel.Information).Should().ContainSingle(m => m.StartsWith("RetentionPurgeJob finished"))
+            .Which.Should().Contain("pictures in support requests: deleted 1 of requests closed longer than 365 days (2 deferred)").And.NotContain("feedback/");
+
+        _storage.DeleteAsync(Arg.Any<StorageBucket>(), "feedback/stuck-picture.png", Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
+        await RunJobAsync(Now.AddDays(1));
+        (await ReadAsync(stuck)).RemovedPictureCount.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task APictureAnotherRequestStillNames_StaysInTheStorage()
+    {
+        FeedbackReport old = await AddAsync(
+            Request(Guid.NewGuid(), "client", file: "feedback/shared.png"), closedAt: Now.UtcDateTime.AddDays(-366));
+        FeedbackReport open = await AddAsync(Request(Guid.NewGuid(), "client", file: "feedback/shared.png"));
+
+        await RunJobAsync();
+
+        (await ReadAsync(old)).RemovedPictureCount.Should().Be(1);
+        (await ReadAsync(open)).AttachmentUrls.Should().ContainSingle();
+        await _storage.DidNotReceive().DeleteAsync(Arg.Any<StorageBucket>(), "feedback/shared.png", Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(0, null)]
+    [InlineData(1, "1 picture is no longer kept.")]
+    [InlineData(2, "2 pictures are no longer kept.")]
+    public async Task TheExport_SaysHowManyPicturesAreGone(int pictures, string? sentence)
+    {
+        Guid login = Guid.NewGuid();
+        Guid studio = Guid.NewGuid();
+        await AddClientAsync(studio, login);
+        FeedbackReport request = Request(login, "client", studio);
+        for (int i = 0; i < pictures; i++) request.AttachmentUrls.Add(FakeStorage.PrivateRef($"feedback/{login:N}-{i}.png"));
+        await AddAsync(request, closedAt: Now.UtcDateTime.AddDays(-366));
+        await RunJobAsync();
+        ICurrentUser me = Substitute.For<ICurrentUser>();
+        me.UserId.Returns(login);
+        await using AppDbContext db = fixture.CreateDbContext(studio);
+
+        ClientDataExportResponse export = await new ExportMyDataHandler(db, me, _storage, NoOpIdentity).Handle(new ExportMyDataQuery(), default);
+
+        ClientDataExportSupportRequest exported = export.SupportRequests.Should().ContainSingle().Subject;
+        exported.RemovedPictures.Should().Be(sentence);
+        exported.PictureUrls.Should().BeEmpty();
+        // The three pages read the same number, through SQL.
+        ICurrentTenant nowhere = Substitute.For<ICurrentTenant>();
+        (await new GetMyFeedbackReportsHandler(db, me, nowhere, _storage).Handle(new GetMyFeedbackReportsQuery("SupportRequest"), default))
+            .Should().ContainSingle().Which.RemovedPictureCount.Should().Be(pictures);
     }
 
     [Fact]
@@ -209,10 +374,18 @@ public class SupportRequestsIntegrationTests(DatabaseFixture fixture)
         return report;
     }
 
-    private async Task<Client> AddClientAsync(Guid studio, Guid login)
+    private async Task<Client> AddClientAsync(Guid studio, Guid login, DateTime? erasedAt = null)
     {
         await using AppDbContext db = fixture.CreateDbContext(studio);
-        Client client = new() { StudioId = studio, UserId = login, FirstName = "Test", LastName = "Client", Email = $"{Guid.NewGuid()}@test.com" };
+        Client client = new()
+        {
+            StudioId = studio,
+            UserId = login,
+            FirstName = "Test",
+            LastName = "Client",
+            Email = $"{Guid.NewGuid()}@test.com",
+            ErasureRequestedAt = erasedAt,
+        };
         db.Clients.Add(client);
         await db.SaveChangesAsync();
         return client;
@@ -225,11 +398,24 @@ public class SupportRequestsIntegrationTests(DatabaseFixture fixture)
             .Handle(new RequestDataErasureCommand(client.Id), default);
     }
 
-    private async Task RunJobAsync(DateTimeOffset? at = null, ILogger<RetentionPurgeJob>? log = null)
+    /// <summary>The job works on the whole table, so a test that reads its counts starts without the rows of the others.</summary>
+    private async Task EmptyAsync()
+    {
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await db.FeedbackReports.ExecuteDeleteAsync();
+    }
+
+    private async Task<FeedbackReport> ReadAsync(FeedbackReport report)
+    {
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        return await db.FeedbackReports.AsNoTracking().SingleAsync(r => r.Id == report.Id);
+    }
+
+    private async Task RunJobAsync(DateTimeOffset? at = null, ILogger<RetentionPurgeJob>? log = null, int graceDays = 30)
     {
         await using AppDbContext db = fixture.CreateDbContext(Guid.NewGuid());
         RetentionOptions options = new()
-        { ConsentForms = 100_000, BodyMaps = 100_000, IntakeForms = 100_000, GracePeriodBeforeHardPurge = 30, ClosedSupportRequests = KeptDays };
+        { ConsentForms = 100_000, BodyMaps = 100_000, IntakeForms = 100_000, GracePeriodBeforeHardPurge = graceDays, ClosedSupportRequests = KeptDays };
         await new RetentionPurgeJob(db, _storage, NoOpIdentity, Options.Create(options), log ?? NullLogger<RetentionPurgeJob>.Instance,
             new TestClock(at ?? Now)).RunAsync();
     }

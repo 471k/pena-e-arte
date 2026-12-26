@@ -20,6 +20,9 @@ import {
 } from "@/shared/components/ui/alert-dialog";
 import { useRequestDataErasureMutation, useCancelDataErasureMutation } from "../clientsApi";
 
+/** With large text on a small phone a label takes two lines, as a Button's `wrapLabel` does. */
+const WRAPS = "h-auto min-h-10 whitespace-normal";
+
 interface EraseClientDataSectionProps {
   clientId: string;
   clientName: string;
@@ -82,19 +85,21 @@ export function EraseClientDataSection({
         </Card>
 
         <AlertDialog open={cancelConfirmOpen} onOpenChange={setCancelConfirmOpen}>
-          <AlertDialogContent>
+          <AlertDialogContent className="max-h-[100dvh] overflow-y-auto">
             <AlertDialogHeader>
               <AlertDialogTitle>Cancel the erasure request for {clientName}?</AlertDialogTitle>
               <AlertDialogDescription>
+                {/* TODO(marketing): the sentence about requests, here and in the question above. */}
                 Their profile, consent and intake forms, tattoo records, booking photos, messages and team
                 notes are restored, and their login (if any) is
-                re-enabled. Use this if the erasure was requested by mistake, or the client
+                re-enabled. Requests they sent from Help that are already deleted don&apos;t come back.
+                Use this if the erasure was requested by mistake, or the client
                 changed their mind during the grace period.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel disabled={isCancelling}>Keep erasure scheduled</AlertDialogCancel>
-              <AlertDialogAction onClick={handleCancelErasure} disabled={isCancelling}>
+              <AlertDialogCancel disabled={isCancelling} className={WRAPS}>Keep erasure scheduled</AlertDialogCancel>
+              <AlertDialogAction onClick={handleCancelErasure} disabled={isCancelling} className={WRAPS}>
                 {isCancelling ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -147,13 +152,14 @@ export function EraseClientDataSection({
           if (!next) setConfirmText("");
         }}
       >
-        <DialogContent>
+        {/* Taller than a small phone's window with large text, so it scrolls. */}
+        <DialogContent className="max-h-[100dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Erase {clientName}&apos;s data?</DialogTitle>
             <DialogDescription>
               Their profile, body map, consent and intake forms, tattoo records, booking photos, messages and team
-              notes are permanently deleted after a 30-day grace period, and their login (if any) is disabled immediately. This cannot be
-              undone.
+              notes are permanently deleted after a 30-day grace period, and their login (if any) is disabled immediately. Requests they
+              sent to your studio from Help are deleted after 7 days, even if you cancel later. This cannot be undone.
             </DialogDescription>
           </DialogHeader>
 
@@ -171,11 +177,12 @@ export function EraseClientDataSection({
           </div>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)} disabled={isLoading}>
+            <Button variant="outline" wrapLabel onClick={() => setOpen(false)} disabled={isLoading}>
               Cancel
             </Button>
             <Button
               variant="destructive"
+              wrapLabel
               onClick={handleConfirm}
               disabled={isLoading || confirmText !== clientName}
             >

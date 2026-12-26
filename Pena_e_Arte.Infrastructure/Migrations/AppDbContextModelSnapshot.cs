@@ -2134,6 +2134,9 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                         .HasMaxLength(254)
                         .HasColumnType("varchar(254)");
 
+                    b.Property<int>("RemovedPictureCount")
+                        .HasColumnType("int");
+
                     b.Property<DateTime?>("RequesterEmailedAt")
                         .HasColumnType("datetime(6)");
 

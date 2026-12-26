@@ -20,6 +20,7 @@ public record ClientDataExportResponse(
     List<ClientDataExportSupportRequest> SupportRequests);
 
 /// <param name="SentTo">"TattooOS team", or the studio's name.</param>
+/// <param name="RemovedPictures">"2 pictures are no longer kept." when they are deleted by now; otherwise null.</param>
 /// <param name="ChatReadAt">When a TattooOS admin read the chat with the assistant it came from.</param>
 public record ClientDataExportSupportRequest(
     string Reference,
@@ -28,6 +29,7 @@ public record ClientDataExportSupportRequest(
     string Status,
     string Text,
     List<string> PictureUrls,
+    string? RemovedPictures,
     List<ClientDataExportSupportReply> Replies,
     List<DateTime> ChatReadAt);
 

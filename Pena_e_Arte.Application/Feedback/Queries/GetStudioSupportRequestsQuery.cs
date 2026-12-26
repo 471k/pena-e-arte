@@ -70,7 +70,7 @@ public class GetStudioSupportRequestsHandler(IAppDbContext db, ICurrentTenant te
                 db.Clients.Where(c => c.UserId == r.SubmitterUserId).Select(c => (Guid?)c.Id).FirstOrDefault(),
                 r.Category.ToString(), r.CreatedAt, r.ResolvedAt,
                 r.ChatReads.OrderBy(l => l.ReadAt).Select(l => l.ReadAt).ToList(),
-                r.AttachmentUrls))
+                r.AttachmentUrls, r.RemovedPictureCount))
             .ToListAsync(ct);
 
         return new StudioSupportRequestPageResponse(

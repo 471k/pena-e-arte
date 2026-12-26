@@ -33,4 +33,4 @@ Sometimes a picture says it faster. You can add one when you write to a person, 
 ## Warnings
 
 - The covers become part of the picture on your own device, and the picture without them never leaves it. But nobody checks them for you, so look once more before you tick the box.
-- A picture from a chat with the assistant is deleted after 7 days. One you send to a person is kept as long as your request.
+- A picture from a chat with the assistant is deleted after 7 days. One you send to a person is kept for 12 months after your request is closed.

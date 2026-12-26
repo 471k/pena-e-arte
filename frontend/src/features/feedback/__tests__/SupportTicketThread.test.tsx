@@ -78,6 +78,17 @@ describe("SupportTicketThread", () => {
     expect(screen.queryByText("SR-1A2B3C4D")).not.toBeInTheDocument();
   });
 
+  it.each([
+    [undefined, null],
+    [0, null],
+    [1, "1 picture is no longer kept."],
+    [2, "2 pictures are no longer kept."],
+  ])("with %s pictures deleted by now", (removedPictureCount, sentence) => {
+    renderThread(true, { ...REPORT, ...(removedPictureCount === undefined ? {} : { removedPictureCount }) });
+    if (sentence === null) expect(screen.queryByText(/no longer kept/)).not.toBeInTheDocument();
+    else expect(screen.getByText(sentence)).toBeInTheDocument();
+  });
+
   it("renders every message once loaded", async () => {
     renderThread();
     expect(await screen.findByText("Any update?")).toBeInTheDocument();

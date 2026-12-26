@@ -16,7 +16,7 @@ export function RequestPictures({ state, disabled }: { state: RequestPicturesSta
           <img src={url} alt="" className="size-[64px] shrink-0 rounded-md border border-input bg-background object-contain" />
           <span className="min-w-0">
             Send this picture with my request
-            <span className="block text-xs text-muted-foreground">It&apos;s kept as long as the request.</span>
+            <span className="block text-xs text-muted-foreground">It&apos;s kept for 12 months after the request is closed.</span>
           </span>
         </label>
       ))}

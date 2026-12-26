@@ -138,6 +138,14 @@ Two nullable `datetime(6)` columns on `FeedbackReports` (migration `AddSupportEm
 
 `SupportReplyEmailJob` claims them with one conditional UPDATE. They say nothing about what was read.
 
+---
+
+## When a Support Request's Pictures Are Gone (SUPPORT-REQUEST-RETENTION, 2026-12-25)
+
+`FeedbackReports.RemovedPictureCount`, an `int` that starts at 0 (migration `AddRemovedPictureCount`). `RetentionPurgeJob` deletes the
+files 12 months after the request was closed, empties `AttachmentUrls` and writes here how many there were. The readers show the
+number. An empty list with 0 means that nobody ever sent a picture.
+
 ## Who Sent a Support Request, and Who Reads It (SUPPORT-ASSISTANT 17.1, 2026-12-24)
 
 Migration `ExtendSupportRequests` on `FeedbackReports`. It only adds; an existing row keeps its meaning through the defaults.
