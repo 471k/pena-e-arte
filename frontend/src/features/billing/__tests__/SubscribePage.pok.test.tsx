@@ -12,6 +12,7 @@ import uiReducer from "@/features/ui/uiSlice";
 import { billingApi } from "@/features/billing/billingApi";
 import { SubscribePage } from "@/features/billing/components/SubscribePage";
 import type { OwnerPlanResponse, SubscriptionResponse } from "@/features/billing/billing.types";
+import { formatBillingDate } from "@/features/billing/utils/formatBillingDate";
 
 // W1 S2: SubscribePage when Billing:Provider = Pok. Prices come from the POK plan rows in the studio's own currency,
 // founding plans never show, and paying sends the owner to the confirmUrl the server returned.
@@ -187,14 +188,15 @@ describe("SubscribePage in Pok mode", () => {
 
   // The server refuses a checkout until such a plan has ended (CreatePokSubscriptionCheckoutCommand, point 3).
   it("a card plan that's set to end: when it ends, no cash words, no plans and no Continue", async () => {
+    const currentPeriodEnd = "2027-01-20T11:00:00Z";
     withSub({
       status: "Active", planId: "plan-solo", pokSubscriptionState: "cancelling", pokBilled: true, cancelAtPeriodEnd: true,
-      currentPeriodEnd: "2027-01-20T11:00:00Z",
+      currentPeriodEnd,
     });
     renderPage();
 
     expect(await screen.findByTestId("pok-plan-ending")).toHaveTextContent(
-      "Your plan ends on 20 Jan 2027; then your studio moves to the Free plan. You keep everything until then. "
+      `Your plan ends on ${formatBillingDate(currentPeriodEnd)}; then your studio moves to the Free plan. You keep everything until then. `
       + "A card plan that's set to end can't be restarted before it ends: after that date, choose a plan again here.");
     expect(document.body).not.toHaveTextContent(/cash/i);
     expect(screen.queryByRole("button", { name: /solo/i })).not.toBeInTheDocument();
