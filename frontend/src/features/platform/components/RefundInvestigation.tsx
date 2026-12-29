@@ -149,9 +149,14 @@ export function RefundsCard() {
     <Card>
       <CardHeader className="pb-2">
         <CardTitle className="text-sm font-medium">Refunds</CardTitle>
-        <p className="text-xs text-muted-foreground" data-testid="refunds-to-pay-summary">
-          {refundsToPaySummary(stats?.refundsOwedCount, stats?.refundsOwedOldestDays)}
-        </p>
+        {/* No line until the numbers are there: "Nothing to pay" must never mean "not loaded" */}
+        <div className="min-h-4">
+          {stats && (
+            <p className="text-xs text-muted-foreground" data-testid="refunds-to-pay-summary">
+              {refundsToPaySummary(stats.refundsOwedCount, stats.refundsOwedOldestDays)}
+            </p>
+          )}
+        </div>
       </CardHeader>
       <CardContent className="space-y-2">
         <Tabs value={tab} onValueChange={(value) => setTab(value as RefundTab | "Failed")}>
