@@ -36,6 +36,8 @@ import { CancelSubscriptionReview } from "./CancelSubscriptionReview";
 import { ExtendTrialReview } from "./ExtendTrialReview";
 import { TRIAL_EXTENDABLE, knownPlan, paymentAction, planOf } from "./subscriptionKnowledge";
 import { unpaidCashLine } from "./unpaidCashLine";
+// A plan's days are Tirana's, where the platform is run and the jobs count them, whatever zone the admin is in.
+import { formatTiraneDay as fmt } from "@/features/platform/invoicesToIssue";
 import type { PlatformSubscriptionResponse } from "@/features/platform/platform.types";
 import { BILLED_BY_LABELS, POK_STATE_LABELS, describeResync } from "./pokSubscriptionLabels";
 
@@ -51,12 +53,6 @@ const STATUS_CLASSES: Record<string, string> = {
   NoSubscription: "bg-muted text-muted-foreground",
   Suspended:      "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300",
 };
-
-function fmt(date: string): string {
-  return new Date(date).toLocaleDateString("en-GB", {
-    day: "numeric", month: "short", year: "numeric",
-  });
-}
 
 function daysPastDue(pastDueSince?: string | null): number | null {
   if (!pastDueSince) return null;
