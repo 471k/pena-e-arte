@@ -54,6 +54,16 @@ describe("RefundsCard (W1 S4b)", () => {
     expect(await screen.findByTestId("refunds-to-pay-summary")).toHaveTextContent("1 to pay, oldest 35 days.");
   });
 
+  it("doesn't say \"Nothing to pay\" while the numbers load, or when they can't be loaded", async () => {
+    let answered = false;
+    server.use(http.get(`${API}/platform/stats`, () => { answered = true; return new HttpResponse(null, { status: 500 }); }));
+    renderCard();
+    expect(screen.queryByText("Nothing to pay.")).not.toBeInTheDocument();
+    await waitFor(() => expect(answered).toBe(true));
+    expect(await screen.findByText("Ink Soul")).toBeInTheDocument();
+    expect(screen.queryByText("Nothing to pay.")).not.toBeInTheDocument();
+  });
+
   it("To pay: the studio, the amount, and the due date, marked overdue once past it", async () => {
     renderCard();
     expect(await screen.findByRole("link", { name: "Ink Soul" })).toHaveAttribute("href", "/platform/studios/s-1");

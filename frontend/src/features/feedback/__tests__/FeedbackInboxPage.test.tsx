@@ -12,6 +12,7 @@ import authReducer from "@/features/auth/authSlice";
 import { feedbackApi } from "@/features/feedback/feedbackApi";
 import { FeedbackInboxPage } from "@/features/feedback/components/FeedbackInboxPage";
 import type { FeedbackReportResponse } from "@/features/feedback/feedback.types";
+import { formatDay } from "@/features/feedback/requestLabels";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
@@ -298,7 +299,7 @@ describe("FeedbackInboxPage", () => {
       list({ ...REPORTS[1], id: "3a2b3c4d-0000-4000-8000-000000000000", source: "Guest", guestEmail: "visitor@example.com", studioName: "TattooOS", submitterRole: "visitor" });
       renderPage();
       const card = await open(user, /cannot export clients/i);
-      expect(card.getByText(/^visitor · 20 Jun 2026 · SR-3A2B3C4D$/)).toBeInTheDocument();
+      expect(card.getByText(`visitor · ${formatDay(REPORTS[1].createdAt)} · SR-3A2B3C4D`)).toBeInTheDocument();
       await user.click(card.getByRole("button", { name: "Resolved" }));
       expect(await screen.findByText(/^SR-3A2B3C4D is now Resolved\.$/)).toBeInTheDocument();
     });

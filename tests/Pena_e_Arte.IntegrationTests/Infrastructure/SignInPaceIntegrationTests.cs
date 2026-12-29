@@ -15,7 +15,10 @@ using StackExchange.Redis;
 namespace Pena_e_Arte.IntegrationTests.Infrastructure;
 
 /// <summary>Wrong passwords slow the next try down and never lock an account: the real scripts on a real Redis, under the
-/// real identity service.</summary>
+/// real identity service.
+/// <para>The nightly clock sweep skips the tests that need Redis's answers (Clock=RealOnly, see clock-sweep.yml): with a
+/// faked clock in the test host the Redis client gives up on commands that were answered, and signing in then goes on
+/// without the pace, as it should. The others hold with or without Redis and stay in the sweep.</para></summary>
 [Collection("Database")]
 public class SignInPaceIntegrationTests(DatabaseFixture fixture, RedisFixture redis) : IClassFixture<RedisFixture>
 {
@@ -88,6 +91,7 @@ public class SignInPaceIntegrationTests(DatabaseFixture fixture, RedisFixture re
     // ── the count ───────────────────────────────────────────────────────────────────────────────────────────────
 
     [Fact]
+    [Trait("Clock", "RealOnly")] // see the class
     public async Task EveryTryFromTheFifthOn_IsFollowedByTheWaitTheRulesSay()
     {
         RedisSignInPace pace = Pace();
@@ -105,6 +109,7 @@ public class SignInPaceIntegrationTests(DatabaseFixture fixture, RedisFixture re
     }
 
     [Fact]
+    [Trait("Clock", "RealOnly")] // see the class
     public async Task ATryDuringTheWait_IsRefused_NotCounted_AndDoesNotLengthenIt()
     {
         RedisSignInPace pace = Pace();
@@ -124,6 +129,7 @@ public class SignInPaceIntegrationTests(DatabaseFixture fixture, RedisFixture re
     }
 
     [Fact]
+    [Trait("Clock", "RealOnly")] // see the class
     public async Task AnotherNetwork_IsNotHeldUp_UntilTheThirtiethTryFromEverywhere()
     {
         RedisSignInPace pace = Pace();
@@ -141,6 +147,7 @@ public class SignInPaceIntegrationTests(DatabaseFixture fixture, RedisFixture re
     }
 
     [Fact]
+    [Trait("Clock", "RealOnly")] // see the class
     public async Task TheCounts_AreKeptForADay_AndClearedTogether()
     {
         RedisSignInPace pace = Pace();
@@ -168,6 +175,7 @@ public class SignInPaceIntegrationTests(DatabaseFixture fixture, RedisFixture re
     // ── signing in ──────────────────────────────────────────────────────────────────────────────────────────────
 
     [Fact]
+    [Trait("Clock", "RealOnly")] // see the class
     public async Task AnAccountAndAnEmailNobodyHas_GetTheSameAnswers()
     {
         (IdentityService sut, _) = await IdentityAsync();
@@ -185,6 +193,7 @@ public class SignInPaceIntegrationTests(DatabaseFixture fixture, RedisFixture re
     }
 
     [Fact]
+    [Trait("Clock", "RealOnly")] // see the class
     public async Task WhileAWaitRuns_NotEvenTheRightPasswordIsLookedAt_AndAfterItTheCountStartsAgain()
     {
         (IdentityService sut, _) = await IdentityAsync();
@@ -214,6 +223,7 @@ public class SignInPaceIntegrationTests(DatabaseFixture fixture, RedisFixture re
     }
 
     [Fact]
+    [Trait("Clock", "RealOnly")] // see the class
     public async Task TwentyWrongTriesAtOnce_ReachTheHasherFiveTimesAtMost()
     {
         string email = NewEmail();
@@ -247,6 +257,7 @@ public class SignInPaceIntegrationTests(DatabaseFixture fixture, RedisFixture re
     }
 
     [Fact]
+    [Trait("Clock", "RealOnly")] // see the class
     public async Task ChangingThePasswordOrTheEmail_AsksForThePasswordAtTheSamePace()
     {
         (IdentityService sut, _) = await IdentityAsync();
@@ -289,6 +300,7 @@ public class SignInPaceIntegrationTests(DatabaseFixture fixture, RedisFixture re
     }
 
     [Fact]
+    [Trait("Clock", "RealOnly")] // see the class
     public async Task ALongWait_IsLoggedWithTheAccountsId_AndNeverTheEmail()
     {
         (IdentityService sut, _) = await IdentityAsync();
@@ -323,6 +335,7 @@ public class SignInPaceIntegrationTests(DatabaseFixture fixture, RedisFixture re
     // ── account emails ──────────────────────────────────────────────────────────────────────────────────────────
 
     [Fact]
+    [Trait("Clock", "RealOnly")] // see the class
     public async Task OneKindOfEmail_GoesToOneAddressOnceAMinute_AndFiveTimesAnHour()
     {
         RedisAuthMailPace pace = MailPace();

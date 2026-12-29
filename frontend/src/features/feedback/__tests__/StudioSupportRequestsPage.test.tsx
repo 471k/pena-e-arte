@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import authReducer from "@/features/auth/authSlice";
 import { feedbackApi } from "../feedbackApi";
 import type { StudioSupportRequest } from "../feedback.types";
+import { formatDay } from "../requestLabels";
 import { StudioSupportRequestsPage } from "../components/StudioSupportRequestsPage";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
@@ -21,9 +22,10 @@ const FROM_CLIENT: StudioSupportRequest = {
   status: "Open", studioName: "Ink Soul", submitterRole: "client", submitterName: "Test Client", clientId: "c1", category: "Studio",
   createdAt: "2026-12-20T10:00:00Z", resolvedAt: null, chatReadAt: [],
 };
+const CHAT_READ_AT = "2026-12-22T09:00:00Z";
 const FROM_ARTIST: StudioSupportRequest = {
   ...FROM_CLIENT, id: "9f8e7d6c-0000-0000-0000-000000000000", title: "Holiday in January", body: "Can I block a week?", status: "Resolved",
-  submitterRole: "artist", submitterName: null, clientId: null, category: "Other", chatReadAt: ["2026-12-22T09:00:00Z"],
+  submitterRole: "artist", submitterName: null, clientId: null, category: "Other", chatReadAt: [CHAT_READ_AT],
 };
 
 let asked: string[] = [];
@@ -66,7 +68,9 @@ const open = async (user: ReturnType<typeof userEvent.setup>, name: RegExp) => {
 describe("StudioSupportRequestsPage", () => {
   it("lists who wrote what, and opens the conversation with the sender's profile", async () => {
     const user = renderPage();
-    expect(await screen.findByText(/^Test Client \(client\) · A booking or the studio · 20 Dec 2026 · SR-1A2B3C4D$/)).toBeInTheDocument();
+    // The day it was sent, in the reader's own zone (the rule in formatInStudioTimezone.ts).
+    const sent = formatDay(FROM_CLIENT.createdAt);
+    expect(await screen.findByText(`Test Client (client) · A booking or the studio · ${sent} · SR-1A2B3C4D`)).toBeInTheDocument();
     expect(screen.getByText(/^Someone who is no longer in your studio \(artist\)/)).toBeInTheDocument();
 
     const card = await open(user, /my booking disappeared/i);
@@ -103,7 +107,7 @@ describe("StudioSupportRequestsPage", () => {
   it("shows the day a TattooOS admin read the chat", async () => {
     const user = renderPage();
     const card = await open(user, /holiday in january/i);
-    expect(card.getByText("A TattooOS admin read this chat on 22 Dec 2026.")).toBeInTheDocument();
+    expect(card.getByText(`A TattooOS admin read this chat on ${formatDay(CHAT_READ_AT)}.`)).toBeInTheDocument();
     expect(card.queryByRole("link")).not.toBeInTheDocument();
   });
 

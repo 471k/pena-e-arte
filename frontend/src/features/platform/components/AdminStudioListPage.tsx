@@ -38,6 +38,7 @@ import { CancelSubscriptionReview } from "./CancelSubscriptionReview";
 import { ExtendTrialReview } from "./ExtendTrialReview";
 import { TRIAL_EXTENDABLE, knowSubscriptionStatus, paymentAction, planOf, type SubscriptionKnowledge } from "./subscriptionKnowledge";
 import { readSearchHandoff } from "@/features/search/quickSearchHandoff";
+import { formatTiraneDay } from "@/features/platform/invoicesToIssue";
 
 // ── Status display config ──────────────────────────────────────────────────────
 
@@ -82,6 +83,7 @@ const QUICK_VIEWS: ReadonlyArray<{ status: (typeof ALL_FILTER_STATUSES)[number];
   { status: "Suspended",   label: "Suspended" },
 ];
 
+/** When something happened, in the reader's zone. A plan's days are Tirana's instead: formatTiraneDay. */
 function fmt(date: string) {
   return new Date(date).toLocaleDateString("en-GB", {
     day: "numeric", month: "short", year: "numeric",
@@ -183,24 +185,24 @@ function StudioRow({ studio, plans, listSearch, onOpen, knowledge, subsChecking,
 
   const periodText = (() => {
     if (subStatus === "Active" && periodEnd && !isSuspended && studio.cancelAtPeriodEnd) {
-      return `Cancels: ${fmt(periodEnd)}`;
+      return `Cancels: ${formatTiraneDay(periodEnd)}`;
     }
     if (subStatus === "Active" && periodEnd && !isSuspended) {
-      return `${studio.billedBy === "Cash" ? "Paid until" : "Renews"}: ${fmt(periodEnd)}`;
+      return `${studio.billedBy === "Cash" ? "Paid until" : "Renews"}: ${formatTiraneDay(periodEnd)}`;
     }
     if (subStatus === "GracePeriod" && periodEnd) {
-      return `Grace ends: ${fmt(periodEnd)}`;
+      return `Grace ends: ${formatTiraneDay(periodEnd)}`;
     }
     if (subStatus === "PastDue" && periodEnd) {
-      return `Overdue since: ${fmt(periodEnd)}`;
+      return `Overdue since: ${formatTiraneDay(periodEnd)}`;
     }
     if (subStatus === "Cancelled") {
-      return `Cancelled — ended ${periodEnd ? fmt(periodEnd) : ""}`.trim();
+      return `Cancelled — ended ${periodEnd ? formatTiraneDay(periodEnd) : ""}`.trim();
     }
     // Trial dates only for trial-relevant states
     const isTrialState = subKnown && (subStatus === "Trialing" || subStatus === "NoSubscription");
     if (isTrialState && trialDate) {
-      return trialExpired ? `Trial expired: ${fmt(trialDate)}` : `Trial ends: ${fmt(trialDate)}`;
+      return trialExpired ? `Trial expired: ${formatTiraneDay(trialDate)}` : `Trial ends: ${formatTiraneDay(trialDate)}`;
     }
     return null;
   })();
