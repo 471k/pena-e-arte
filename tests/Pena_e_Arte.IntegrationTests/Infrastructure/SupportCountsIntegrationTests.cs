@@ -19,7 +19,10 @@ using StackExchange.Redis;
 namespace Pena_e_Arte.IntegrationTests.Infrastructure;
 
 /// <summary>SUPPORT-ASSISTANT 15.5: what an answer costs is limited even when a hundred questions come at once, and chats go
-/// after seven days. On MySQL and Redis, because the promise is theirs.</summary>
+/// after seven days. On MySQL and Redis, because the promise is theirs.
+/// <para>Only the visitors' counts are in Redis. The nightly clock sweep skips those tests (Clock=RealOnly, see
+/// clock-sweep.yml): with a faked clock in the test host the Redis client gives up on commands that were
+/// answered.</para></summary>
 [Collection("Database")]
 public class SupportCountsIntegrationTests(DatabaseFixture fixture, RedisFixture redis) : IClassFixture<RedisFixture>, IAsyncLifetime
 {
@@ -32,6 +35,11 @@ public class SupportCountsIntegrationTests(DatabaseFixture fixture, RedisFixture
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
         await db.SupportQuotaUsages.ExecuteDeleteAsync();
         await db.SupportDailyStats.ExecuteDeleteAsync();
+    }
+
+    /// <summary>For the tests of visitors' counts only: the others never read Redis and must not depend on it.</summary>
+    private async Task EmptyRedisAsync()
+    {
         // One key at a time: the connection isn't in admin mode, so it may not empty the database.
         await foreach (RedisKey key in redis.Connection.GetServers()[0].KeysAsync())
             await redis.Connection.GetDatabase().KeyDeleteAsync(key);
@@ -163,8 +171,10 @@ public class SupportCountsIntegrationTests(DatabaseFixture fixture, RedisFixture
     }
 
     [Fact]
+    [Trait("Clock", "RealOnly")] // see the class
     public async Task Visitors_AreCountedBySession_ByAddress_AndAllTogether_EachDay()
     {
+        await EmptyRedisAsync();
         SupportSettings settings = Settings(session: 2, ip: 3, guests: 4);
         (await FullAsync("a", "1")).Should().BeFalse();
         (await FullAsync("a", "1")).Should().BeFalse();
@@ -181,8 +191,10 @@ public class SupportCountsIntegrationTests(DatabaseFixture fixture, RedisFixture
     }
 
     [Fact]
+    [Trait("Clock", "RealOnly")] // see the class
     public async Task AHundredVisitorsAtOnce_ShareTheLastPlace_AndAFailedCallGivesItBack()
     {
+        await EmptyRedisAsync();
         SupportSettings settings = Settings(session: 1000, ip: 1000, guests: 1);
 
         SupportQuotaPlace[] places = await Task.WhenAll(Enumerable.Range(0, 100).Select(i => TakeAsync(Visitor($"s{i}", "9"), settings)));
@@ -193,8 +205,10 @@ public class SupportCountsIntegrationTests(DatabaseFixture fixture, RedisFixture
     }
 
     [Fact]
+    [Trait("Clock", "RealOnly")] // see the class
     public async Task AVisitorsKeys_HoldNoAddressAndNoToken_AndEndByThemselves()
     {
+        await EmptyRedisAsync();
         await TakeAsync(Visitor("my-secret-token", "203.0.113.7"), Settings());
 
         List<RedisKey> keys = redis.Connection.GetServers()[0].Keys(pattern: "support:guest:*").ToList();

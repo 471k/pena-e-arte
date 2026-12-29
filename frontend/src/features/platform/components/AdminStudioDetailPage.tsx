@@ -48,6 +48,7 @@ import { RecentRefundsList } from "./RefundInvestigation";
 import { TRIAL_EXTENDABLE, knowSubscriptionStatus, paymentAction, planOf } from "./subscriptionKnowledge";
 import { describeLoadError } from "./describeLoadError";
 import { unpaidCashLine } from "./unpaidCashLine";
+import { formatTiraneDay } from "@/features/platform/invoicesToIssue";
 
 const STATUS_CLASSES: Record<string, string> = {
   Active:         "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300",
@@ -72,6 +73,7 @@ const STATUS_LABELS: Record<string, string> = {
 };
 const CANCELLABLE      = new Set(["Active", "PastDue", "Trialing", "GracePeriod"]);
 
+/** When something happened, in the reader's zone. A plan's days are Tirana's instead: formatTiraneDay. */
 function fmt(date: string | Date) {
   return new Date(date).toLocaleDateString("en-GB", {
     day: "numeric", month: "short", year: "numeric",
@@ -327,7 +329,7 @@ export function AdminStudioDetailPage() {
                     {showsRenews && (
                       <div>
                         <span className="text-muted-foreground">{sub!.billedBy === "Cash" ? "Paid until" : "Renews"}</span>
-                        <p>{fmt(sub!.currentPeriodEnd)}</p>
+                        <p>{formatTiraneDay(sub!.currentPeriodEnd)}</p>
                       </div>
                     )}
                     {unpaidLine && (
@@ -341,7 +343,7 @@ export function AdminStudioDetailPage() {
                       <div>
                         <span className="text-muted-foreground">Trial expiry</span>
                         <p className="flex items-center gap-1.5 flex-wrap">
-                          {fmt(trialDate)}
+                          {formatTiraneDay(trialDate)}
                           {trialExpired && (
                             <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300">
                               Expired

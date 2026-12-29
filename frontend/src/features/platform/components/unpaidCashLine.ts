@@ -1,14 +1,12 @@
+import { formatTiraneDay as fmt } from "@/features/platform/invoicesToIssue";
 import type { PlatformSubscriptionResponse } from "@/features/platform/platform.types";
 
 type UnpaidFields = Pick<PlatformSubscriptionResponse, "cashUnpaidSince" | "cashMovesToFreeOn">;
 
-function fmt(date: string): string {
-  return new Date(date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-}
-
 /**
  * A plan paid in cash or by bank transfer whose month is over with no payment recorded (CASH-PLANS), as the Subscriptions
  * list and the studio's page say it. null when nothing is unpaid. An excluded plan never moves, so it has no second date.
+ * The days are Tirana's, as the server counts them (UnpaidCashPlan) and the admin's alert names them.
  */
 export function unpaidCashLine(sub: UnpaidFields): string | null {
   if (!sub.cashUnpaidSince) return null;
