@@ -101,7 +101,8 @@ describe("StudioSupportRequestsPage", () => {
     const card = await open(user, /my booking disappeared/i);
     await user.click(card.getByRole("button", { name: "Resolved" }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledOnce());
-    expect(card.getByRole("button", { name: "Resolved" })).toBeEnabled();
+    // The message comes before the render that unlocks the button.
+    await waitFor(() => expect(card.getByRole("button", { name: "Resolved" })).toBeEnabled());
   });
 
   it("shows the day a TattooOS admin read the chat", async () => {
