@@ -268,7 +268,7 @@ function StudioRow({ studio, plans, listSearch, onOpen, knowledge, subsChecking,
 
             {/* 1. Extend trial */}
             {!anyExpanded && canExtendTrial && (
-              <Button size="sm" variant="outline" className="h-7 text-xs gap-1"
+              <Button size="sm" variant="outline" wrapLabel className="min-h-7 py-1 text-xs gap-1"
                 onClick={() => setExtending(true)}>
                 <Clock className="h-3.5 w-3.5" />
                 {trialExpired ? "Grant Extension (+7 days)" : "Extend Trial (+7 days)"}
@@ -280,7 +280,7 @@ function StudioRow({ studio, plans, listSearch, onOpen, knowledge, subsChecking,
               <Button
                 size="sm"
                 variant={badgeStatus === "Cancelled" || subStatus === "Active" || subStatus === "Trialing" ? "outline" : "default"}
-                className="h-7 text-xs gap-1"
+                wrapLabel className="min-h-7 py-1 text-xs gap-1"
                 onClick={() => setActivating(true)}
                 aria-label={payment === "Record payment" ? `Record payment for ${studio.name}` : `Activate subscription for ${studio.name}`}
               >
@@ -328,7 +328,7 @@ function StudioRow({ studio, plans, listSearch, onOpen, knowledge, subsChecking,
             {!anyExpanded && canCancel && (
               <Button
                 size="sm" variant="outline"
-                className="h-7 text-xs gap-1 text-destructive-text border-destructive/40 hover:bg-destructive/10 hover:text-destructive-text"
+                wrapLabel className="min-h-7 py-1 text-xs gap-1 text-destructive-text border-destructive/40 hover:bg-destructive/10 hover:text-destructive-text"
                 onClick={() => setConfirming(true)}>
                 <XCircle className="h-3.5 w-3.5" />
                 Cancel Subscription
@@ -534,7 +534,7 @@ function AdminStudioList({ initialSearch }: { initialSearch: string }) {
           value={statusFilter}
           onChange={(e) => setFilterParam("status", e.target.value)}
           aria-label="Filter by status"
-          className="h-8 rounded-md border border-input bg-background px-2 text-xs"
+          className="h-8 max-w-full rounded-md border border-input bg-background px-2 text-xs"
         >
           <option value="all">All statuses</option>
           {ALL_FILTER_STATUSES.map((s) => (
@@ -545,7 +545,7 @@ function AdminStudioList({ initialSearch }: { initialSearch: string }) {
           value={planFilter}
           onChange={(e) => setFilterParam("plan", e.target.value)}
           aria-label="Filter by plan"
-          className="h-8 rounded-md border border-input bg-background px-2 text-xs"
+          className="h-8 max-w-full rounded-md border border-input bg-background px-2 text-xs"
         >
           <option value="all">All plans</option>
           {plans.map((p) => (
@@ -642,9 +642,9 @@ function AdminStudioList({ initialSearch }: { initialSearch: string }) {
         </div>
 
         {!isLoading && !listError && totalPages > 1 && (
-          <div className="flex items-center justify-between pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-4">
             <Button
-              size="sm" variant="outline" className="h-7 text-xs gap-1"
+              size="sm" variant="outline" wrapLabel className="min-h-7 py-1 text-xs gap-1"
               disabled={page === 1}
               onClick={() => setPage(page - 1)}
             >
@@ -655,7 +655,7 @@ function AdminStudioList({ initialSearch }: { initialSearch: string }) {
               Page {page} of {totalPages}
             </span>
             <Button
-              size="sm" variant="outline" className="h-7 text-xs gap-1"
+              size="sm" variant="outline" wrapLabel className="min-h-7 py-1 text-xs gap-1"
               disabled={page === totalPages}
               onClick={() => setPage(page + 1)}
             >

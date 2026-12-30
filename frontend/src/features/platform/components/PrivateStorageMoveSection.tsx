@@ -63,7 +63,7 @@ function MoveStep({ step, title, description, onMoved }: MoveStepProps) {
   return (
     <li className="space-y-2">
       <div className="flex items-start justify-between gap-3 flex-wrap">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-[min(8rem,100%)] flex-1">
           <p className="text-sm font-medium">{title}</p>
           <p className="text-xs text-muted-foreground mt-0.5">{description}</p>
         </div>

@@ -12,6 +12,7 @@ const OWN: ReadonlyArray<[string, RegExp]> = [
   ["/src/features/public/components/DiscoverPage.tsx", /<header\b/g],
   ["/src/features/clients/components/ClientDetailPage.tsx", /<header className=\{HEADER\}/g],
   ["/src/features/billing/components/SubscribePage.tsx", /<header className=\{HEADER\}/g],
+  ["/src/features/platform/components/SubscriptionOversightPage.tsx", /<header\b/g],
 ];
 
 /** The headers of a file that have no container above them, as "file: header". Above = in the same returned element. */

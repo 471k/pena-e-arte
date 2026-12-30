@@ -39,7 +39,8 @@ function BackfillStep({ step, title, description, running, onRun, children }: St
   return (
     <li className="space-y-2">
       <div className="flex items-start justify-between gap-3 flex-wrap">
-        <div className="min-w-0 flex-1">
+        {/* A width of its own, so that the button goes below the words instead of over them at large text. */}
+        <div className="min-w-[min(8rem,100%)] flex-1">
           <p className="text-sm font-medium">
             <span className="text-muted-foreground">Step {step} · </span>
             {title}

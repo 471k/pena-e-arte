@@ -147,7 +147,7 @@ test("the admin's list: the Unpaid chip shows exactly the unpaid plans, at 1440 
   }
 });
 
-// Not the whole page: its search field, sort list and older buttons already ran past the edge at this size.
+// The whole page is admin-narrow.spec.ts's part.
 test("the admin's list at 320px and 200% text: what an unpaid plan adds stays inside the window", async ({ page }) => {
   await signInAsAdmin(page, true);
   await page.setViewportSize({ width: 320, height: 800 });
