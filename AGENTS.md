@@ -27,6 +27,7 @@ splits, automated notifications.
 | Database / EF Core | `docs/claude/database.md` |
 | Architecture patterns | `docs/claude/architecture.md` |
 | Coding conventions | `docs/claude/conventions.md` |
+| Anything with POK or subscription billing | `docs/claude/pok-shared-merchant.md` |
 
 ---
 
@@ -126,6 +127,25 @@ Infra         Docker · K3s · Traefik · GitHub Actions
    affects (`frontend/src/features/help/tours/*.ts`). A feature is not done until
    Help describes it correctly. See `docs/claude/architecture.md`'s "In-App Help
    Menu" section for why these three surfaces exist and must stay aligned.
+
+---
+
+## Shared POK Merchant: Coordinate With Vetaura
+
+TattooOS and Vetaura, another product of the same owner, bill through one POK merchant account. They must stay
+independent: own API key, own plans, own events, own deployments. Before and after any work on POK, subscription
+billing, reconciliation, webhooks, merchant configuration or payment infrastructure:
+
+1. Read `docs/claude/pok-shared-merchant.md` and Vetaura's latest verification and launch-review documents. Where they
+   are kept is in the private `claude-shared/handoffs/pok-cross-product-sync.md`. They are read-only.
+2. Check the current branch, the working tree and the state of PR #791 yourself. A recorded result, whoever wrote it,
+   says nothing about today's code or what is deployed.
+3. Look for overlapping work first, so nothing is built twice or against each other.
+4. Store and process only events of our own plans. Never change, archive or delete another product's plan, and never
+   change the shared retry policy for it. Client payments to studios (Flow A) aren't part of this.
+5. Record what changed, how it was checked, what is open and what it means for the other product in
+   `docs/claude/pok-shared-merchant.md`. No key and no full POK id, anywhere.
+6. Provisioning plans, real payments, merging and deploying each need the owner's go.
 
 ---
 

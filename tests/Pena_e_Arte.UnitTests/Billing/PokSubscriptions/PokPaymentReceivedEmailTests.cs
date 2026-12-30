@@ -144,16 +144,39 @@ public class PokPaymentReceivedEmailTests
         Sent().Should().ContainSingle().Which.Body.Should().Contain("On 11 December 2026").And.Contain("renews on 11 January 2027");
     }
 
-    [Fact]
-    public async Task A_POK_plan_we_do_not_know_is_confirmed_without_a_plan_name()
+    [Theory]
+    [InlineData("pokplan-vetaura")]
+    [InlineData("")]
+    [InlineData("POKPLAN-SOLO-EUR-M")]
+    public async Task An_event_without_an_owned_plan_is_skipped_even_for_a_current_subscription(string pokPlanId)
     {
         _bed.SeedBilled();
-        _bed.PokSays(Info("active"));
-        await Charge(pokPlanId: "pokplan-unknown");
+        _bed.PokSays(Info("active", cycles: 2, periodEnd: UtcNow.AddDays(40)));
+        await Charge(pokPlanId: pokPlanId);
 
-        (string _, string subject, string body) = Sent().Should().ContainSingle().Subject;
-        subject.Should().Be("Payment received: 22.00 EUR for TattooOS");
-        body.Should().Contain("for your TattooOS plan.");
+        Sent().Should().BeEmpty();
+        (await _bed.Db.SubscriptionInvoicePayments.CountAsync()).Should().Be(0);
+        (await _bed.Db.SubscriptionRevenueEvents.CountAsync()).Should().Be(0);
+        (await _bed.Db.Subscriptions.SingleAsync()).CurrentPeriodEnd.Should().Be(UtcNow.AddDays(10));
+        PokSubscriptionEvent stored = await _bed.Db.PokSubscriptionEvents.SingleAsync();
+        stored.ProcessedAt.Should().Be(UtcNow);
+        stored.ProcessingAttempts.Should().Be(0);
+        stored.LastError.Should().BeNull();
+        await _bed.Pok.DidNotReceiveWithAnyArgs().GetSubscriptionAsync(default!, default!, default);
+    }
+
+    [Fact]
+    public async Task An_archived_owned_plan_can_still_send_a_renewal_confirmation()
+    {
+        _bed.SeedBilled();
+        PokSubscriptionPlan archived = await _bed.Db.PokSubscriptionPlans.SingleAsync(p => p.Id == _bed.SoloEurMonthly.Id);
+        archived.IsActive = false;
+        await _bed.Db.SaveChangesAsync();
+        _bed.PokSays(Info("active", cycles: 2));
+        await Charge();
+
+        Sent().Should().ContainSingle();
+        (await _bed.Db.SubscriptionInvoicePayments.CountAsync()).Should().Be(1);
     }
 
     [Fact]

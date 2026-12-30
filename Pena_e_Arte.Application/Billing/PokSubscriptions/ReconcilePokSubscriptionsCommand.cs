@@ -11,12 +11,13 @@ using Pena_e_Arte.Domain.Interfaces;
 
 namespace Pena_e_Arte.Application.Billing.PokSubscriptions;
 
-/// <summary>What one reconciliation run did (the summary log line, and the tests).</summary>
+/// <summary>What one reconciliation run did (the summary log line, and the tests). <c>EventsUnowned</c>: listed events of
+/// plans that aren't ours (another product on the same POK merchant), skipped and never stored.</summary>
 public sealed record PokReconciliationSummary(
-    int Merchants, int EventsFetched, int EventsNew, int EventsEnqueued, int PageCapsHit,
+    int Merchants, int EventsFetched, int EventsUnowned, int EventsNew, int EventsEnqueued, int PageCapsHit,
     int StaleChecked, int StaleChanged, int StaleUnknownToPok, int StaleFailed)
 {
-    public static readonly PokReconciliationSummary NothingToDo = new(0, 0, 0, 0, 0, 0, 0, 0, 0);
+    public static readonly PokReconciliationSummary NothingToDo = new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 }
 
 /// <summary>
@@ -25,7 +26,7 @@ public sealed record PokReconciliationSummary(
 /// <list type="number">
 /// <item><b>Catch-up:</b> for every merchant that still has a subscription row, plus the active one (R16), reads POK's
 /// event list for the last 72 hours (at most <see cref="MaxPages"/> pages of <see cref="PageSize"/>), stores each event
-/// not yet stored and enqueues it. The unique EventId index makes the overlap with webhooks harmless. Listed events
+/// for a plan owned by TattooOS under that merchant (including inactive plans) not yet stored and enqueues it. The unique EventId index makes the overlap with webhooks harmless. Listed events
 /// come from POK's API with our key (no signature applies); they are stored in the webhook's envelope shape, marked
 /// <c>"source":"event-list"</c>. Stored events still unprocessed after 10 minutes are enqueued again (fewer than
 /// <see cref="MaxReenqueueAttempts"/> attempts, so a broken event doesn't loop forever).</item>
@@ -79,14 +80,16 @@ public class ReconcilePokSubscriptionsHandler(
             return PokReconciliationSummary.NothingToDo;
         }
 
-        int fetched = 0, inserted = 0, capsHit = 0;
+        int fetched = 0, unowned = 0, inserted = 0, capsHit = 0;
         List<Guid> toEnqueue = [];
         foreach (string merchant in merchants)
         {
             try
             {
-                (int merchantFetched, List<Guid> merchantNew, bool capped) = await CatchUpAsync(merchant, now.AddHours(-LookbackHours), now, ct);
+                (int merchantFetched, int merchantUnowned, List<Guid> merchantNew, bool capped) =
+                    await CatchUpAsync(merchant, now.AddHours(-LookbackHours), now, ct);
                 fetched += merchantFetched;
+                unowned += merchantUnowned;
                 inserted += merchantNew.Count;
                 toEnqueue.AddRange(merchantNew);
                 if (capped) capsHit++;
@@ -118,20 +121,20 @@ public class ReconcilePokSubscriptionsHandler(
 
         (int checkedCount, int changed, int unknown, int failed) = await StaleCheckAsync(now, ct);
 
-        PokReconciliationSummary summary = new(merchants.Count, fetched, inserted, toEnqueue.Count, capsHit,
+        PokReconciliationSummary summary = new(merchants.Count, fetched, unowned, inserted, toEnqueue.Count, capsHit,
             checkedCount, changed, unknown, failed);
         logger.LogInformation(
-            "POK reconciliation: {Merchants} merchant(s); events fetched {Fetched}, new {New}, enqueued {Enqueued}; " +
+            "POK reconciliation: {Merchants} merchant(s); events fetched {Fetched}, of plans that aren't ours {Unowned}, new {New}, enqueued {Enqueued}; " +
             "stale rows checked {StaleChecked}, changed {StaleChanged}, unknown to POK {StaleUnknown}, failed {StaleFailed}",
-            summary.Merchants, summary.EventsFetched, summary.EventsNew, summary.EventsEnqueued,
+            summary.Merchants, summary.EventsFetched, summary.EventsUnowned, summary.EventsNew, summary.EventsEnqueued,
             summary.StaleChecked, summary.StaleChanged, summary.StaleUnknownToPok, summary.StaleFailed);
         return summary;
     }
 
-    private async Task<(int Fetched, List<Guid> New, bool Capped)> CatchUpAsync(
+    private async Task<(int Fetched, int Unowned, List<Guid> New, bool Capped)> CatchUpAsync(
         string merchant, DateTime since, DateTime now, CancellationToken ct)
     {
-        int fetched = 0;
+        int fetched = 0, unowned = 0;
         List<Guid> stored = [];
         int pageCount = 1;
         int page = 1;
@@ -140,21 +143,36 @@ public class ReconcilePokSubscriptionsHandler(
             PokSubscriptionEventPage result = await pok.ListEventsAsync(merchant, since, page, PageSize, ct);
             pageCount = Math.Max(result.PageCount, 1);
             fetched += result.Events.Count;
-            stored.AddRange(await StoreNewAsync(result.Events, now, ct));
+            (List<Guid> pageStored, int pageUnowned) = await StoreNewAsync(merchant, result.Events, now, ct);
+            stored.AddRange(pageStored);
+            unowned += pageUnowned;
         }
 
         bool capped = pageCount > MaxPages;
         if (capped)
             logger.LogWarning("POK reconciliation: merchant {MerchantPrefix} has {PageCount} pages of events in {Hours} h; read only the first {MaxPages}",
                 PokIds.Prefix(merchant), pageCount, LookbackHours, MaxPages);
-        return (fetched, stored, capped);
+        return (fetched, unowned, stored, capped);
     }
 
-    private async Task<List<Guid>> StoreNewAsync(IReadOnlyList<PokSubscriptionEventRecord> events, DateTime now, CancellationToken ct)
+    private async Task<(List<Guid> Stored, int Unowned)> StoreNewAsync(
+        string merchant, IReadOnlyList<PokSubscriptionEventRecord> events, DateTime now, CancellationToken ct)
     {
         List<PokSubscriptionEventRecord> usable = events.Where(IsStorable).ToList();
         if (usable.Count == 0)
-            return [];
+            return ([], 0);
+
+        // A merchant-wide feed can also contain another product's events. Use the local plan catalogue,
+        // including archived rows: existing subscriptions on archived plans still renew.
+        List<PokSubscriptionPlan> candidates = await db.PokSubscriptionPlans.AsNoTracking()
+            .Where(p => p.PokMerchantId == merchant).ToListAsync(ct);
+        HashSet<string> ownedPlanIds = candidates
+            .Where(p => string.Equals(p.PokMerchantId, merchant, StringComparison.Ordinal))
+            .Select(p => p.PokPlanId).ToHashSet(StringComparer.Ordinal);
+        // Counted, and named once per run in the summary line (a line per page or event would drown the real warnings).
+        int unowned = usable.RemoveAll(e => string.IsNullOrEmpty(e.PokPlanId) || !ownedPlanIds.Contains(e.PokPlanId));
+        if (usable.Count == 0)
+            return ([], unowned);
 
         List<string> ids = usable.Select(e => e.EventId).ToList();
         HashSet<string> known = (await db.PokSubscriptionEvents.AsNoTracking()
@@ -189,7 +207,7 @@ public class ReconcilePokSubscriptionsHandler(
             }
         }
 
-        return stored;
+        return (stored, unowned);
     }
 
     /// <summary>The webhook receiver's own limits (column sizes): anything else is not a usable event.</summary>
