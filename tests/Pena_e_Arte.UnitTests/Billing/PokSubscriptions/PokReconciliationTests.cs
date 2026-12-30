@@ -78,12 +78,33 @@ public class PokReconciliationTests
         PokReconciliationSummary summary = await Reconcile().Handle(new ReconcilePokSubscriptionsCommand(), default);
 
         summary.EventsFetched.Should().Be(6);
+        summary.EventsUnowned.Should().Be(4);
         summary.EventsNew.Should().Be(2);
         summary.EventsEnqueued.Should().Be(2);
         List<PokSubscriptionEvent> stored = await _bed.Db.PokSubscriptionEvents.ToListAsync();
         stored.Select(e => e.EventId).Should().BeEquivalentTo(new[] { "evt-owned", "evt-archived" });
         foreach (PokSubscriptionEvent row in stored)
             _bed.Jobs.Received(1).EnqueuePokSubscriptionEvent(row.Id);
+    }
+
+    [Fact]
+    public async Task Another_products_events_are_counted_once_per_run_across_pages_and_leave_no_trace()
+    {
+        _bed.SeedBilled();
+        const string otherPlan = "pokplan-other-product";
+        _bed.Pok.ListEventsAsync(Merchant, Arg.Any<DateTime>(), 1, ReconcilePokSubscriptionsHandler.PageSize, Arg.Any<CancellationToken>())
+            .Returns(new PokSubscriptionEventPage(
+                [Listed("evt-foreign-1") with { PokPlanId = otherPlan }, Listed("evt-foreign-2") with { PokPlanId = otherPlan }], 2));
+        _bed.Pok.ListEventsAsync(Merchant, Arg.Any<DateTime>(), 2, ReconcilePokSubscriptionsHandler.PageSize, Arg.Any<CancellationToken>())
+            .Returns(new PokSubscriptionEventPage([Listed("evt-foreign-3") with { PokPlanId = otherPlan }, Listed("evt-ours")], 2));
+
+        PokReconciliationSummary summary = await Reconcile().Handle(new ReconcilePokSubscriptionsCommand(), default);
+
+        summary.EventsFetched.Should().Be(4);
+        summary.EventsUnowned.Should().Be(3);
+        summary.EventsNew.Should().Be(1);
+        (await _bed.Db.PokSubscriptionEvents.SingleAsync()).EventId.Should().Be("evt-ours");
+        _bed.Jobs.ReceivedWithAnyArgs(1).EnqueuePokSubscriptionEvent(default);
     }
 
     [Fact]

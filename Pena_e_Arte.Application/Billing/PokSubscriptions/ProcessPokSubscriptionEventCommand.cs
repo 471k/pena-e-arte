@@ -87,7 +87,8 @@ public class ProcessPokSubscriptionEventHandler(
             stored.ProcessedAt = clock.GetUtcNow().UtcDateTime;
             stored.LastError = null;
             await db.SaveChangesAsync(ct);
-            logger.LogInformation("POK event skipped: unowned plan");
+            logger.LogInformation("POK event {EventType} {PokEventPrefix} skipped: its plan isn't one of ours",
+                stored.EventType, PokIds.Prefix(stored.EventId));
             return;
         }
 
