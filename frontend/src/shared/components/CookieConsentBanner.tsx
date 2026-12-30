@@ -4,6 +4,7 @@ import { saveAdChoice, useAdChoice, type AdChoice } from "@/shared/ads/adConsent
 import { adPixelId } from "@/shared/ads/adPixelId";
 import { closeCookieSettings, useCookieSettingsOpener } from "@/shared/ads/cookieSettings";
 import { Button } from "@/shared/components/ui/button";
+import { useCanScroll } from "@/shared/hooks/useCanScroll";
 import { usePublishedHeight } from "@/shared/hooks/usePublishedHeight";
 import { acceptCookieNotice, COOKIE_BAR_HEIGHT_VAR, COOKIE_NOTICE_KEY } from "@/shared/utils/cookieNotice";
 
@@ -29,6 +30,8 @@ export function CookieConsentBanner(): ReactElement {
 function EssentialCookieNotice(): ReactElement | null {
   const [visible, setVisible] = useState(() => !hasConsented());
   const barRef = useRef<HTMLDivElement>(null);
+  const textRef = useRef<HTMLDivElement>(null);
+  const canScroll: boolean = useCanScroll(textRef);
 
   // OWNER-DASHBOARD 2.9: while the bar shows it publishes its height as --cookie-bar-h on <html>, and each signed-in
   // layout's content area pads its bottom by it (MAIN_CONTENT_ID), so the end of every page scrolls clear of the bar.
@@ -52,11 +55,19 @@ function EssentialCookieNotice(): ReactElement | null {
       // signed-in shell After Hours' (OWNER-DASHBOARD D3). main.tsx renders it beside the router, outside every page's
       // theme wrapper, so it can't inherit one.
       data-cookie-banner=""
-      className="fixed bottom-0 inset-x-0 z-50 border-t bg-background/95 backdrop-blur px-4 py-3
+      // Never more than half the window (COOKIE-NOTICE-200: it was 82% of a small phone with text at 200%). Then the words
+      // scroll in their own box, and the button stays outside it, always in view. In a very low window (a phone on its side)
+      // half isn't enough for two lines and the button, 6.5rem, so there it takes those.
+      className="fixed bottom-0 inset-x-0 z-50 max-h-[max(50dvh,calc(6.5rem+1px))] border-t bg-background/95 backdrop-blur px-4 py-3
                  flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
     >
-      <div className="flex items-start gap-2 max-w-2xl">
-        <Cookie className="h-4 w-4 shrink-0 mt-0.5 text-muted-foreground" />
+      <div
+        ref={textRef}
+        {...(canScroll ? { tabIndex: 0, role: "group", "aria-label": "About cookies" } : {})}
+        className="flex min-h-0 max-h-[calc(max(50dvh,6.5rem+1px)-1.5rem-1px)] items-start gap-2 max-w-2xl overflow-y-auto rounded-sm focus:outline-hidden
+                   focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      >
+        <Cookie className="h-4 w-4 shrink-0 mt-0.5 text-muted-foreground max-[359px]:hidden" />
         <p className="text-xs text-muted-foreground">
           We use essential cookies to keep you signed in and remember your preferences.
           By continuing to use TattooOS, you agree to this. See our{" "}
