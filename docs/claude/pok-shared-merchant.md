@@ -40,17 +40,13 @@ So a subscription that Vetaura creates on POK's **staging** business reaches no 
 
 | Date | What | Result |
 |---|---|---|
-| 26 Dec 2026 | #791 opened: ownership filter in the catch-up, guard before processing for rows stored earlier, tests, Help | draft, CI green on `52e016ae` |
+| 26 Dec 2026 | #791 opened: ownership filter in the catch-up, guard before processing for rows stored earlier, tests, Help | CI green on `52e016ae` |
 | 30 Dec 2026 | #791 reviewed against main (`2e96a2f5`) and brought up to date | No overlap with later work, no conflict. Plan rows are only ever added, so an archived, founding or launch-offer plan stays ours and its renewals keep working. Added: the skipped events as one number in the run's summary line, a test over two pages, this file and the rule |
+| 30 Dec 2026 | Run against POK's **staging** business with the real client and the 44 real events of early December (8 plans), reads only, in a throwaway database. One of our plans was left out of the catalogue, so its events stood for the other product | 10 of its 10 events only counted, none stored. 34 of our 34 stored, 13 of them of two archived plans. A second run stored nothing. A row of the left-out plan, stored as before the fix, was marked done with no call to POK, no notification and no change to the studio. One of our charges was processed and recorded once. Plans and retry policy the same before and after |
 
 **Open**
 
-1. The merge. It deploys to production by itself, so it needs the owner's go.
-2. The run against POK's staging business with real events. It needs TattooOS's own staging key, which only the owner can
-   load. Steps: a database of its own, TattooOS's existing staging plans recorded except one, a synthetic subscription on
-   a recorded plan and one on the plan left out, then the catch-up. Expected: the first is stored and processed, the
-   second only counted, and the plans and the retry policy are the same before and after. "Provision" isn't run for it:
-   that would write the shared retry policy.
+- After the deploy: a row here with the commit and what production's summary line says ("of plans that aren't ours").
 
 Add a row to the table whenever something here changes: what, the commit, how it was checked, what it means for the
 other product.
