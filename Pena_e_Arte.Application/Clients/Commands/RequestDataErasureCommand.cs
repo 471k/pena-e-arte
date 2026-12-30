@@ -243,6 +243,8 @@ public class RequestDataErasureValidator : AbstractValidator<RequestDataErasureC
 /// ever erase their own data (IDOR-proof: there is no id from the request to tamper with).
 /// Audited with the same action as the owner command; AuditLogBehavior records actor role
 /// "client", which distinguishes a self-service erasure from an owner/support-initiated one.
+/// <para>A client who belongs to no studio has no Client row. Their account goes at once, and the audit entry names the
+/// account instead (<see cref="AccountWithoutStudioErasure"/>).</para>
 /// </summary>
 public record RequestMyDataErasureCommand() : IRequest<Unit>, IAuditableCommand
 {
@@ -250,12 +252,15 @@ public record RequestMyDataErasureCommand() : IRequest<Unit>, IAuditableCommand
     // AuditTargetId after the handler completes.
     public Guid ResolvedClientId { get; set; }
 
+    // Set by the handler instead of the client when there was none: the account that is gone.
+    public Guid? DeletedUserId { get; set; }
+
     // Set by the handler after ClientDataErasure.ExecuteAsync completes (§5.4).
     public int AffectedClientCount { get; set; }
 
     public string AuditAction => AuditActions.ClientDataErasureRequested;
-    public string AuditTargetType => AuditTargetTypes.Client;
-    public Guid AuditTargetId => ResolvedClientId;
+    public string AuditTargetType => DeletedUserId is null ? AuditTargetTypes.Client : AuditTargetTypes.User;
+    public Guid AuditTargetId => DeletedUserId ?? ResolvedClientId;
 }
 
 public class RequestMyDataErasureHandler(
@@ -266,12 +271,27 @@ public class RequestMyDataErasureHandler(
     public async Task<Unit> Handle(RequestMyDataErasureCommand command, CancellationToken ct)
     {
         // Resolve the caller's OWN client record — never an id from the request.
-        Client client = await db.Clients
-            .FirstOrDefaultAsync(c => c.UserId == currentUser.UserId, ct)
-            ?? throw new NotFoundException(nameof(Client), currentUser.UserId);
+        Client? client = await db.Clients.FirstOrDefaultAsync(c => c.UserId == currentUser.UserId, ct);
+        if (client is null && await IsOnlyAClientAsync(ct))
+        {
+            if (await AccountWithoutStudioErasure.TryExecuteAsync(db, identity, r2, logger, currentUser.UserId, ct))
+            {
+                command.DeletedUserId = currentUser.UserId;
+                return Unit.Value;
+            }
+            // A client somewhere after all: at a studio they aren't signed in to, or one they booked at just now.
+            client = await db.FindAnyClientRecordForUserAsync(currentUser.UserId, ct);
+        }
+        if (client is null) throw new NotFoundException(nameof(Client), currentUser.UserId);
 
         command.ResolvedClientId = client.Id;
         command.AffectedClientCount = await ClientDataErasure.ExecuteAsync(db, identity, r2, logger, client, ct);
         return Unit.Value;
     }
+
+    /// <summary>The account as it is now, not only as the token has it: somebody who has just registered a studio still
+    /// holds a client's token for a few minutes, and an owner's account never goes this way.</summary>
+    private async Task<bool> IsOnlyAClientAsync(CancellationToken ct) =>
+        currentUser.Role == "client" && !currentUser.IsImpersonating
+        && await identity.GetUserRolesAsync(currentUser.UserId, ct) is ["client"];
 }

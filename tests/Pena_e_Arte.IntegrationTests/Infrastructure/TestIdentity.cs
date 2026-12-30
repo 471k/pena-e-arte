@@ -31,9 +31,10 @@ public static class TestIdentity
         TimeProvider? time = null,
         ILogger<IdentityService>? logger = null,
         IJobScheduler? jobs = null,
+        Pena_e_Arte.Infrastructure.Persistence.AppDbContext? db = null,
         ISessionRevocationStore? revocations = null,
         ISignInPace? signInPace = null) =>
-        new(users, config, fixture.CreateDbContext(Guid.Empty), device ?? new FakeRequestSession(),
+        new(users, config, db ?? fixture.CreateDbContext(Guid.Empty), device ?? new FakeRequestSession(),
             time ?? TimeProvider.System, logger ?? NullLogger<IdentityService>.Instance,
             jobs ?? NSubstitute.Substitute.For<IJobScheduler>(),
             revocations ?? NSubstitute.Substitute.For<ISessionRevocationStore>(),

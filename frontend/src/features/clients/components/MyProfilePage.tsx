@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Loader2, MapPin, Pencil, User } from "lucide-react";
 import { toast } from "sonner";
+import { useAppSelector } from "@/app/hooks";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent } from "@/shared/components/ui/card";
 import { Skeleton } from "@/shared/components/ui/skeleton";
@@ -43,6 +44,7 @@ export function MyProfilePage() {
   // transient failure, so retrying can never succeed. Same pattern as MyEarningsPage /
   // ConsentFormDetailPage.
   const isNoStudioYet = isError && !!error && "status" in error && error.status === 404;
+  const isClient = useAppSelector((s) => s.auth.role === "client");
 
   const [bodyMapMode,  setBodyMapMode]  = useState<"view" | "edit">("view");
   const [bodyMapDraft, setBodyMapDraft] = useState<string[]>([]);
@@ -97,6 +99,8 @@ export function MyProfilePage() {
             </Button>
           </div>
         )}
+        {/* Chats, requests and booking drafts are theirs without a studio too. An owner's or an artist's account isn't deleted here. */}
+        {isNoStudioYet && isClient && <DeleteAccountSection withoutStudio />}
 
         {isError && !isNoStudioYet && (
           <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">

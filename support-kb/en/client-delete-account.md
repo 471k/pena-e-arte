@@ -21,6 +21,10 @@ Permanently delete your account and personal data (profile, body map, consent an
 2. In the "Delete my account" section, click "Delete my account".
 3. Read the warning, type DELETE to confirm, and click "Delete my account" in the dialog.
 
+## Tips
+
+- If you haven't joined a studio yet, the button is on your Profile page itself. Your account and everything in it are then deleted right away, without the 30 days. If you left a studio before, your account closes right away and that studio's records about you are deleted after 30 days.
+
 ## Warnings
 
 - You're signed out immediately, land on Discover, and can't log back in. Your data is then permanently deleted after a 30-day grace period, after which it's unrecoverable. It cannot be undone.

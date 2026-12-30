@@ -145,6 +145,19 @@ describe("MyProfilePage", () => {
     expect(await screen.findByText(/haven't joined a studio yet/i)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /browse studios/i })).toHaveAttribute("href", "/discover");
     expect(screen.queryByText("Failed to load profile.")).not.toBeInTheDocument();
+    // EXPORT-WITHOUT-STUDIO: the account can be exported and deleted all the same.
+    expect(screen.getByRole("button", { name: /export my data/i })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /^delete my account$/i })).toBeEnabled();
+    expect(screen.getByText(/deleted right away/)).toBeInTheDocument();
+  });
+
+  it("doesn't offer to delete anything while the profile can't be loaded for another reason", async () => {
+    server.use(
+      http.get("http://localhost/api/v1/clients/me", () => HttpResponse.json({ message: "Down" }, { status: 500 })),
+    );
+    renderPage();
+    expect(await screen.findByText("Failed to load profile.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /delete my account/i })).not.toBeInTheDocument();
   });
 
   it("Profile tab shows contact info and a read-only body map", async () => {
@@ -376,6 +389,16 @@ function renderPageWithSession(role: string) {
   );
   return store;
 }
+
+// An owner or an artist who is nobody's client gets the same 404, and their account is much more than a client's.
+it.each(["owner", "artist"])("MyProfilePage never offers to delete the account of an %s without a client record", async (role) => {
+  server.use(
+    http.get("http://localhost/api/v1/clients/me", () => HttpResponse.json({ message: "Client not found" }, { status: 404 })),
+  );
+  renderPageWithSession(role);
+  expect(await screen.findByText(/haven't joined a studio yet/i)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /delete my account|export my data/i })).not.toBeInTheDocument();
+});
 
 describe("MyProfilePage — the header name follows a saved name edit", () => {
   async function saveNewFirstName(name: string) {

@@ -24,6 +24,7 @@ Download a copy of your data — profile and body map, appointments with your bo
 ## Tips
 
 - This includes every studio you're a client at, not just the one you're currently viewing.
+- If you haven't joined a studio yet, the "Export my data" button is on your Profile page itself. The file then has your email address, your chats with the assistant and your support requests.
 - You can export as many times as you like — it never affects your account or data.
 - Notes the studio's team wrote about you aren't in the file. Ask the studio for them.
 - The links to your files in the export open for 15 minutes after the download. To get new links, export your data again.

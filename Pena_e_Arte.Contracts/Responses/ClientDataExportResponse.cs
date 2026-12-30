@@ -8,16 +8,21 @@ namespace Pena_e_Arte.Contracts.Responses;
 /// </summary>
 /// <param name="Note">Said in the file itself, because it is read long after the page that made it: the links in it stop
 /// opening after 15 minutes (RUN10).</param>
+/// <param name="Account">The login itself, also for someone who belongs to no studio yet.</param>
 /// <param name="AssistantChats">The person's own chats with the assistant that haven't been deleted yet (they go after 7
 /// days). They belong to no studio, so they stand beside the studios.</param>
 /// <param name="AssistantPictures">The pictures they added in the Help window that haven't been deleted yet (the same 7 days).</param>
 /// <param name="SupportRequests">The person's own support requests, whoever answers them.</param>
 public record ClientDataExportResponse(
     string Note,
+    ClientDataExportAccount Account,
     List<ClientDataExportStudioSection> Studios,
     List<ClientDataExportAssistantChat> AssistantChats,
     List<ClientDataExportAssistantPicture> AssistantPictures,
     List<ClientDataExportSupportRequest> SupportRequests);
+
+/// <param name="Email">The address the person signs in with.</param>
+public record ClientDataExportAccount(string? Email);
 
 /// <param name="SentTo">"TattooOS team", or the studio's name.</param>
 /// <param name="RemovedPictures">"2 pictures are no longer kept." when they are deleted by now; otherwise null.</param>
