@@ -43,6 +43,32 @@ describe("CookieConsentBanner", () => {
     expect(localStorage.getItem("cookie-consent")).toBe("accepted");
   });
 
+  // COOKIE-NOTICE-200. Heights are the browser's part (e2e/cookie-notice-height.spec.ts); here: when the words are a tab stop.
+  it("the words are a tab stop only while they scroll, before the link and the button", async () => {
+    const user = userEvent.setup();
+    const scrollHeight = vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(500);
+    const clientHeight = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(140);
+    try {
+      render(<CookieConsentBanner />);
+      await user.tab();
+      expect(screen.getByRole("group", { name: "About cookies" })).toHaveFocus();
+      await user.tab();
+      expect(screen.getByRole("link", { name: /privacy policy/i })).toHaveFocus();
+      await user.tab();
+      expect(screen.getByRole("button", { name: /got it/i })).toHaveFocus();
+
+      cleanup();
+      clientHeight.mockReturnValue(500);
+      render(<CookieConsentBanner />);
+      expect(screen.queryByRole("group")).not.toBeInTheDocument();
+      await user.tab();
+      expect(screen.getByRole("link", { name: /privacy policy/i })).toHaveFocus();
+    } finally {
+      scrollHeight.mockRestore();
+      clientHeight.mockRestore();
+    }
+  });
+
   it("tells the help window at once, which waits for a yes before a visitor may chat (SUPPORT-ASSISTANT 16.2)", async () => {
     const heard = vi.fn();
     window.addEventListener(COOKIE_NOTICE_ACCEPTED_EVENT, heard);
