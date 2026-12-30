@@ -82,11 +82,22 @@ for (const path of ["/", "/pricing", "/discover", "/s/tinta-alma", "/book?studio
   });
 }
 
-// With ordinary text nothing changes: the heights measured on 01ddf01d, before the change.
-for (const { width, height, expected } of [{ width: 390, height: 844, expected: 121 }, { width: 1280, height: 800, expected: 61 }]) {
+// With ordinary text nothing changes. How often the words wrap differs from machine to machine (121px on Windows, 137px on
+// GitHub's Linux at 390px), so no height is written down here: the notice is measured as it is, and once more in the same
+// moment without the two limits, which is how it stood before.
+for (const { width, height } of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) {
   test(`unchanged at ${width}px with ordinary text`, async ({ page }) => {
     await open(page, "/", { width, height }, false);
-    expect(Math.round((await notice(page).boundingBox())!.height)).toBe(expected);
+    const { now, before } = await notice(page).evaluate((bar) => {
+      const words: HTMLElement = bar.querySelector("p")!.parentElement!;
+      const limited: number = bar.getBoundingClientRect().height;
+      for (const box of [bar, words]) {
+        box.style.maxHeight = "none";
+        box.style.overflow = "visible";
+      }
+      return { now: limited, before: bar.getBoundingClientRect().height };
+    });
+    expect(now).toBe(before);
     await expect(notice(page).getByRole("group")).toHaveCount(0);
     await expect(notice(page).locator("svg")).toBeVisible();
   });
