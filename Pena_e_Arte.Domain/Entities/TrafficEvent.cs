@@ -43,6 +43,9 @@ public class TrafficEvent
     public string? Os { get; private set; }
     public DateTime CreatedAt { get; private set; } = DateTime.UtcNow;
 
+    /// <summary>The person deleted their account: the visit still counts, and nothing says whose it was.</summary>
+    public void ForgetUser() => UserId = null;
+
     public static TrafficEvent Create(
         Guid visitorId, Guid? userId, string? role, Guid? studioId, string path,
         string? countryCode, string? country, string? regionCode, string? region, string? city,
