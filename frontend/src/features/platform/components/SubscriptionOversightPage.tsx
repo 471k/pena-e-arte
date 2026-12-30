@@ -277,7 +277,7 @@ function SubscriptionRow({ sub, checking, onRecheck }: SubscriptionRowProps) {
               <Button
                 size="sm"
                 variant="outline"
-                className="h-7 text-xs gap-1"
+                wrapLabel className="min-h-7 py-1 text-xs gap-1"
                 onClick={() => setExtending(true)}
                 aria-label={trialExpired
                   ? `Grant extension for ${sub.studioName}`
@@ -291,7 +291,7 @@ function SubscriptionRow({ sub, checking, onRecheck }: SubscriptionRowProps) {
               <Button
                 size="sm"
                 variant={effectiveStatus === "Cancelled" || sub.status === "Active" || sub.status === "Trialing" ? "outline" : "default"}
-                className="h-7 text-xs gap-1"
+                wrapLabel className="min-h-7 py-1 text-xs gap-1"
                 onClick={() => setActivating(true)}
                 aria-label={payment === "Record payment" ? `Record payment for ${sub.studioName}` : `Activate subscription for ${sub.studioName}`}
               >
@@ -303,7 +303,7 @@ function SubscriptionRow({ sub, checking, onRecheck }: SubscriptionRowProps) {
               <Button
                 size="sm"
                 variant="outline"
-                className="h-7 text-xs gap-1 text-destructive-text border-destructive/40
+                wrapLabel className="min-h-7 py-1 text-xs gap-1 text-destructive-text border-destructive/40
                            hover:bg-destructive/10 hover:text-destructive-text"
                 onClick={() => setConfirming(true)}
                 aria-label={`Cancel subscription for ${sub.studioName}`}
@@ -316,7 +316,7 @@ function SubscriptionRow({ sub, checking, onRecheck }: SubscriptionRowProps) {
               <Button
                 size="sm"
                 variant="outline"
-                className="h-7 text-xs gap-1"
+                wrapLabel className="min-h-7 py-1 text-xs gap-1"
                 disabled={resyncing}
                 onClick={() => void handleResyncPok()}
                 aria-label={`Re-sync ${sub.studioName} with POK`}
@@ -329,7 +329,8 @@ function SubscriptionRow({ sub, checking, onRecheck }: SubscriptionRowProps) {
               <Button
                 size="sm"
                 variant="outline"
-                className="h-auto min-h-7 whitespace-normal text-xs gap-1"
+                wrapLabel
+                className="min-h-7 py-1 text-xs gap-1"
                 disabled={settingExclusion}
                 onClick={handleToggleDunningExclusion}
                 aria-describedby={unpaidLine ? `exclusion-${sub.studioId}` : undefined}
@@ -474,8 +475,10 @@ export function SubscriptionOversightPage() {
   const pageSubs   = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   return (
-    <div className="min-h-page bg-background">
-      <header className="flex items-center gap-2 px-6 py-3 border-b bg-background sticky short-viewport:relative top-[var(--shell-top,0px)] z-10">
+    <div className="@container min-h-page bg-background">
+      {/* Under 15rem (large text on a phone) the title and the count take two rows, and the header lets go of the top. */}
+      <header className="flex flex-wrap items-center gap-2 px-6 py-3 border-b bg-background sticky short-viewport:relative top-[var(--shell-top,0px)] z-10
+                         @max-[15rem]:relative @max-[15rem]:top-0">
         <Receipt className="h-5 w-5" />
         <span className="font-semibold tracking-tight">Subscriptions</span>
         {subscriptions && (
@@ -490,7 +493,8 @@ export function SubscriptionOversightPage() {
       <main className="max-w-5xl mx-auto px-4 py-6 space-y-3">
         {/* ── Search + sort toolbar ────────────────────────────────────── */}
         <div className="flex gap-2 flex-wrap mb-3">
-          <div className="relative flex-1 min-w-48">
+          {/* 12rem wide, or the whole row where 12rem is wider than the window (text at 200% on a phone). */}
+          <div className="relative flex-1 min-w-[min(12rem,100%)]">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5
                                text-muted-foreground pointer-events-none" />
             <Input
@@ -504,7 +508,7 @@ export function SubscriptionOversightPage() {
           <select
             value={sortKey}
             onChange={(e) => setSortKey(e.target.value as SortKey)}
-            className="h-8 rounded-md border border-input bg-background px-2 text-xs"
+            className="h-8 max-w-full rounded-md border border-input bg-background px-2 text-xs"
             aria-label="Sort subscriptions"
           >
             <option value="trialEnd">Trial end (soonest first)</option>
@@ -589,9 +593,9 @@ export function SubscriptionOversightPage() {
         </ActionReceiptArea>
 
         {!isLoading && !isError && totalPages > 1 && (
-          <div className="flex items-center justify-between pt-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
             <Button
-              size="sm" variant="outline" className="h-7 text-xs gap-1"
+              size="sm" variant="outline" wrapLabel className="min-h-7 py-1 text-xs gap-1"
               disabled={page === 1}
               onClick={() => setPage(page - 1)}
             >
@@ -602,7 +606,7 @@ export function SubscriptionOversightPage() {
               Page {page} of {totalPages}
             </span>
             <Button
-              size="sm" variant="outline" className="h-7 text-xs gap-1"
+              size="sm" variant="outline" wrapLabel className="min-h-7 py-1 text-xs gap-1"
               disabled={page === totalPages}
               onClick={() => setPage(page + 1)}
             >

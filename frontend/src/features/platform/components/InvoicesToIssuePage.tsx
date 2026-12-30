@@ -303,7 +303,7 @@ export function InvoicesToIssuePage() {
         {!isLoading && !isError && data && (data.items.length === 0 ? (
           <p className="text-center text-xs text-muted-foreground py-12">{INVOICES_EMPTY}</p>
         ) : (
-          <div className="overflow-x-auto rounded-md border">
+          <div className="relative overflow-x-auto rounded-md border">
             <table className="w-full text-xs">
               <thead>
                 <tr className="border-b bg-muted/40 text-left text-muted-foreground">
