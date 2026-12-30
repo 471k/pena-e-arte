@@ -11,6 +11,7 @@ import authReducer from "@/features/auth/authSlice";
 import { clientsApi } from "@/features/clients/clientsApi";
 import { DeleteAccountSection } from "@/features/clients/components/DeleteAccountSection";
 import { downloadAuthenticatedFile } from "@/shared/utils/downloadAuthenticatedFile";
+import { toast } from "sonner";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/shared/utils/downloadAuthenticatedFile", () => ({
@@ -33,7 +34,7 @@ afterEach(() => {
 });
 afterAll(() => server.close());
 
-function renderSection() {
+function renderSection(withoutStudio = false) {
   const store = configureStore({
     reducer: { auth: authReducer, [clientsApi.reducerPath]: clientsApi.reducer },
     middleware: (getDefault) => getDefault().concat(clientsApi.middleware),
@@ -45,7 +46,7 @@ function renderSection() {
   render(
     <Provider store={store}>
       <MemoryRouter>
-        <DeleteAccountSection />
+        <DeleteAccountSection withoutStudio={withoutStudio} />
       </MemoryRouter>
     </Provider>,
   );
@@ -68,6 +69,46 @@ describe("DeleteAccountSection", () => {
 
     await user.click(confirmButton);
     await waitFor(() => expect(eraseCalled).toBe(true));
+  });
+
+  // EXPORT-WITHOUT-STUDIO: no studio could take it back, so nothing waits thirty days, and the page mustn't say it does.
+  describe("for someone who belongs to no studio", () => {
+    const RIGHT_AWAY = "Your account and everything in it are deleted right away. This cannot be undone. "
+      + "If you left a studio before, your account closes right away and that studio's records about you are deleted after 30 days.";
+
+    async function confirm(user: ReturnType<typeof userEvent.setup>) {
+      await user.click(screen.getByRole("button", { name: /^delete my account$/i }));
+      const dialog = await screen.findByRole("dialog");
+      expect(dialog).toHaveTextContent(RIGHT_AWAY);
+      expect(within(dialog).getByRole("button", { name: /exporting a copy of your data/i })).toBeInTheDocument();
+      await user.type(within(dialog).getByLabelText(/type .* to confirm/i), "DELETE");
+      await user.keyboard("{Tab}{Tab}{Enter}"); // Cancel, then Delete
+      return dialog;
+    }
+
+    it("says that everything goes right away, and keeps the thirty days for who left a studio", async () => {
+      const user = userEvent.setup();
+      renderSection(true);
+      expect(screen.getByText(RIGHT_AWAY)).toBeInTheDocument();
+
+      await confirm(user);
+
+      await waitFor(() => expect(eraseCalled).toBe(true));
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Your account is deleted."));
+      expect(document.body).not.toHaveTextContent(/scheduled|grace/);
+    });
+
+    it("shows the server's sentence when not everything could be deleted, and keeps the question open", async () => {
+      const sentence = "We couldn't delete everything just now. Try again in a few minutes.";
+      server.use(http.post("*/api/v1/clients/me/erase-data", () => HttpResponse.json({ message: sentence }, { status: 422 })));
+      const user = userEvent.setup();
+      renderSection(true);
+
+      const dialog = await confirm(user);
+
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(sentence));
+      expect(dialog).toBeInTheDocument();
+    });
   });
 
   it("does not call the API when confirmation text is wrong", async () => {

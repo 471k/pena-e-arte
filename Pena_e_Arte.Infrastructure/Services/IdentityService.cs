@@ -162,6 +162,14 @@ public class IdentityService(
         await db.UserSessions.Where(s => s.UserId == userId).ExecuteDeleteAsync(ct);
         await db.PolicyNoticeReceipts.Where(r => r.UserId == userId).ExecuteDeleteAsync(ct);
         await revocations.RevokeAsync(sessionIds, ct); // SESS2: their access tokens stop at once
+
+        // The account may have been read a while ago: a person's files go before their login. If it changed since (they
+        // confirmed their email, say), the delete would be refused, and the next save in this request with it.
+        if (db is DbContext context && context.Entry(user) is { State: not EntityState.Detached } account)
+        {
+            await account.ReloadAsync(ct);
+            if (account.State == EntityState.Detached) return; // gone in the meantime
+        }
         await userManager.DeleteAsync(user);
     }
 

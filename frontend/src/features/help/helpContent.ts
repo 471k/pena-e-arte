@@ -918,6 +918,9 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "In the \"Delete my account\" section, click \"Delete my account\".",
       "Read the warning, type DELETE to confirm, and click \"Delete my account\" in the dialog.",
     ],
+    tips: [
+      "If you haven't joined a studio yet, the button is on your Profile page itself. Your account and everything in it are then deleted right away, without the 30 days. If you left a studio before, your account closes right away and that studio's records about you are deleted after 30 days.",
+    ],
     warnings: [
       "You're signed out immediately, land on Discover, and can't log back in. Your data is then permanently deleted after a 30-day grace period, after which it's unrecoverable. It cannot be undone.",
       "You only ever delete your own account — it can never affect anyone else's data.",
@@ -940,6 +943,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
     tips: [
       "This includes every studio you're a client at, not just the one you're currently viewing.",
+      "If you haven't joined a studio yet, the \"Export my data\" button is on your Profile page itself. The file then has your email address, your chats with the assistant and your support requests.",
       "You can export as many times as you like — it never affects your account or data.",
       "Notes the studio's team wrote about you aren't in the file. Ask the studio for them.",
       "The links to your files in the export open for 15 minutes after the download. To get new links, export your data again.",

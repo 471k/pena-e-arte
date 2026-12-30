@@ -20,8 +20,9 @@ public record ExportMyDataQuery : IRequest<ClientDataExportResponse>;
 public class ExportMyDataHandler(IAppDbContext db, ICurrentUser currentUser, IR2Service r2, IIdentityService identity)
     : IRequestHandler<ExportMyDataQuery, ClientDataExportResponse>
 {
-    internal const string FileNote =
-        "The links to your files in this export open for 15 minutes after the download. To get new links, export your data again. " +
+    internal const string LinksNote =
+        "The links to your files in this export open for 15 minutes after the download. To get new links, export your data again.";
+    internal const string FileNote = LinksNote + " " +
         // MESSAGES-REST (P4): the client is told that they exist and whom to ask; the notes themselves are never read here.
         "Notes your studio's team wrote about you are not in this file. Ask the studio if you want them.";
 
@@ -30,7 +31,9 @@ public class ExportMyDataHandler(IAppDbContext db, ICurrentUser currentUser, IR2
         // Same cross-tenant fan-out as Phase A/D (§3.3) — "my data" means every studio
         // relationship, not just the active one. Approved usage #29.
         List<Client> clients = await db.FindAllClientRecordsForUserAsync(currentUser.UserId, ct);
-        if (clients.Count == 0)
+        // A client who belongs to no studio yet has no row and still has an account, chats and requests of their own
+        // (EXPORT-WITHOUT-STUDIO). An owner or an artist without a client row has nothing here.
+        if (clients.Count == 0 && currentUser.Role != "client")
             throw new NotFoundException(nameof(Client), currentUser.UserId);
 
         List<Guid> clientIds = clients.Select(c => c.Id).ToList();
@@ -122,7 +125,9 @@ public class ExportMyDataHandler(IAppDbContext db, ICurrentUser currentUser, IR2
                 conversationsByStudio[client.StudioId].ToList()));
         }
 
-        return new ClientDataExportResponse(FileNote, sections, await ReadAssistantChatsAsync(ct), await ReadAssistantPicturesAsync(ct), await ReadSupportRequestsAsync(ct));
+        ClientDataExportAccount account = new(await identity.GetUserEmailAsync(currentUser.UserId, ct));
+        return new ClientDataExportResponse(
+            clients.Count == 0 ? LinksNote : FileNote, account, sections, await ReadAssistantChatsAsync(ct), await ReadAssistantPicturesAsync(ct), await ReadSupportRequestsAsync(ct));
     }
 
     /// <summary>The caller's support requests as a client (SUPPORT-ASSISTANT 17.1), newest first: by their own user id, in every
