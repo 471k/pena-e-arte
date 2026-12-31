@@ -81,6 +81,29 @@ public class GetCancellationPreviewHandlerTests
     }
 
     [Fact]
+    public async Task OwnClient_AfterTheStart_ReadsTheRefusalTheCancellationWouldGive()
+    {
+        Guid clientId = SeedClientAsCurrentUser();
+        Guid id = await SeedAppointment(clientId, DateTime.UtcNow.AddMinutes(-1));
+        await SeedPayment(id, PaymentStatus.Paid);
+
+        Func<Task> act = () => Preview(id);
+
+        (await act.Should().ThrowAsync<BusinessRuleViolationException>())
+            .WithMessage("This appointment has already started. Contact the studio.");
+    }
+
+    [Fact]
+    public async Task Staff_AfterTheStart_StillGetAPreview()
+    {
+        _currentUser.Role.Returns("owner");
+        Guid id = await SeedAppointment(Guid.NewGuid(), DateTime.UtcNow.AddDays(-1));
+        await SeedPayment(id, PaymentStatus.Paid);
+
+        (await Preview(id)).Outcome.Should().Be(nameof(CancellationClientOutcome.FullyRefunded));
+    }
+
+    [Fact]
     public async Task ClientWithNoClientRecord_Is404()
     {
         _currentUser.Role.Returns("client");

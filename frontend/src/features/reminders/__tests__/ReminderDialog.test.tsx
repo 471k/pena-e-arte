@@ -110,6 +110,15 @@ describe("ReminderDialog", () => {
     expect(screen.queryByLabelText(/^name$/i)).not.toBeInTheDocument();
   });
 
+  it("names an appointment only when there is one", () => {
+    renderDialog({ clientId: "client-001" });
+    expect(screen.getByText("Send this client a text message.")).toBeInTheDocument();
+    expect(screen.queryByText(/about this appointment/i)).not.toBeInTheDocument();
+    cleanup();
+    renderDialog({ clientId: "client-001", appointmentId: "appt-001" });
+    expect(screen.getByText("Send a one-off SMS reminder about this appointment.")).toBeInTheDocument();
+  });
+
   // ── Artist picker (client-linked, no authoritative artist source) ──────────
 
   it("owner sending to a client with no assigned artist sees an Artist picker", async () => {

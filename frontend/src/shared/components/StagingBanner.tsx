@@ -8,6 +8,8 @@ import { Button } from "@/shared/components/ui/button";
 // component-state only (not localStorage) so the banner reappears on the next full load
 // rather than being permanently hidden — this is a safety reminder for a shared test
 // environment, not a one-time notice like the cookie banner.
+// Not pinned: it stands above the app, and the pages' own top bars pin at the same place, so a pinned line covered them
+// as soon as somebody scrolled (25 Dec 2026).
 function isStagingBuild(): boolean {
   return (import.meta.env.VITE_PUBLIC_URL ?? "").includes("staging.");
 }
@@ -21,7 +23,7 @@ export function StagingBanner() {
     <div
       role="alert"
       aria-live="polite"
-      className="sticky top-0 z-50 flex items-center gap-3 px-4 py-2 bg-amber-500/15 border-b border-amber-500/40 text-amber-800 dark:text-amber-300 text-sm"
+      className="flex items-center gap-3 px-4 py-2 bg-amber-500/15 border-b border-amber-500/40 text-amber-800 dark:text-amber-300 text-sm"
     >
       <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
       <span className="flex-1 font-medium">

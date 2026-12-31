@@ -21,6 +21,15 @@ public static class ClientCancellationPolicy
             ? 100
             : rule?.RefundPercentOnLateCancel ?? AppointmentSelfServiceDefaults.RefundPercentOnLateCancel;
 
+    /// <summary>
+    /// True from the appointment's start on. A client can neither cancel nor move it any more, whatever the window says:
+    /// what happened to a session that has begun is the studio's to record (completed, no-show, or cancelled by staff).
+    /// </summary>
+    public static bool HasStarted(DateTime appointmentDate, DateTime nowUtc) => appointmentDate <= nowUtc;
+
+    /// <summary>The refusal a client reads when they cancel an appointment that <see cref="HasStarted"/>.</summary>
+    public const string AlreadyStartedMessage = "This appointment has already started. Contact the studio.";
+
     /// <summary>The notice window that applies: the rule's own, or the platform default.</summary>
     public static int NoticeWindowHours(DepositRule? rule) =>
         rule?.CancellationWindowHours ?? AppointmentSelfServiceDefaults.CancellationWindowHours;

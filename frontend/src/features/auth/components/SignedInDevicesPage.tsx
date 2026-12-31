@@ -19,7 +19,7 @@ type Outcome =
   | null;
 
 const signedInOn = (iso: string) =>
-  new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 /**
  * PB3: the browsers and devices signed in to this account. Each sign-in is its own session, so signing in

@@ -607,7 +607,7 @@ function AppointmentView({
       <Design appt={appt} canAddImages={upcoming} />
       {upcoming && <Visit appt={appt} visit={data.visit} />}
       <Contact appointmentId={appt.id} contact={data.contact} />
-      {upcoming && <ChangeOrCancel appt={appt} />}
+      {upcoming && appt.selfService?.hasStarted !== true && <ChangeOrCancel appt={appt} />}
     </div>
   );
 }

@@ -90,6 +90,18 @@ public class GetPlanUsageReportHandlerTests
 
         _db.Artists.Add(new Artist { StudioId = studio.Id, FirstName = "A", LastName = "B", Email = "a@x.com" });
         _db.Artists.Add(new Artist { StudioId = studio.Id, FirstName = "C", LastName = "D", Email = "c@x.com" });
+        // Deleted rows use none of the plan's allowance.
+        _db.Artists.Add(new Artist { StudioId = studio.Id, FirstName = "Gone", LastName = "E", Email = "e@x.com", DeletedAt = DateTime.UtcNow });
+        _db.Appointments.Add(new Appointment
+        {
+            StudioId = studio.Id,
+            ArtistId = Guid.NewGuid(),
+            ClientId = Guid.NewGuid(),
+            Date = DateTime.UtcNow,
+            EndDate = DateTime.UtcNow.AddHours(1),
+            CreatedAt = DateTime.UtcNow,
+            DeletedAt = DateTime.UtcNow,
+        });
         _db.Appointments.Add(new Appointment
         {
             StudioId = studio.Id,

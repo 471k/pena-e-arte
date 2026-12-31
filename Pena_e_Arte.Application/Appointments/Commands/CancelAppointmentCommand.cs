@@ -68,6 +68,11 @@ public class CancelAppointmentHandler(
             if (appointment.Status is not (AppointmentStatus.Pending or AppointmentStatus.Confirmed))
                 throw new BusinessRuleViolationException(
                     $"A {appointment.Status} appointment can no longer be self-cancelled.");
+
+            // Nor once it has started (25 Dec 2026): a late cancel keeps or refunds the deposit, and a session that has
+            // begun, or was missed, is the studio's to settle.
+            if (ClientCancellationPolicy.HasStarted(appointment.Date, time.GetUtcNow().UtcDateTime))
+                throw new BusinessRuleViolationException(ClientCancellationPolicy.AlreadyStartedMessage);
         }
         else if (appointment.Status == AppointmentStatus.Completed)
         {

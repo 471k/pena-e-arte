@@ -72,7 +72,8 @@ public class GetMyAppointmentHandler(
             SelfService = new AppointmentSelfServiceResponse(
                 ClientCancellationPolicy.NoticeWindowHours(rule),
                 ClientCancellationPolicy.IsWithinNoticeWindow(rule, appointment.Date, nowUtc),
-                CardRefundWindow.CardPaymentOpensLater(appointment.DepositAmount, appointment.Date, nowUtc)),
+                CardRefundWindow.CardPaymentOpensLater(appointment.DepositAmount, appointment.Date, nowUtc),
+                ClientCancellationPolicy.HasStarted(appointment.Date, nowUtc)),
             Readiness = AppointmentReadinessReader.Summarize(items),
         };
 

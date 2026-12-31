@@ -2,7 +2,9 @@ import { useCallback, useState } from "react";
 import { Input } from "@/shared/components/ui/input";
 import { Label } from "@/shared/components/ui/label";
 import { extractErrorMessage } from "@/shared/utils/extractErrorMessage";
-import { useActivateSubscriptionManuallyMutation, useGetStudioBillingDetailsQuery } from "@/features/platform/platformApi";
+import {
+  useActivateSubscriptionManuallyMutation, useGetAdminStudioSummaryQuery, useGetStudioBillingDetailsQuery,
+} from "@/features/platform/platformApi";
 import type { BillingDetailsResponse, PlanResponse } from "@/features/billing/billing.types";
 import { buyerIdLine, draftFrom, draftProblems, draftToRequest, type BillingDetailsDraft } from "@/features/billing/billingDetails";
 import { BillingDetailsFields } from "@/features/billing/components/BillingDetailsFields";
@@ -167,6 +169,13 @@ export function CashActivationForm({
   const overCashCap = exceedsCashCap(cashLek);
   const methodMissing = triedToConfirm && needsDetails && paymentMethod === null;
 
+  // A plan with room for fewer artists than the studio has. It only stops the next one (PlanLimitBehavior and
+  // AcceptStudioJoinInviteCommand), so it is a line to read and never a block. No count, no line.
+  const { currentData: summary, isError: summaryFailed } = useGetAdminStudioSummaryQuery(studioId);
+  const artistsLine = plan && typeof plan.maxArtists === "number" && summary && !summaryFailed && summary.artistCount > plan.maxArtists
+    ? `${plan.name} includes ${plan.maxArtists} ${plan.maxArtists === 1 ? "artist" : "artists"} and this studio has ${summary.artistCount}. They keep working, but the studio can't add another.`
+    : null;
+
   const methodLine = !needsDetails ? null
     : paymentMethod === "Cash" ? "Paid in cash: the invoice is due now. Issue the cash invoice on SelfCare at the moment of payment and hand it to the studio."
     : paymentMethod === "BankTransfer" ? "Paid by bank transfer: issue the e-invoice on SelfCare within 72 hours of receipt."
@@ -190,6 +199,7 @@ export function CashActivationForm({
                 ? "Its trial ends, and the studio has full access straight away."
                 : "The studio has full access straight away.",
             ]),
+        ...(artistsLine ? [artistsLine] : []),
         "Nothing is charged: this records a payment the studio has already made.",
         ...(methodLine ? [methodLine] : []),
       ];

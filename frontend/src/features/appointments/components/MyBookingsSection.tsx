@@ -37,17 +37,23 @@ import { formatStudioTime } from "@/shared/utils/formatInStudioTimezone";
 // drifted from the server's once — 24–48 h before an appointment the client was promised "a full
 // refund" and offered Reschedule, while the server refused the reschedule and kept the whole
 // deposit (G-3/G-17, October 2026) — so there is deliberately no notice-window or refund
-// arithmetic in this file.
+// arithmetic in this file. The same goes for "it has started" (`selfService.hasStarted`): from then on
+// the server refuses both, and neither is offered.
 //
 // RescheduleArea, CancelArea and DepositArea are exported so the client appointment page
 // (ClientAppointmentDetailPage) reuses exactly this behaviour rather than a second copy of it.
+
+/** Whether "Reschedule" and "Cancel appointment" have a place at all: an open booking that hasn't begun. */
+function canStillChange(appt: AppointmentResponse): boolean {
+  return (appt.status === "Pending" || appt.status === "Confirmed") && appt.selfService?.hasStarted !== true;
+}
 
 // ── Reschedule appointment ────────────────────────────────────────────────
 
 export function RescheduleArea({ appt }: { appt: AppointmentResponse }) {
   const [open, setOpen] = useState(false);
 
-  if (appt.status !== "Pending" && appt.status !== "Confirmed") return null;
+  if (!canStillChange(appt)) return null;
 
   // Disabled (without the cutoff message) while the server's answer isn't known, so the client is
   // never offered a reschedule the server would refuse.
@@ -153,7 +159,7 @@ export function CancelArea({ appt }: { appt: AppointmentResponse }) {
     isError: previewFailed,
   } = useGetCancellationPreviewQuery(appt.id, { skip: !confirming, refetchOnMountOrArgChange: true });
 
-  if (appt.status !== "Pending" && appt.status !== "Confirmed") return null;
+  if (!canStillChange(appt)) return null;
 
   // Confirming is only offered once the server has said what will happen. A failed preview, or an
   // outcome the server can't tell, points the client at the studio — never at a locally computed guess.

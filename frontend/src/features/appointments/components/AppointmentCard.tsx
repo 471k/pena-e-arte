@@ -8,8 +8,9 @@ import { Button } from "@/shared/components/ui/button";
 import { usePermission } from "@/shared/hooks/usePermission";
 import { Role } from "@/shared/types/roles";
 import { cn } from "@/shared/utils/cn";
-import { withStudioTimeZone } from "@/shared/utils/formatInStudioTimezone";
+import { formatStudioTime } from "@/shared/utils/formatInStudioTimezone";
 import { useGetMyStudioQuery } from "@/features/studios/studiosApi";
+import { useStudioZone } from "@/features/studios/useStudioZone";
 import { AppointmentStatus, DepositStatus } from "../appointment.types";
 import type { AppointmentResponse } from "../appointment.types";
 import { AppointmentStatusBadge } from "./AppointmentStatusBadge";
@@ -49,10 +50,8 @@ const STATUS_BORDER: Record<AppointmentStatus, string> = {
   NoShow:    "border-l-4 border-l-destructive/30 opacity-50",
 };
 
-function formatTime(dateStr: string, studioTimezone: string | undefined): string {
-  return new Date(dateStr).toLocaleTimeString(
-    [], withStudioTimeZone({ hour: "2-digit", minute: "2-digit" }, studioTimezone));
-}
+// 24 hours in every browser, like opening hours, open times and Messages: never the browser's own "11:00 AM".
+const CLOCK: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit" };
 
 export function AppointmentCard({ appointment, showArtist = false }: AppointmentCardProps) {
   const isArtistPlus  = usePermission(Role.Artist);
@@ -65,6 +64,7 @@ export function AppointmentCard({ appointment, showArtist = false }: Appointment
   const [cancel,   { isLoading: cancelling  }] = useCancelAppointmentMutation();
   const [decline,  { isLoading: declining   }] = useDeclineAppointmentMutation();
   const { data: studio } = useGetMyStudioQuery();
+  const { zone } = useStudioZone();
   const [confirm,  { isLoading: confirming  }] = useConfirmAppointmentMutation();
   const [complete, { isLoading: completing  }] = useCompleteAppointmentMutation();
 
@@ -127,7 +127,7 @@ export function AppointmentCard({ appointment, showArtist = false }: Appointment
           <div className="flex items-center gap-2 flex-wrap">
             <RecordLink to={`/appointments/${appointment.id}`} stretched className="text-sm min-w-0 max-w-full">
               <span className="font-medium whitespace-nowrap">
-                {formatTime(appointment.date, studio?.timezone)} – {formatTime(appointment.endDate, studio?.timezone)}
+                {formatStudioTime(appointment.date, CLOCK, zone)} – {formatStudioTime(appointment.endDate, CLOCK, zone)}
               </span>
               {/* Its own line, truncated: beside a time that no longer breaks, a long name ran off a 390px card. */}
               {appointment.clientName && <span className="block truncate"> {appointment.clientName}</span>}

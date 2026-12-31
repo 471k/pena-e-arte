@@ -287,12 +287,12 @@ export function AppointmentDetailPage() {
                 <Separator />
                 <Row
                   label="Deposit"
-                  value={
+                  value={appt.depositAmount > 0 ? (
                     <span className="flex items-center gap-1.5">
                       {studio ? <Money amount={appt.depositAmount} currency={studio.currency} /> : appt.depositAmount}
                       <DepositStatusBadge status={appt.depositStatus} />
                     </span>
-                  }
+                  ) : "No deposit"}
                 />
                 {appt.tattooDescription && (
                   <>
@@ -439,7 +439,7 @@ export function AppointmentDetailPage() {
                   </SubscriptionGatedButton>
                 )}
 
-                {appt.depositStatus === DepositStatus.Pending && canOwner && (
+                {appt.depositAmount > 0 && appt.depositStatus === DepositStatus.Pending && canOwner && (
                   <SubscriptionGatedButton
                     variant="outline"
                     className="w-full gap-2"

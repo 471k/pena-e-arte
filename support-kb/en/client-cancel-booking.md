@@ -23,7 +23,7 @@ Cancel one of your own upcoming appointments from My bookings or the appointment
 
 ## Tips
 
-- You can cancel a booking yourself while it says "Requested" or "Confirmed". Once it's "Completed" or marked as a no-show, contact the studio directly.
+- You can cancel a booking yourself while it says "Requested" or "Confirmed", until the appointment starts. After that, or once it's "Completed" or marked as a no-show, contact the studio directly.
 - Your studio's own cancellation policy decides the refund: how many hours' notice it needs, and how much it gives back if you cancel later than that. The message before you confirm is worked out from that policy, but it's a preview — the amount is decided again at the moment you click "Yes, cancel", so if the studio changed its policy in between, what happens can differ. My bookings then shows what actually happened.
 - If TattooOS can't check your deposit (for example you're offline) or can't tell what would happen to it, "Yes, cancel" stays unavailable and the message asks you to contact the studio, with its phone number if the studio has added one.
 - A deposit you paid in cash at the studio isn't refunded automatically — the message says so, and the studio settles it with you.

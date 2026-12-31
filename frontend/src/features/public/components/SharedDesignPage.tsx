@@ -60,7 +60,7 @@ export function SharedDesignPage() {
           <div>
             <h1 className="text-lg font-semibold">{design.title}</h1>
             <p className="text-sm text-muted-foreground">
-              By {design.studioName} · Expires {new Date(design.expiresAt).toLocaleDateString()}
+              By {design.studioName} · Expires {new Date(design.expiresAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
             </p>
           </div>
           <Button className="w-full" asChild>

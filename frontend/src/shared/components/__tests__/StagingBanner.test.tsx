@@ -15,6 +15,12 @@ describe("StagingBanner", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(/staging/i);
   });
 
+  it("scrolls away with the page, so it can't cover a page's pinned top bar", () => {
+    vi.stubEnv("VITE_PUBLIC_URL", "https://staging.tattooos.co");
+    render(<StagingBanner />);
+    expect(screen.getByRole("alert").className).not.toMatch(/\b(sticky|fixed)\b/);
+  });
+
   it("does not render when VITE_PUBLIC_URL points at production", () => {
     vi.stubEnv("VITE_PUBLIC_URL", "https://app.tattooos.co");
     render(<StagingBanner />);
