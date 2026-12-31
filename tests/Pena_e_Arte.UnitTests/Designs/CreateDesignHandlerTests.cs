@@ -20,10 +20,29 @@ public class CreateDesignHandlerTests
 
     private CreateDesignHandler CreateSut() => new(_db, _tenant, _currentUser);
 
+    private Guid SeedClient()
+    {
+        Domain.Entities.Client client = new() { StudioId = _studioId, FirstName = "Cli", LastName = "Ent", Email = $"{Guid.NewGuid()}@test.com" };
+        _db.Clients.Add(client);
+        _db.SaveChanges();
+        return client.Id;
+    }
+
+    [Fact]
+    public async Task Handle_AClientTheStudioDoesNotHave_IsNotFound_AndNothingIsWritten()
+    {
+        CreateDesignRequest req = new(Guid.NewGuid(), Guid.NewGuid(), "Rose tattoo", null);
+
+        Func<Task> act = () => CreateSut().Handle(new CreateDesignCommand(req), default);
+
+        await act.Should().ThrowAsync<Pena_e_Arte.Domain.Exceptions.NotFoundException>();
+        _db.Designs.Should().BeEmpty();
+    }
+
     [Fact]
     public async Task Handle_ValidRequest_ReturnsDesignResponse()
     {
-        CreateDesignRequest req = new(Guid.NewGuid(), Guid.NewGuid(), "Rose tattoo", "Small red rose on wrist");
+        CreateDesignRequest req = new(SeedClient(), Guid.NewGuid(), "Rose tattoo", "Small red rose on wrist");
 
         DesignResponse result = await CreateSut().Handle(new CreateDesignCommand(req), default);
 
@@ -38,7 +57,7 @@ public class CreateDesignHandlerTests
     [Fact]
     public async Task Handle_ValidRequest_PersistsDesignToDb()
     {
-        CreateDesignRequest req = new(Guid.NewGuid(), Guid.NewGuid(), "Rose tattoo", null);
+        CreateDesignRequest req = new(SeedClient(), Guid.NewGuid(), "Rose tattoo", null);
 
         await CreateSut().Handle(new CreateDesignCommand(req), default);
 
@@ -48,7 +67,7 @@ public class CreateDesignHandlerTests
     [Fact]
     public async Task Handle_NullDescription_PersistsNullDescription()
     {
-        CreateDesignRequest req = new(Guid.NewGuid(), Guid.NewGuid(), "Minimal", null);
+        CreateDesignRequest req = new(SeedClient(), Guid.NewGuid(), "Minimal", null);
 
         await CreateSut().Handle(new CreateDesignCommand(req), default);
 
@@ -70,7 +89,7 @@ public class CreateDesignHandlerTests
         _db.Artists.Add(artist);
         await _db.SaveChangesAsync();
 
-        CreateDesignRequest req = new(Guid.NewGuid(), Guid.NewGuid(), "Rose tattoo", null);
+        CreateDesignRequest req = new(SeedClient(), Guid.NewGuid(), "Rose tattoo", null);
         CreateDesignHandler sut = new(_db, _tenant, artistUser);
 
         DesignResponse result = await sut.Handle(new CreateDesignCommand(req), default);
@@ -83,7 +102,7 @@ public class CreateDesignHandlerTests
     public async Task Handle_ArtistCallerWithNoArtistRecord_ThrowsForbidden()
     {
         FakeCurrentUser artistUser = FakeCurrentUser.Artist();
-        CreateDesignRequest req = new(Guid.NewGuid(), Guid.NewGuid(), "Rose tattoo", null);
+        CreateDesignRequest req = new(SeedClient(), Guid.NewGuid(), "Rose tattoo", null);
         CreateDesignHandler sut = new(_db, _tenant, artistUser);
 
         Func<Task> act = () => sut.Handle(new CreateDesignCommand(req), default);

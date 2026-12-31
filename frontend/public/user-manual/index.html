@@ -1297,7 +1297,7 @@ h3[id] { scroll-margin-top: calc(var(--topbar-h) + 12px); }
 <li>Have a look at your list of studios. Each one shows its name, its city, and whether it's your current &quot;Active&quot; studio.</li>
 <li>Click &quot;Switch&quot; on a studio to make it your active studio.</li>
 <li>Click the &quot;⋮&quot; menu on a studio to see its public profile, manage notification settings, or leave the studio.</li>
-<li>In &quot;Manage notifications&quot;, the &quot;Reminder emails&quot; part has two switches. &quot;Automatic reminder emails&quot; is the email the studio sends 48 and 24 hours before your appointment. &quot;Reminder emails from the studio&quot; is the one you get when the studio sends you a reminder and it can't go by text. Both are on until you turn them off.</li>
+<li>In &quot;Manage notifications&quot;, the &quot;Reminder emails&quot; part has two switches. &quot;Automatic reminder emails&quot; is the email the studio sends 48 and 24 hours before your appointment. If you book later than that, you only get the one that's still ahead. &quot;Reminder emails from the studio&quot; is the one you get when the studio sends you a reminder and it can't go by text. Both are on until you turn them off.</li>
 <li>Below them, &quot;News and offers&quot; is the studio's marketing emails, such as flash days and offers. It's the same switch you see on the page your email link opens, and the same as the unsubscribe link in a news email. Click &quot;Save preferences&quot; to keep your choice.</li>
 <li>Booking confirmations, changes, cancellations and receipts always come by email, so they have no switch.</li>
 <li>Looking for a new studio? Click &quot;Discover&quot; (top right) to find and join one.</li>
@@ -2033,7 +2033,7 @@ h3[id] { scroll-margin-top: calc(var(--topbar-h) + 12px); }
 <section id="artist-send-manual-reminder" data-role="artist">
 <h2><span class="role-badge role-artist">Artist</span> Send a manual reminder</h2>
 <p class="also-for">Also for studio owners.</p>
-<p>Send a one-off SMS reminder, either right now or scheduled for later. It's separate from the automatic 48h/24h appointment reminders the studio already sends.</p>
+<p>Send a one-off SMS reminder, either right now or scheduled for later. It's separate from the automatic reminders the studio already sends, 48 and 24 hours before each appointment.</p>
 <h3>Steps</h3>
 <ol class="steps">
 <li>Click &quot;Send Reminder&quot; on an appointment's detail page or a client's profile page. The client's name and phone number fill in on their own.</li>
@@ -2045,6 +2045,7 @@ h3[id] { scroll-margin-top: calc(var(--topbar-h) + 12px); }
 </ol>
 <div class="callout callout-tip"><strong>Good to know</strong>
 <ul>
+<li>An appointment booked less than 48 hours ahead gets only the 24-hour automatic reminder. Less than 24 hours ahead, it gets none. If an appointment is moved, its automatic reminders move with it.</li>
 <li>A Quick Reminder to a typed-in name and phone number doesn't create a client record. It stays a one-off text.</li>
 <li>Owners can send a reminder on behalf of any artist, right from that appointment's or client's page. In the plain Owner view, the Schedule page has no Quick Reminder button, so switch to the Artist view to use it.</li>
 <li>Once your plan's SMS for the month run out, a reminder to a client goes by email instead (its subject ends with &quot;(SMS allowance used)&quot;). A Quick Reminder to a typed-in phone number has no email to fall back on, so it's marked Failed. Automatic 48h/24h reminders already go by email, so they just skip the text.</li>
@@ -2991,6 +2992,7 @@ h3[id] { scroll-margin-top: calc(var(--topbar-h) + 12px); }
 <ul>
 <li>Aftercare emails and texts show up here too. There's one entry per channel, each marked sent or failed.</li>
 <li>If an email's subject ends with &quot;(SMS allowance used)&quot;, it was sent in place of a text, because your plan's SMS for the month were used up.</li>
+<li>An appointment booked less than 48 hours ahead gets only the 24-hour automatic reminder, and less than 24 hours ahead none, so you won't find the missing ones here. If an appointment is moved, its reminders move with it.</li>
 <li>A client can turn off two reminder emails from your studio: the automatic 48h/24h reminder email, and the email a manual reminder sends when the text can't go. They do that in their own settings, or through the &quot;Change your email preferences&quot; link at the bottom of each reminder email (no account needed). Their reminder texts still go, and confirmations, changes, cancellations and receipts always go. If a client turned a reminder email off, it isn't sent, so it isn't in this log.</li>
 <li>To choose which notifications are sent, go to the &quot;Notification preferences&quot; card in Studio Settings, under &quot;Notifications&quot;. There's one switch per event and channel. A dash means that event isn't sent by that channel.</li>
 <li>&quot;Card deposit hold ended&quot; goes to you, not the client: an email (and a bell notification) when POK ends a deposit's hold before you charged it, so you can ask for the deposit again.</li>

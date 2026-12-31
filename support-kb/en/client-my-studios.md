@@ -19,7 +19,7 @@ Here's every studio you've booked with, and which one is currently active. Switc
 1. Have a look at your list of studios. Each one shows its name, its city, and whether it's your current "Active" studio.
 2. Click "Switch" on a studio to make it your active studio.
 3. Click the "⋮" menu on a studio to see its public profile, manage notification settings, or leave the studio.
-4. In "Manage notifications", the "Reminder emails" part has two switches. "Automatic reminder emails" is the email the studio sends 48 and 24 hours before your appointment. "Reminder emails from the studio" is the one you get when the studio sends you a reminder and it can't go by text. Both are on until you turn them off.
+4. In "Manage notifications", the "Reminder emails" part has two switches. "Automatic reminder emails" is the email the studio sends 48 and 24 hours before your appointment. If you book later than that, you only get the one that's still ahead. "Reminder emails from the studio" is the one you get when the studio sends you a reminder and it can't go by text. Both are on until you turn them off.
 5. Below them, "News and offers" is the studio's marketing emails, such as flash days and offers. It's the same switch you see on the page your email link opens, and the same as the unsubscribe link in a news email. Click "Save preferences" to keep your choice.
 6. Booking confirmations, changes, cancellations and receipts always come by email, so they have no switch.
 7. Looking for a new studio? Click "Discover" (top right) to find and join one.

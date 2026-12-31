@@ -30,9 +30,21 @@ public class SubmitIntakeFormHandlerTests
     private SubmitIntakeFormHandler CreateSut() => new(_db, _tenant, _currentUser, _sender, FakeStorage.Create());
 
     [Fact]
+    public async Task Handle_StaffNameAClientTheStudioDoesNotHave_IsNotFound_AndNothingIsWritten()
+    {
+        SubmitIntakeFormRequest req = new(Guid.NewGuid(), null, "{}", null, true);
+
+        Func<Task> act = () => CreateSut().Handle(new SubmitIntakeFormCommand(req), default);
+
+        await act.Should().ThrowAsync<NotFoundException>();
+        _db.IntakeForms.Should().BeEmpty();
+        _sender.ReceivedCalls().Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Handle_ValidRequest_ReturnsIntakeFormResponse()
     {
-        SubmitIntakeFormRequest req = new(Guid.NewGuid(), null, "{\"allergies\":\"none\"}", null, true);
+        SubmitIntakeFormRequest req = new(await SeedClient(), null, "{\"allergies\":\"none\"}", null, true);
 
         IntakeFormResponse result = await CreateSut().Handle(new SubmitIntakeFormCommand(req), default);
 
@@ -59,7 +71,7 @@ public class SubmitIntakeFormHandlerTests
     [Fact]
     public async Task Handle_ValidRequest_PersistsFormToDb()
     {
-        SubmitIntakeFormRequest req = new(Guid.NewGuid(), null, "{\"allergies\":\"none\"}", null, true);
+        SubmitIntakeFormRequest req = new(await SeedClient(), null, "{\"allergies\":\"none\"}", null, true);
 
         await CreateSut().Handle(new SubmitIntakeFormCommand(req), default);
 
@@ -70,7 +82,7 @@ public class SubmitIntakeFormHandlerTests
     public async Task Handle_WithFileUrl_PersistsFileUrl()
     {
         const string fileUrl = "https://r2.example.com/form.pdf";
-        SubmitIntakeFormRequest req = new(Guid.NewGuid(), null, "{}", fileUrl, true);
+        SubmitIntakeFormRequest req = new(await SeedClient(), null, "{}", fileUrl, true);
 
         IntakeFormResponse result = await CreateSut().Handle(new SubmitIntakeFormCommand(req), default);
 
@@ -80,7 +92,7 @@ public class SubmitIntakeFormHandlerTests
     [Fact]
     public async Task Handle_ValidRequest_SetsSubmittedAtToUtcNow()
     {
-        SubmitIntakeFormRequest req = new(Guid.NewGuid(), null, "{}", null, true);
+        SubmitIntakeFormRequest req = new(await SeedClient(), null, "{}", null, true);
         DateTime before = DateTime.UtcNow;
 
         IntakeFormResponse result = await CreateSut().Handle(new SubmitIntakeFormCommand(req), default);
@@ -121,7 +133,7 @@ public class SubmitIntakeFormHandlerTests
         Guid myClientId = await SeedClient(userId);
 
         // Request carries a different (spoofed) ClientId — handler must ignore it.
-        SubmitIntakeFormRequest req = new(Guid.NewGuid(), null, "{}", null, true);
+        SubmitIntakeFormRequest req = new(await SeedClient(), null, "{}", null, true);
 
         IntakeFormResponse result = await CreateSut().Handle(new SubmitIntakeFormCommand(req), default);
 
@@ -135,7 +147,7 @@ public class SubmitIntakeFormHandlerTests
         _currentUser.Role.Returns("client");
         _currentUser.EmailConfirmed.Returns(true);
 
-        SubmitIntakeFormRequest req = new(Guid.NewGuid(), null, "{}", null, true);
+        SubmitIntakeFormRequest req = new(await SeedClient(), null, "{}", null, true);
 
         Func<Task> act = () => CreateSut().Handle(new SubmitIntakeFormCommand(req), default);
 

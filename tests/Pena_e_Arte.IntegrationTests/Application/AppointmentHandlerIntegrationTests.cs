@@ -320,7 +320,7 @@ public class AppointmentHandlerIntegrationTests
         clientUser.UserId.Returns(userId);
 
         await using AppDbContext db = _fixture.CreateDbContext(tenantId);
-        RescheduleAppointmentHandler handler = new(db, TenantFor(tenantId), clientUser, _realtime, _sender, _jobs);
+        RescheduleAppointmentHandler handler = new(db, TenantFor(tenantId), clientUser, _realtime, _sender, _jobs, TimeProvider.System);
         DateTime newStart = DateTime.UtcNow.Date.AddDays(11).AddHours(9);
         AppointmentResponse result = await handler.Handle(
             new RescheduleAppointmentCommand(apptId, new RescheduleAppointmentRequest(newStart, 90, null)), default);
@@ -343,7 +343,7 @@ public class AppointmentHandlerIntegrationTests
         clientUser.UserId.Returns(userId);
 
         await using AppDbContext db = _fixture.CreateDbContext(tenantId);
-        RescheduleAppointmentHandler handler = new(db, TenantFor(tenantId), clientUser, _realtime, _sender, _jobs);
+        RescheduleAppointmentHandler handler = new(db, TenantFor(tenantId), clientUser, _realtime, _sender, _jobs, TimeProvider.System);
 
         Func<Task> act = () => handler.Handle(
             new RescheduleAppointmentCommand(apptId,
@@ -518,7 +518,10 @@ public class AppointmentHandlerIntegrationTests
     private async Task<AppointmentResponse> RunCreateHandler(Guid tenantId, CreateAppointmentRequest req)
     {
         await using AppDbContext db = _fixture.CreateDbContext(tenantId);
-        CreateAppointmentHandler handler = new(db, TenantFor(tenantId), _user, _locker, _jobs, _realtime, _sender, _planLimits, Substitute.For<IPaymentProvider>(), TimeProvider.System, Substitute.For<IBookingCapNotifier>());
+        // An owner: an artist books only for themselves (STAFF-BOOKING), and these requests name the artist.
+        ICurrentUser owner = Substitute.For<ICurrentUser>();
+        owner.Role.Returns("owner");
+        CreateAppointmentHandler handler = new(db, TenantFor(tenantId), owner, _locker, _jobs, _realtime, _sender, _planLimits, Substitute.For<IPaymentProvider>(), TimeProvider.System, Substitute.For<IBookingCapNotifier>());
         return await handler.Handle(new CreateAppointmentCommand(req), default);
     }
 

@@ -32,7 +32,8 @@ public class RescheduleAppointmentHandler(
     ICurrentUser currentUser,
     IRealtimeNotifier realtime,
     ISender sender,
-    IJobScheduler jobs)
+    IJobScheduler jobs,
+    TimeProvider time)
     : IRequestHandler<RescheduleAppointmentCommand, AppointmentResponse>
 {
     public async Task<AppointmentResponse> Handle(RescheduleAppointmentCommand command, CancellationToken ct)
@@ -43,6 +44,7 @@ public class RescheduleAppointmentHandler(
             ?? throw new NotFoundException(nameof(Domain.Entities.Appointment), command.AppointmentId);
 
         bool isClient = currentUser.Role == "client";
+        DateTime nowUtc = time.GetUtcNow().UtcDateTime;
 
         // A client may only reschedule their own appointment — 404 (not 403) on mismatch,
         // matching CancelAppointmentHandler/ReviewDesignHandler's scope-violation convention.
@@ -64,7 +66,7 @@ public class RescheduleAppointmentHandler(
             : null;
 
         RescheduleEligibilityDecision eligibility = RescheduleEligibility.Decide(
-            appointment.Status, isClient, rule, appointment.Date, DateTime.UtcNow);
+            appointment.Status, isClient, rule, appointment.Date, nowUtc);
         if (!eligibility.Allowed)
             throw new BusinessRuleViolationException(RescheduleEligibility.Message(eligibility, appointment.Status)!);
 
@@ -119,12 +121,26 @@ public class RescheduleAppointmentHandler(
         Guid? freedArtistId = appointment.ArtistId;
         int freedDurationMinutes = appointment.DurationMinutes;
 
+        // Read again under the lock: another request may have moved it since it was loaded above, and the reminders to take
+        // back are the ones that request planned.
+        var planned = await db.Appointments
+            .Where(a => a.Id == appointment.Id)
+            .Select(a => new { a.ReminderJobId48h, a.ReminderJobId24h })
+            .FirstAsync(ct);
+        appointment.ReminderJobId48h = planned.ReminderJobId48h;
+        appointment.ReminderJobId24h = planned.ReminderJobId24h;
+
         appointment.Date = req.NewDate;
         appointment.EndDate = newEnd;
         appointment.DurationMinutes = req.NewDurationMinutes;
         appointment.Notes = req.Notes;
         appointment.UpdatedAt = DateTime.UtcNow;
 
+        await db.SaveChangesAsync(ct);
+
+        // The automatic reminders move with it: after the save, so a refused move keeps the old ones, and before the lock
+        // goes, so two moves at the same moment can't both plan a pair.
+        AppointmentReminders.Plan(jobs, appointment, nowUtc);
         await db.SaveChangesAsync(ct);
         if (claim is not null)
             await claim.CommitAsync(ct);

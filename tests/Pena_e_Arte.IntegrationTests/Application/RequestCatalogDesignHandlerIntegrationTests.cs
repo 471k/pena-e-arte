@@ -35,7 +35,7 @@ public class RequestCatalogDesignHandlerIntegrationTests
         _jobs = Substitute.For<IJobScheduler>();
         _realtime = Substitute.For<IRealtimeNotifier>();
 
-        _user.Role.Returns("artist");
+        _user.Role.Returns("owner");
         _locker.TryAcquireLockAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
                .Returns(true);
     }

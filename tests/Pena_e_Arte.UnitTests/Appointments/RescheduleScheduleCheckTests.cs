@@ -44,7 +44,7 @@ public class RescheduleScheduleCheckTests
         ICurrentUser user = Substitute.For<ICurrentUser>();
         user.Role.Returns(role);
         user.UserId.Returns(role == "client" ? _clientUserId : Guid.NewGuid());
-        return new RescheduleAppointmentHandler(_db, _tenant, user, Substitute.For<IRealtimeNotifier>(), Substitute.For<ISender>(), Substitute.For<IJobScheduler>())
+        return new RescheduleAppointmentHandler(_db, _tenant, user, Substitute.For<IRealtimeNotifier>(), Substitute.For<ISender>(), Substitute.For<IJobScheduler>(), TimeProvider.System)
             .Handle(new RescheduleAppointmentCommand(id, new RescheduleAppointmentRequest(newStart, 60, null)), default);
     }
 

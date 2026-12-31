@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Pena_e_Arte.Application.Clients;
 using Pena_e_Arte.Application.Common;
 using Pena_e_Arte.Application.Files;
 using Pena_e_Arte.Application.Persistence;
@@ -28,6 +29,10 @@ public class SubmitIntakeFormHandler(IAppDbContext db, ICurrentTenant tenant, IC
         {
             Client client = await db.RequireClientForUserAsync(currentUser, ct);
             clientId = client.Id;
+        }
+        else
+        {
+            await db.RequireStudioClientAsync(clientId, ct);
         }
 
         if (req.AppointmentId.HasValue)

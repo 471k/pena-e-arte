@@ -8,10 +8,28 @@ using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.Domain.Money;
 
 namespace Pena_e_Arte.Application.Appointments.Commands;
 
-public record SendAppointmentConfirmationCommand(Guid AppointmentId) : IRequest<Unit>;
+/// <summary>
+/// The email (and text) that says an appointment is confirmed. <paramref name="Deposit"/> is only set for a booking made by
+/// staff: that client reads for the first time that a deposit is due. Somebody who booked for themselves saw it in the form.
+/// </summary>
+public record SendAppointmentConfirmationCommand(
+    Guid AppointmentId, StaffBookingDeposit Deposit = StaffBookingDeposit.None) : IRequest<Unit>;
+
+/// <summary>What the confirmation of a staff booking says about its deposit.</summary>
+public enum StaffBookingDeposit
+{
+    /// <summary>Nothing: none is due, or the client booked for themselves.</summary>
+    None,
+
+    /// <summary>The client has an account, and the studio can take a card for this date now.</summary>
+    InMyBookingsOrCash,
+
+    CashAtTheStudio,
+}
 
 public class SendAppointmentConfirmationHandler(
     IAppDbContext db,
@@ -56,7 +74,8 @@ public class SendAppointmentConfirmationHandler(
             appointment.Client.FirstName,
             localDate,
             appointment.DurationMinutes,
-            studio.ShowPlatformBranding);
+            studio.ShowPlatformBranding,
+            DepositNote(command.Deposit, appointment.DepositAmount, studio.Currency));
 
         string subject = $"Appointment Confirmed — {localDate:ddd, dd MMM yyyy 'at' HH:mm}";
 
@@ -143,4 +162,14 @@ public class SendAppointmentConfirmationHandler(
 
         return Unit.Value;
     }
+
+    // TODO(marketing): both sentences.
+    private static string? DepositNote(StaffBookingDeposit deposit, decimal amount, string currency) => deposit switch
+    {
+        StaffBookingDeposit.InMyBookingsOrCash =>
+            $"A deposit of {MoneyText.Format(amount, currency)} is due. You can pay it in My bookings, or in cash at the studio.",
+        StaffBookingDeposit.CashAtTheStudio =>
+            $"A deposit of {MoneyText.Format(amount, currency)} is due. Bring it to the studio in cash.",
+        _ => null,
+    };
 }

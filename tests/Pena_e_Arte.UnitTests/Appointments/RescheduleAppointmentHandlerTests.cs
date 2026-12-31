@@ -30,7 +30,7 @@ public class RescheduleAppointmentHandlerTests
         OpenSchedule.Seed(_db, _studioId, _artistId);
     }
 
-    private RescheduleAppointmentHandler CreateSut() => new(_db, _tenant, _currentUser, _realtime, _sender, _jobs);
+    private RescheduleAppointmentHandler CreateSut() => new(_db, _tenant, _currentUser, _realtime, _sender, _jobs, TimeProvider.System);
 
     [Fact]
     public async Task Handle_PendingAppointment_UpdatesDateAndDuration()

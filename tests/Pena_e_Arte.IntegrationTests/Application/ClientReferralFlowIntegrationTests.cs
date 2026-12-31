@@ -179,10 +179,15 @@ public class ClientReferralFlowIntegrationTests(DatabaseFixture fixture)
     private async Task<AppointmentResponse> RunCreateAppointment(Guid studioId, CreateAppointmentRequest req)
     {
         await using AppDbContext db = fixture.CreateDbContext(studioId);
-        ICurrentUser artistUser = Substitute.For<ICurrentUser>();
-        artistUser.Role.Returns("artist");
+        ICurrentUser owner = Substitute.For<ICurrentUser>();
+        owner.Role.Returns("owner");
+        // The confirmation of a staff booking says how its deposit can be paid, so it asks what the provider can do.
+        IPaymentProvider provider = Substitute.For<IPaymentProvider>();
+        provider.Capabilities.Returns(new PaymentProviderCapabilities(
+            SupportsAuthCapture: true, SupportsHoldExpiry: true, SupportedCurrencies: ["ALL", "EUR"],
+            GiftCardAndPackageSalesEnabled: true));
         CreateAppointmentHandler handler = new(
-            db, TenantFor(studioId), artistUser, _locker, _jobs, _realtime, _sender, _planLimits, Substitute.For<IPaymentProvider>(), TimeProvider.System, Substitute.For<IBookingCapNotifier>());
+            db, TenantFor(studioId), owner, _locker, _jobs, _realtime, _sender, _planLimits, provider, TimeProvider.System, Substitute.For<IBookingCapNotifier>());
         return await handler.Handle(new CreateAppointmentCommand(req), default);
     }
 

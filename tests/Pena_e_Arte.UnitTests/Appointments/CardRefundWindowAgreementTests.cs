@@ -179,7 +179,7 @@ public class CardRefundWindowAgreementTests
         .Handle(new CancelAppointmentCommand(id), default);
 
     private Task Reschedule(Guid id, DateTime newDate) => new RescheduleAppointmentHandler(
-            _db, _tenant, _user, Substitute.For<IRealtimeNotifier>(), Substitute.For<ISender>(), Substitute.For<IJobScheduler>())
+            _db, _tenant, _user, Substitute.For<IRealtimeNotifier>(), Substitute.For<ISender>(), Substitute.For<IJobScheduler>(), TimeProvider.System)
         .Handle(new RescheduleAppointmentCommand(id, new RescheduleAppointmentRequest(newDate, 60, null)), default);
 
     private async Task<Guid> SeedAppointment(DateTime start)

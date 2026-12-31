@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Pena_e_Arte.Application.Clients;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Contracts.Responses;
@@ -32,10 +33,12 @@ public class CreateDesignHandler(IAppDbContext db, ICurrentTenant tenant, ICurre
             artistId = myArtistId.Value;
         }
 
+        Client client = await db.RequireStudioClientAsync(req.ClientId, ct);
+
         Design design = new()
         {
             StudioId = tenant.StudioId,
-            ClientId = req.ClientId,
+            ClientId = client.Id,
             ArtistId = artistId,
             Title = req.Title,
             Description = req.Description

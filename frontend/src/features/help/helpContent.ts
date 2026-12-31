@@ -733,7 +733,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Have a look at your list of studios. Each one shows its name, its city, and whether it's your current \"Active\" studio.",
       "Click \"Switch\" on a studio to make it your active studio.",
       "Click the \"⋮\" menu on a studio to see its public profile, manage notification settings, or leave the studio.",
-      "In \"Manage notifications\", the \"Reminder emails\" part has two switches. \"Automatic reminder emails\" is the email the studio sends 48 and 24 hours before your appointment. \"Reminder emails from the studio\" is the one you get when the studio sends you a reminder and it can't go by text. Both are on until you turn them off.",
+      "In \"Manage notifications\", the \"Reminder emails\" part has two switches. \"Automatic reminder emails\" is the email the studio sends 48 and 24 hours before your appointment. If you book later than that, you only get the one that's still ahead. \"Reminder emails from the studio\" is the one you get when the studio sends you a reminder and it can't go by text. Both are on until you turn them off.",
       "Below them, \"News and offers\" is the studio's marketing emails, such as flash days and offers. It's the same switch you see on the page your email link opens, and the same as the unsubscribe link in a news email. Click \"Save preferences\" to keep your choice.",
       "Booking confirmations, changes, cancellations and receipts always come by email, so they have no switch.",
       "Looking for a new studio? Click \"Discover\" (top right) to find and join one.",
@@ -1270,7 +1270,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "Send a manual reminder",
     route: "/schedule",
     keywords: ["reminder", "sms", "text message", "quick reminder", "send reminder", "notify client", "remind customer", "client might forget", "text my client", "remind about tomorrow", "whatsapp reminder", "phone alert to customer"],
-    summary: "Send a one-off SMS reminder, either right now or scheduled for later. It's separate from the automatic 48h/24h appointment reminders the studio already sends.",
+    summary: "Send a one-off SMS reminder, either right now or scheduled for later. It's separate from the automatic reminders the studio already sends, 48 and 24 hours before each appointment.",
     steps: [
       "Click \"Send Reminder\" on an appointment's detail page or a client's profile page. The client's name and phone number fill in on their own.",
       "For someone who has no appointment or client record yet, use the \"Quick Reminder\" button (message icon) in the Schedule page's toolbar and type in a name and phone number instead. The country starts on your studio's country. The Quick Reminders you've sent are in the same dialog, under \"Recent quick reminders\" (your newest 50, with their status). The dialog stays open after sending, so you can see the new entry. Owners see this button once they switch to the Artist view (the Owner | Artist switch in the header), because the text goes out on behalf of their own artist profile.",
@@ -1280,6 +1280,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Reopen the dialog to see the send history and cancel any reminder that's still Scheduled. A Failed reminder tells you why. For example, the client has opted out of SMS, the month's SMS allowance was used up and there's no email address to send it to instead, the client turned off reminder emails (\"Not sent: the client turned off reminder emails\"), or the SMS provider couldn't deliver it. When a scheduled reminder goes out, the history updates on its own.",
     ],
     tips: [
+      "An appointment booked less than 48 hours ahead gets only the 24-hour automatic reminder. Less than 24 hours ahead, it gets none. If an appointment is moved, its automatic reminders move with it.",
       "A Quick Reminder to a typed-in name and phone number doesn't create a client record. It stays a one-off text.",
       "Owners can send a reminder on behalf of any artist, right from that appointment's or client's page. In the plain Owner view, the Schedule page has no Quick Reminder button, so switch to the Artist view to use it.",
       "Once your plan's SMS for the month run out, a reminder to a client goes by email instead (its subject ends with \"(SMS allowance used)\"). A Quick Reminder to a typed-in phone number has no email to fall back on, so it's marked Failed. Automatic 48h/24h reminders already go by email, so they just skip the text.",
@@ -2582,6 +2583,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     tips: [
       "Aftercare emails and texts show up here too. There's one entry per channel, each marked sent or failed.",
       "If an email's subject ends with \"(SMS allowance used)\", it was sent in place of a text, because your plan's SMS for the month were used up.",
+      "An appointment booked less than 48 hours ahead gets only the 24-hour automatic reminder, and less than 24 hours ahead none, so you won't find the missing ones here. If an appointment is moved, its reminders move with it.",
       "A client can turn off two reminder emails from your studio: the automatic 48h/24h reminder email, and the email a manual reminder sends when the text can't go. They do that in their own settings, or through the \"Change your email preferences\" link at the bottom of each reminder email (no account needed). Their reminder texts still go, and confirmations, changes, cancellations and receipts always go. If a client turned a reminder email off, it isn't sent, so it isn't in this log.",
       "To choose which notifications are sent, go to the \"Notification preferences\" card in Studio Settings, under \"Notifications\". There's one switch per event and channel. A dash means that event isn't sent by that channel.",
       "\"Card deposit hold ended\" goes to you, not the client: an email (and a bell notification) when POK ends a deposit's hold before you charged it, so you can ask for the deposit again.",

@@ -22,6 +22,9 @@ public class EmailRenderer : IEmailRenderer
     private static readonly string _appointmentAssignedToArtistTemplate =
         LoadEmbeddedTemplate("AppointmentAssignedToArtist.html");
 
+    private static readonly string _staffBookingForArtistTemplate =
+        LoadEmbeddedTemplate("StaffBookingForArtist.html");
+
     private static readonly string _appointmentCreatedStudioTemplate =
         LoadEmbeddedTemplate("AppointmentCreatedStudio.html");
 
@@ -64,17 +67,41 @@ public class EmailRenderer : IEmailRenderer
         string clientFirstName,
         DateTime date,
         int durationMinutes,
-        bool showBranding)
+        bool showBranding,
+        string? depositNote = null)
     {
         Dictionary<string, string> vars = new()
         {
             ["client_first_name"] = clientFirstName,
             ["appointment_date"] = date.ToString("dddd, dd MMMM yyyy 'at' HH:mm", CultureInfo.InvariantCulture),
             ["duration_minutes"] = durationMinutes.ToString(),
+            ["show_deposit"] = (depositNote is not null).ToString().ToLowerInvariant(),
+            ["deposit_note"] = System.Net.WebUtility.HtmlEncode(depositNote ?? string.Empty),
             ["show_branding"] = showBranding.ToString().ToLowerInvariant(),
         };
 
         return TemplateRenderer.Render(_confirmationTemplate, vars);
+    }
+
+    // TODO(marketing): the words of StaffBookingForArtist.html.
+    public string RenderStaffBookingForArtist(
+        string artistFirstName,
+        string clientFullName,
+        DateTime date,
+        int durationMinutes,
+        string? notes)
+    {
+        Dictionary<string, string> vars = new()
+        {
+            ["artist_first_name"] = System.Net.WebUtility.HtmlEncode(artistFirstName),
+            ["client_full_name"] = System.Net.WebUtility.HtmlEncode(clientFullName),
+            ["appointment_date"] = date.ToString("dddd, dd MMMM yyyy 'at' HH:mm", CultureInfo.InvariantCulture),
+            ["duration_minutes"] = durationMinutes.ToString(CultureInfo.InvariantCulture),
+            ["notes"] = System.Net.WebUtility.HtmlEncode(notes ?? string.Empty),
+            ["show_notes"] = (!string.IsNullOrWhiteSpace(notes)).ToString().ToLowerInvariant(),
+        };
+
+        return TemplateRenderer.Render(_staffBookingForArtistTemplate, vars);
     }
 
     public string RenderAppointmentArtistAssigned(
