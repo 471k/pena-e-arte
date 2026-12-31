@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Pena_e_Arte.Application.Appointments;
 using Pena_e_Arte.Application.Common;
 using Pena_e_Arte.Application.Notifications;
 using Pena_e_Arte.Contracts.Responses;
@@ -20,6 +21,8 @@ public class AppointmentReminderJob(
     ISmsAllowance smsAllowance,
     IAppSettings appSettings,
     IClientPreferenceLinkTokens preferenceLinks,
+    IJobScheduler jobs,
+    TimeProvider time,
     ILogger<AppointmentReminderJob> logger)
 {
     public async Task SendReminderAsync(Guid appointmentId, string type, CancellationToken ct = default)
@@ -41,6 +44,22 @@ public class AppointmentReminderJob(
             return;
         }
 
+        // The words say how far away the appointment is, so they are only sent when that is true.
+        DateTime nowUtc = time.GetUtcNow().UtcDateTime;
+        ReminderTiming timing = AppointmentReminders.TimingOf(type, appointment.Date, nowUtc);
+        if (timing != ReminderTiming.Due)
+        {
+            if (timing == ReminderTiming.TooEarly)
+            {
+                AppointmentReminders.PlanOne(jobs, appointment, type, nowUtc);
+                await db.SaveChangesAsync(ct);
+            }
+            logger.LogInformation(
+                "AppointmentReminderJob {AppointmentId}: {ReminderType} reminder not sent now ({ReminderTiming})",
+                appointmentId, type, timing);
+            return;
+        }
+
         // appointment.Date is UTC; the client reads the studio's wall-clock time (was printed as UTC,
         // i.e. 1–2 h early for an Albanian studio, until 2026-10-21).
         string? timezone = await db.Studios
@@ -50,7 +69,7 @@ public class AppointmentReminderJob(
             .FirstOrDefaultAsync(ct);
         DateTime localDate = TimezoneUtils.ToStudioLocalForRules(appointment.Date, timezone);
 
-        string timeLabel = type == "48h" ? "48 hours" : "24 hours";
+        string timeLabel = type == AppointmentReminders.TwoDays ? "48 hours" : "24 hours";
         string subject = $"Appointment Reminder — {localDate.ToString("ddd, dd MMM yyyy 'at' HH:mm", CultureInfo.InvariantCulture)}";
         // OPT2: the footer links to this client's email preferences at this studio, signed, account or not.
         string preferencesUrl = ClientPreferenceLinks.PageUrl(

@@ -171,7 +171,7 @@ public class ServiceHandlerIntegrationTests(DatabaseFixture fixture)
         CurrentTenantService tenant = new();
         tenant.SetTenant(tenantA);
         ICurrentUser user = Substitute.For<ICurrentUser>();
-        user.Role.Returns("artist");
+        user.Role.Returns("owner");
         CreateAppointmentHandler handler = new(
             db, tenant, user,
             Substitute.For<ISlotLocker>(), Substitute.For<IJobScheduler>(), Substitute.For<IRealtimeNotifier>(),
@@ -179,7 +179,7 @@ public class ServiceHandlerIntegrationTests(DatabaseFixture fixture)
 
         Func<Task> act = () => handler.Handle(new CreateAppointmentCommand(req), default);
 
-        await act.Should().ThrowAsync<NotFoundException>();
+        await act.Should().ThrowAsync<NotFoundException>().WithMessage("*Service*");
     }
 
     // ── Seed helpers ─────────────────────────────────────────────────────────────

@@ -60,7 +60,7 @@ public class AppointmentCommunicationIntegrationTests(DatabaseFixture fixture)
         owner.Role.Returns("owner");
         await using (AppDbContext db = fixture.CreateDbContext(s.StudioId))
         {
-            await new RescheduleAppointmentHandler(db, tenant, owner, Substitute.For<IRealtimeNotifier>(), Substitute.For<ISender>(), Substitute.For<IJobScheduler>())
+            await new RescheduleAppointmentHandler(db, tenant, owner, Substitute.For<IRealtimeNotifier>(), Substitute.For<ISender>(), Substitute.For<IJobScheduler>(), TimeProvider.System)
                 .Handle(new RescheduleAppointmentCommand(s.AppointmentId,
                     // A fixed 10:00 UTC: "now + 20 days" failed whenever CI ran after ~22:00 UTC, because the
                     // 60-minute session then ran past the studio's 23:59 closing in Europe/Tirane.

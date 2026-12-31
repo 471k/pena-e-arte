@@ -12,7 +12,7 @@ status: published
 
 ## Summary
 
-Send a one-off SMS reminder, either right now or scheduled for later. It's separate from the automatic 48h/24h appointment reminders the studio already sends.
+Send a one-off SMS reminder, either right now or scheduled for later. It's separate from the automatic reminders the studio already sends, 48 and 24 hours before each appointment.
 
 ## Steps
 
@@ -25,6 +25,7 @@ Send a one-off SMS reminder, either right now or scheduled for later. It's separ
 
 ## Tips
 
+- An appointment booked less than 48 hours ahead gets only the 24-hour automatic reminder. Less than 24 hours ahead, it gets none. If an appointment is moved, its automatic reminders move with it.
 - A Quick Reminder to a typed-in name and phone number doesn't create a client record. It stays a one-off text.
 - Owners can send a reminder on behalf of any artist, right from that appointment's or client's page. In the plain Owner view, the Schedule page has no Quick Reminder button, so switch to the Artist view to use it.
 - Once your plan's SMS for the month run out, a reminder to a client goes by email instead (its subject ends with "(SMS allowance used)"). A Quick Reminder to a typed-in phone number has no email to fall back on, so it's marked Failed. Automatic 48h/24h reminders already go by email, so they just skip the text.

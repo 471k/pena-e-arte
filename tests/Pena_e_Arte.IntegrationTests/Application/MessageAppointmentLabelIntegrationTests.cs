@@ -146,7 +146,7 @@ public class MessageAppointmentLabelIntegrationTests(DatabaseFixture fixture)
         tenant.SetTenant(s.StudioId);
         await using AppDbContext db = fixture.CreateDbContext(tenant);
         RescheduleAppointmentHandler handler = new(
-            db, tenant, UserFor(Guid.NewGuid(), "owner"), _realtime, Substitute.For<ISender>(), _jobs);
+            db, tenant, UserFor(Guid.NewGuid(), "owner"), _realtime, Substitute.For<ISender>(), _jobs, TimeProvider.System);
         await handler.Handle(new RescheduleAppointmentCommand(
             appointmentId, new RescheduleAppointmentRequest(newStart, 60, null)), default);
     }

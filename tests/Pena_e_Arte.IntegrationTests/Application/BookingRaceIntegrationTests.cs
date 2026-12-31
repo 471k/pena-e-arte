@@ -291,7 +291,7 @@ public class BookingRaceIntegrationTests(DatabaseFixture fixture)
         ICurrentUser staff = Substitute.For<ICurrentUser>();
         staff.Role.Returns("owner");
         await using AppDbContext db = CreateGatedDbContext(tenant, gate);
-        RescheduleAppointmentHandler handler = new(db, tenant, staff, _realtime, _sender, _jobs);
+        RescheduleAppointmentHandler handler = new(db, tenant, staff, _realtime, _sender, _jobs, TimeProvider.System);
         await handler.Handle(new RescheduleAppointmentCommand(
             appointmentId, new RescheduleAppointmentRequest(newStart, minutes, null)), default);
     }

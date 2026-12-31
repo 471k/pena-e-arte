@@ -19,9 +19,17 @@ public class CreateClientHandler(
     {
         CreateClientRequest req = command.Request;
 
-        bool exists = await db.Clients.AnyAsync(c => c.Email == req.Email, ct);
-        if (exists)
-            throw new BusinessRuleViolationException($"A client with email '{req.Email}' already exists in this studio.");
+        // An archived client isn't in the lists, so "already exists" alone would leave staff looking for somebody they can't
+        // find. TODO(marketing): the two new sentences.
+        var existing = await db.Clients
+            .Where(c => c.Email == req.Email)
+            .Select(c => new { c.ArchivedAt, c.ErasureRequestedAt })
+            .FirstOrDefaultAsync(ct);
+        if (existing is not null)
+            throw new BusinessRuleViolationException(
+                existing.ErasureRequestedAt is not null ? $"The data of the client with email '{req.Email}' is being deleted. You can add them again afterwards."
+                : existing.ArchivedAt is not null ? $"A client with email '{req.Email}' is archived. On Clients, turn on \"Show archived\" and restore them."
+                : $"A client with email '{req.Email}' already exists in this studio.");
 
         // An artist can only ever create clients assigned to themselves — any artistId supplied
         // in the request is ignored rather than trusted. Mirrors CreateDesignCommand's fix for the
@@ -72,13 +80,16 @@ public class CreateClientHandler(
 
     /// <summary>Shared by CreateClientCommand and UpdateClientArtistCommand — the two places a
     /// client's artist assignment is set from a caller-supplied id — so the not-found/inactive
-    /// checks can't silently drift apart between create and reassign.</summary>
-    internal static async Task<Artist> ResolveActiveArtistAsync(IAppDbContext db, Guid artistId, CancellationToken ct)
+    /// checks can't silently drift apart between create and reassign. A booking made by staff
+    /// (StaffBookingArtist) asks the same with a sentence of its own.</summary>
+    internal static async Task<Artist> ResolveActiveArtistAsync(
+        IAppDbContext db, Guid artistId, CancellationToken ct,
+        string inactiveMessage = "Cannot assign a client to an inactive artist.")
     {
         Artist artist = await db.Artists.FirstOrDefaultAsync(a => a.Id == artistId, ct)
             ?? throw new NotFoundException(nameof(Artist), artistId);
         if (!artist.IsActive)
-            throw new BusinessRuleViolationException("Cannot assign a client to an inactive artist.");
+            throw new BusinessRuleViolationException(inactiveMessage);
         return artist;
     }
 }

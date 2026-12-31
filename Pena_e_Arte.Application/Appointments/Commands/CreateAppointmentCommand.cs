@@ -1,6 +1,7 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Pena_e_Arte.Application.Appointments;
+using Pena_e_Arte.Application.Clients;
 using Pena_e_Arte.Application.Common;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Application.Waitlists.Commands;
@@ -48,17 +49,33 @@ public class CreateAppointmentHandler(
         }
         else
         {
-            clientId = req.ClientId;
             // R7: staff (owner, artist, admin) creating an appointment stay refused at the plan's monthly cap, with
             // the same message as before W4, before anything is written.
             await planLimits.EnsureWithinLimitAsync(QuotaType.AppointmentsPerMonth, ct);
+
+            // Both ids come from the browser: the client must be one of this studio's, and an artist books only for
+            // themselves (STAFF-BOOKING).
+            clientId = (await db.RequireBookableClientAsync(req.ClientId, ct)).Id;
+            req = req with { ArtistId = await StaffBookingArtist.ResolveAsync(db, currentUser, req.ArtistId, ct) };
         }
 
         // A client booking for themselves is held to the 50-day card-deposit limit; staff booking for a client are
         // not (the client's card payment then opens 50 days before, CreateDepositPaymentCommand).
-        AppointmentResponse response = await CreateAppointmentCoreAsync(
-            db, tenant.StudioId, clientId, req, slotLocker, jobs, realtime, sender, planLimits,
-            paymentProvider, selfBooking: currentUser.Role == "client", time.GetUtcNow().UtcDateTime, ct);
+        AppointmentResponse response;
+        try
+        {
+            response = await CreateAppointmentCoreAsync(
+                db, tenant.StudioId, clientId, req, slotLocker, jobs, realtime, sender, planLimits,
+                paymentProvider, selfBooking: currentUser.Role == "client", time.GetUtcNow().UtcDateTime, ct);
+        }
+        catch (SlotAlreadyBookedException) when (currentUser.Role != "client")
+        {
+            // The connection broke before the answer arrived and staff sent the same booking again. It is theirs: they get
+            // it, not "just booked by someone else", which would lead them to book the client twice. Nothing is sent again.
+            AppointmentResponse? same = await FindSameStaffBookingAsync(clientId, req, ct);
+            if (same is null) throw;
+            return same;
+        }
 
         // C09: a booking started from a waitlist claim closes that offer. Never fails the booking.
         if (!string.IsNullOrWhiteSpace(req.WaitlistClaimToken))
@@ -69,6 +86,20 @@ public class CreateAppointmentHandler(
             await capNotifier.NotifyIfOverCapAsync(tenant.StudioId, ct);
 
         return response;
+    }
+
+    /// <summary>An appointment staff made for this client, with this artist, at this very time. There can only be one.</summary>
+    private async Task<AppointmentResponse?> FindSameStaffBookingAsync(
+        Guid clientId, CreateAppointmentRequest req, CancellationToken ct)
+    {
+        Appointment? same = await db.Appointments.AsNoTracking()
+            .Include(a => a.Service)
+            .Include(a => a.Intake)
+            .FirstOrDefaultAsync(a =>
+                a.ClientId == clientId && a.ArtistId == req.ArtistId && a.Date == req.Date && !a.BookedByClient
+                && a.ServiceId == req.ServiceId && (a.ServiceId != null || a.DurationMinutes == req.DurationMinutes)
+                && a.Status != AppointmentStatus.Cancelled, ct);
+        return same is null ? null : Map(same);
     }
 
     /// <summary>
@@ -83,8 +114,11 @@ public class CreateAppointmentHandler(
     /// <paramref name="selfBooking"/>: true when the client books for themselves (a signed-in client, or a guest).
     /// Each caller states it: the core is shared with the anonymous guest path and can't tell who is calling. A self
     /// booking that needs a deposit, at a studio that can take card deposits, can't start more than 50 days ahead
-    /// (<see cref="CardRefundWindow"/>); staff bookings aren't limited here. <paramref name="nowUtc"/> is the caller's
-    /// injected clock, used only by that limit.
+    /// (<see cref="CardRefundWindow"/>); staff bookings aren't limited here. A booking that staff make with an artist is
+    /// confirmed at once (STAFF-BOOKING), because the person who books is the one who would confirm it: the client gets the
+    /// confirmation instead of "Booking request received". Without an artist it stays a request, as
+    /// ConfirmAppointmentCommand couldn't confirm it either. <paramref name="nowUtc"/> is the caller's injected clock, for
+    /// that limit and for the reminders.
     /// </summary>
     internal static async Task<AppointmentResponse> CreateAppointmentCoreAsync(
         IAppDbContext db,
@@ -126,6 +160,7 @@ public class CreateAppointmentHandler(
 
         int durationMinutes = service?.DurationMinutes ?? req.DurationMinutes;
         DateTime requestEnd = req.Date.AddMinutes(durationMinutes);
+        bool confirmedAtOnce = !selfBooking && req.ArtistId is not null;
 
         Artist? artist = null;
         if (req.ArtistId is Guid artistId)
@@ -326,7 +361,7 @@ public class CreateAppointmentHandler(
                 Date = req.Date,
                 EndDate = requestEnd,
                 DurationMinutes = durationMinutes,
-                Status = AppointmentStatus.Pending,
+                Status = confirmedAtOnce ? AppointmentStatus.Confirmed : AppointmentStatus.Pending,
                 DepositStatus = depositStatus,
                 BookedByClient = selfBooking, // W6: client or guest, not staff (the monthly summary's after-hours count)
                 DepositAmount = depositAmount,
@@ -375,10 +410,7 @@ public class CreateAppointmentHandler(
             // this studio reflects this new appointment immediately instead of up to 30s later.
             await planLimits.InvalidateUsageCacheAsync(QuotaType.AppointmentsPerMonth, ct);
 
-            appointment.ReminderJobId48h = jobs.ScheduleAppointmentReminder(
-                appointment.Id, "48h", appointment.Date.AddHours(-48));
-            appointment.ReminderJobId24h = jobs.ScheduleAppointmentReminder(
-                appointment.Id, "24h", appointment.Date.AddHours(-24));
+            AppointmentReminders.Plan(jobs, appointment, nowUtc);
 
             if (redeemedReferralCode is not null)
             {
@@ -419,7 +451,16 @@ public class CreateAppointmentHandler(
             AppointmentResponse response = Map(appointment, promoCodeApplied: promoCodeApplied);
             await realtime.NotifyStudioAsync(studioId, "AppointmentCreated", response, ct);
 
-            await sender.Send(new SendAppointmentCreatedNotificationCommand(appointment.Id), ct);
+            if (confirmedAtOnce)
+            {
+                StaffBookingDeposit deposit = await DepositToMentionAsync(db, paymentProvider, appointment, nowUtc, ct);
+                await sender.Send(new SendAppointmentConfirmationCommand(appointment.Id, deposit), ct);
+                await sender.Send(new SendStaffBookingNotificationCommand(appointment.Id), ct);
+            }
+            else
+            {
+                await sender.Send(new SendAppointmentCreatedNotificationCommand(appointment.Id), ct);
+            }
             jobs.EnqueueWebhookDelivery(studioId, "appointment.created", appointment.Id);
 
             return response;
@@ -429,6 +470,23 @@ public class CreateAppointmentHandler(
             if (req.ArtistId is Guid unlockArtistId)
                 await slotLocker.ReleaseLockAsync(studioId, unlockArtistId, req.Date, ct);
         }
+    }
+
+    /// <summary>
+    /// How the client of a staff booking can pay its deposit, for the sentence in the confirmation. "In My bookings" only
+    /// for somebody with an account, and only when a card can be charged there now; My bookings has nothing to pay with
+    /// otherwise.
+    /// </summary>
+    private static async Task<StaffBookingDeposit> DepositToMentionAsync(
+        IAppDbContext db, IPaymentProvider paymentProvider, Appointment appointment, DateTime nowUtc, CancellationToken ct)
+    {
+        if (appointment.DepositStatus != DepositStatus.Pending || appointment.DepositAmount <= 0m)
+            return StaffBookingDeposit.None;
+
+        bool byCard = CardRefundWindow.CanTakeCardDepositFor(appointment.Date, nowUtc)
+            && await db.Clients.AnyAsync(c => c.Id == appointment.ClientId && c.UserId != null, ct)
+            && await Payments.CardDepositAvailability.IsPossibleAsync(db, paymentProvider, appointment.StudioId, ct);
+        return byCard ? StaffBookingDeposit.InMyBookingsOrCash : StaffBookingDeposit.CashAtTheStudio;
     }
 
     /// <summary>

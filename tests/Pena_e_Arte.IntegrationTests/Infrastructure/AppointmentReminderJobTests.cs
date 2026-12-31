@@ -21,7 +21,10 @@ public class AppointmentReminderJobTests(DatabaseFixture fixture)
 {
     private readonly INotificationService _notifications = Substitute.For<INotificationService>();
     private readonly IRealtimeNotifier _realtime = Substitute.For<IRealtimeNotifier>();
+    private readonly IJobScheduler _jobs = Substitute.For<IJobScheduler>();
     private readonly IAppSettings _appSettings = AppSettingsAt("https://app.example.test");
+
+    private static readonly DateTimeOffset Now = new(2026, 10, 21, 14, 0, 0, TimeSpan.Zero);
     private readonly IClientPreferenceLinkTokens _preferenceLinks = PreferenceLinks();
 
     // OPT2: a stand-in token that names the client and studio it was issued for.
@@ -40,11 +43,13 @@ public class AppointmentReminderJobTests(DatabaseFixture fixture)
         return settings;
     }
 
-    private AppointmentReminderJob CreateSut(AppDbContext db) =>
-        new(_notifications, db, _realtime, new UnlimitedSmsAllowance(), _appSettings, _preferenceLinks, NullLogger<AppointmentReminderJob>.Instance);
+    private AppointmentReminderJob CreateSut(AppDbContext db, DateTimeOffset? now = null) =>
+        new(_notifications, db, _realtime, new UnlimitedSmsAllowance(), _appSettings, _preferenceLinks, _jobs,
+            new TestClock(now ?? Now), NullLogger<AppointmentReminderJob>.Instance);
 
     private AppointmentReminderJob CreateSutWithRealAllowance(AppDbContext db) =>
-        new(_notifications, db, _realtime, RealAllowance(db), _appSettings, _preferenceLinks, NullLogger<AppointmentReminderJob>.Instance);
+        new(_notifications, db, _realtime, RealAllowance(db), _appSettings, _preferenceLinks, _jobs,
+            new TestClock(Now), NullLogger<AppointmentReminderJob>.Instance);
 
     // W3: the studio's plan (SMS allowance) and the SMS it has already sent this month.
     private async Task SeedSmsPlan(Guid studioId, int? maxSms, int smsSentThisMonth, bool addStudio)
@@ -88,7 +93,7 @@ public class AppointmentReminderJobTests(DatabaseFixture fixture)
     [Fact]
     public async Task SendReminderAsync_UnderTheSmsAllowance_SendsSmsAndEmail()
     {
-        (Guid appointmentId, Guid studioId) = await SeedAppointmentWithClient(withPhone: true);
+        (Guid appointmentId, Guid studioId) = await SeedAppointmentWithClient(withPhone: true, hoursAhead: 24);
         await SeedSmsPlan(studioId, maxSms: 120, smsSentThisMonth: 119, addStudio: true);
 
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
@@ -101,7 +106,7 @@ public class AppointmentReminderJobTests(DatabaseFixture fixture)
     [Fact]
     public async Task SendReminderAsync_SmsAllowanceUsed_SendsOnlyTheEmail_NoSecondEmail()
     {
-        (Guid appointmentId, Guid studioId) = await SeedAppointmentWithClient(withPhone: true);
+        (Guid appointmentId, Guid studioId) = await SeedAppointmentWithClient(withPhone: true, hoursAhead: 24);
         await SeedSmsPlan(studioId, maxSms: 120, smsSentThisMonth: 120, addStudio: true);
 
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
@@ -285,10 +290,10 @@ public class AppointmentReminderJobTests(DatabaseFixture fixture)
     {
         // 14:00 UTC on 23 Oct 2026 is 16:00 in Paris (CEST) — the reminder printed 14:00 until 2026-10-21.
         (Guid appointmentId, _) = await SeedAppointmentWithClient(
-            withPhone: true, timezone: "Europe/Paris", date: new DateTime(2026, 10, 23, 14, 0, 0, DateTimeKind.Utc));
+            withPhone: true, timezone: "Europe/Paris", hoursAhead: 48);
 
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
-        await CreateSut(db).SendReminderAsync(appointmentId, "24h");
+        await CreateSut(db, now: Now.AddDays(1)).SendReminderAsync(appointmentId, "24h");
 
         await _notifications.Received(1).SendEmailAsync(
             Arg.Any<string>(),
@@ -327,7 +332,7 @@ public class AppointmentReminderJobTests(DatabaseFixture fixture)
     public async Task SendReminderAsync_BothRemindersStoredOn_SendsEmailAndSms()
     {
         Guid userId = Guid.NewGuid();
-        (Guid appointmentId, Guid studioId) = await SeedAppointmentWithClient(withPhone: true, userId: userId);
+        (Guid appointmentId, Guid studioId) = await SeedAppointmentWithClient(withPhone: true, hoursAhead: 24, userId: userId);
         await SeedPreference(userId, studioId, NotificationType.AppointmentReminder, enabled: true);
         await SeedPreference(userId, studioId, NotificationType.ManualReminder, enabled: true);
 
@@ -342,7 +347,7 @@ public class AppointmentReminderJobTests(DatabaseFixture fixture)
     public async Task SendReminderAsync_AutomaticEmailOff_SkipsTheEmail_SmsExactlyAsToday()
     {
         Guid userId = Guid.NewGuid();
-        (Guid appointmentId, Guid studioId) = await SeedAppointmentWithClient(withPhone: true, userId: userId);
+        (Guid appointmentId, Guid studioId) = await SeedAppointmentWithClient(withPhone: true, hoursAhead: 24, userId: userId);
         await SeedPreference(userId, studioId, NotificationType.AppointmentReminder, enabled: false);
         List<string> smsBodies = [];
         _notifications
@@ -396,7 +401,7 @@ public class AppointmentReminderJobTests(DatabaseFixture fixture)
     public async Task SendReminderAsync_AutomaticEmailOff_SmsAllowanceUsed_NoTextAsToday_AndNoEmailInstead()
     {
         Guid userId = Guid.NewGuid();
-        (Guid appointmentId, Guid studioId) = await SeedAppointmentWithClient(withPhone: true, userId: userId);
+        (Guid appointmentId, Guid studioId) = await SeedAppointmentWithClient(withPhone: true, hoursAhead: 24, userId: userId);
         await SeedPreference(userId, studioId, NotificationType.AppointmentReminder, enabled: false);
         await SeedSmsPlan(studioId, maxSms: 120, smsSentThisMonth: 120, addStudio: true);
 
@@ -414,7 +419,7 @@ public class AppointmentReminderJobTests(DatabaseFixture fixture)
     public async Task SendReminderAsync_AutomaticEmailOff_ClientWithNoPhone_SendsNothing()
     {
         Guid userId = Guid.NewGuid();
-        (Guid appointmentId, Guid studioId) = await SeedAppointmentWithClient(withPhone: false, userId: userId);
+        (Guid appointmentId, Guid studioId) = await SeedAppointmentWithClient(withPhone: false, hoursAhead: 24, userId: userId);
         await SeedPreference(userId, studioId, NotificationType.AppointmentReminder, enabled: false);
 
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
@@ -496,7 +501,7 @@ public class AppointmentReminderJobTests(DatabaseFixture fixture)
         bool withPhone,
         AppointmentStatus status = AppointmentStatus.Pending,
         string? timezone = null,
-        DateTime? date = null,
+        int hoursAhead = 48,
         string? notes = null,
         Guid? userId = null)
     {
@@ -538,13 +543,14 @@ public class AppointmentReminderJobTests(DatabaseFixture fixture)
         ctx.Artists.Add(artist);
         await ctx.SaveChangesAsync();
 
+        DateTime date = Now.UtcDateTime.AddHours(hoursAhead);
         Appointment appointment = new()
         {
             StudioId = studioId,
             ArtistId = artist.Id,
             ClientId = client.Id,
-            Date = date ?? DateTime.UtcNow.AddDays(2),
-            EndDate = (date ?? DateTime.UtcNow.AddDays(2)).AddHours(2),
+            Date = date,
+            EndDate = date.AddHours(2),
             DurationMinutes = 120,
             Status = status,
             DepositStatus = DepositStatus.Paid,

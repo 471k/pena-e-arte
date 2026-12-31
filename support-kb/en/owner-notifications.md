@@ -26,6 +26,7 @@ See every email and SMS notification your studio has sent to clients, and whethe
 
 - Aftercare emails and texts show up here too. There's one entry per channel, each marked sent or failed.
 - If an email's subject ends with "(SMS allowance used)", it was sent in place of a text, because your plan's SMS for the month were used up.
+- An appointment booked less than 48 hours ahead gets only the 24-hour automatic reminder, and less than 24 hours ahead none, so you won't find the missing ones here. If an appointment is moved, its reminders move with it.
 - A client can turn off two reminder emails from your studio: the automatic 48h/24h reminder email, and the email a manual reminder sends when the text can't go. They do that in their own settings, or through the "Change your email preferences" link at the bottom of each reminder email (no account needed). Their reminder texts still go, and confirmations, changes, cancellations and receipts always go. If a client turned a reminder email off, it isn't sent, so it isn't in this log.
 - To choose which notifications are sent, go to the "Notification preferences" card in Studio Settings, under "Notifications". There's one switch per event and channel. A dash means that event isn't sent by that channel.
 - "Card deposit hold ended" goes to you, not the client: an email (and a bell notification) when POK ends a deposit's hold before you charged it, so you can ask for the deposit again.
