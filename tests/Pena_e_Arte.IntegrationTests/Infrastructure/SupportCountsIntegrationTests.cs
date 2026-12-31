@@ -187,7 +187,7 @@ public class SupportCountsIntegrationTests(DatabaseFixture fixture, RedisFixture
         _clock.UtcNow = _clock.UtcNow.AddDays(1);
         (await FullAsync("a", "1")).Should().BeFalse();
 
-        async Task<bool> FullAsync(string session, string ip) => (await TakeAsync(Visitor(session, ip), settings)).Full == SupportQuotaPlace.FullForEveryone;
+        async Task<bool> FullAsync(string session, string ip) => (await TakeAsync(Visitor(session, ip), settings)).Full == SupportQuotaPlace.FullForGuests;
     }
 
     [Fact]
@@ -227,7 +227,7 @@ public class SupportCountsIntegrationTests(DatabaseFixture fixture, RedisFixture
             ? new RedisTimeoutException("slow", CommandStatus.Sent)
             : new RedisConnectionException(ConnectionFailureType.UnableToConnect, "down")));
 
-        (await TakeAsync(Visitor("a", "1"), Settings(), broken)).Full.Should().Be(SupportQuotaPlace.FullForEveryone);
+        (await TakeAsync(Visitor("a", "1"), Settings(), broken)).Full.Should().Be(SupportQuotaPlace.FullForGuests);
         _log.Entries.Should().ContainSingle().Which.Level.Should().Be(LogLevel.Warning);
     }
 

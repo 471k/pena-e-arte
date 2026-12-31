@@ -15,7 +15,7 @@ public class VirtualSupportSettingsTests
     [InlineData("staging", "Enabled", "true")]
     [InlineData("staging", "GuestEnabled", "true")]
     [InlineData("staging", "ScreenshotsEnabled", "true")]
-    [InlineData("staging", "Model", "claude-sonnet-5-6")]
+    [InlineData("staging", "Model", "claude-haiku-5-5")]
     public void EachEnvironment_SaysWhatIsOn(string environment, string setting, string expected)
     {
         string overlay = Read("k8s", "overlays", environment, "api-config-patch.yaml");

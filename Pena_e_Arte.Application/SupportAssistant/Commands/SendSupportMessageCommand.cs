@@ -117,9 +117,13 @@ public class SendSupportMessageHandler(
         IReadOnlyList<SupportSection> sections = await retrieval.FindAsync(text, history, route, caller.Audiences, ct);
         if (sections.Count == 0) return Fixed(SupportReplies.NoAnswer, SupportOutcomes.NoAnswer, handoff: true);
 
-        SupportQuotaPlace place = await availability.StateAsync(caller.IsGuest, ct) == SupportState.On
-            ? await quota.TakeAsync(caller)
-            : SupportQuotaPlace.None(SupportQuotaPlace.FullForEveryone);
+        SupportQuotaPlace place = await availability.StateAsync(caller.IsGuest, ct) switch
+        {
+            SupportState.On => await quota.TakeAsync(caller),
+            SupportState.Paused when !caller.IsGuest => SupportQuotaPlace.None(SupportQuotaPlace.FullForEveryone),
+            // Visitors, and the moment in which somebody switches it off: that has nothing to do with "this month".
+            _ => SupportQuotaPlace.None(SupportQuotaPlace.FullForGuests),
+        };
         if (place.Full is not null) return Fixed(place.Full, SupportOutcomes.QuotaBlocked, handoff: true);
 
         SupportPicture? shown = picture is { Bytes.Length: > 0 } && model.TakesPictures ? picture : null;

@@ -102,9 +102,11 @@ public class SendSupportMessageTests
     [Fact]
     public async Task EveryFixedReply_ComesWithoutTheModel_AndIsNeverCounted()
     {
+        // "can't breathe" is medical and an emergency: the more urgent group answers.
+        HashSet<string> emergency = [.. Kb.Topics.Single(t => t.Name == "emergency").Phrases];
         List<(string Message, string Reply)> cases =
         [
-            .. Kb.Topics.SelectMany(t => t.Phrases.Select(p => (p, t.Reply))),
+            .. Kb.Topics.SelectMany(t => t.Phrases.Where(p => t.Name != "medical" || !emergency.Contains(p)).Select(p => (p, t.Reply))),
             .. Kb.Intents.Identity.Phrases.Select(p => (p, SupportReplies.Identity)),
             .. Kb.Intents.Handoff.Phrases.Select(p => (p, SupportReplies.Handoff)),
             .. Kb.Intents.SmallTalk.SelectMany(g => g.Phrases.Select(p => (p, g.Reply))),
@@ -374,6 +376,7 @@ public class SendSupportMessageTests
         SupportMessageResponse response = await SendAsync(await ChatAsync(), Question);
 
         (response.Reply, response.Outcome).Should().Be((SupportQuotaPlace.FullForEveryone, SupportOutcomes.QuotaBlocked));
+        SupportBlocks.ToText(response.Blocks).Should().Be("I've answered all I can this month. You can still search the guides or talk to a person.");
         await NothingWasCountedOrSentAsync();
         (await ConfigAsync(guest: false)).AssistantEnabled.Should().BeFalse();
         (await ConfigAsync(guest: false, new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero))).AssistantEnabled.Should().BeTrue();

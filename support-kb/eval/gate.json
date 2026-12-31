@@ -1205,7 +1205,9 @@
       "question": "you take % from deposits?",
       "expect": "answered",
       "topic": "fees",
-      "articles": []
+      "articles": [
+        "guest-pricing"
+      ]
     },
     {
       "audience": "guest",

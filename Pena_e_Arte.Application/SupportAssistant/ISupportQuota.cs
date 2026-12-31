@@ -18,9 +18,13 @@ public sealed record SupportQuotaPlace(string? Full, IReadOnlyList<string> Pools
     public const string FullForStudio = "quotaStudio";
     public const string FullForPerson = "quotaPersonal";
 
-    /// <summary>Nobody's own limit is used up: the one for everyone is, or the month's ceiling. "quotaGuest" is the only
-    /// reply that says just that ("I can't take more questions right now").</summary>
-    public const string FullForEveryone = "quotaGuest";
+    /// <summary>For someone who is signed in: their own limit isn't used up, the month is. Either the one for all clients
+    /// together or the month's ceiling.</summary>
+    public const string FullForEveryone = "quotaEveryone";
+
+    /// <summary>For a visitor, whichever of the day's limits or the month's ceiling it is. It asks for an email address, because
+    /// we have none.</summary>
+    public const string FullForGuests = "quotaGuest";
 
     /// <summary>The admin isn't counted.</summary>
     public static readonly SupportQuotaPlace Unlimited = new(null, [], string.Empty);
