@@ -1,11 +1,13 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { Provider } from "react-redux";
 import { configureStore } from "@reduxjs/toolkit";
 
 import { SuspensionBanner } from "@/shared/components/SuspensionBanner";
 import type { StudioResponse } from "@/features/studios/studiosApi";
+import { closeAssistant, useAssistantWindow } from "@/features/support/assistantWindow";
 import uiReducer from "@/features/ui/uiSlice";
 import authReducer from "@/features/auth/authSlice";
 
@@ -48,12 +50,12 @@ const PAST_DUE_STUDIO: StudioResponse = {
 
 // ── Store helper ───────────────────────────────────────────────────────────────
 
-function makeStoreWithSuspension(suspended: boolean) {
+function makeStoreWithSuspension(suspended: boolean, impersonating = false) {
   return configureStore({
     reducer: { auth: authReducer, ui: uiReducer },
     preloadedState: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      auth: { user: null, token: null, tenantId: null, role: null, pendingReferralCode: null, impersonation: null } as any,
+      auth: { user: null, token: null, tenantId: null, role: null, pendingReferralCode: null, impersonation: impersonating ? {} : null } as any,
       ui:   { readOnlyError: null, sessionExpired: false, studioSuspended: suspended, planLimitError: null, impersonationScopeError: null, impersonationSessionExpired: false },
     },
   });
@@ -61,12 +63,19 @@ function makeStoreWithSuspension(suspended: boolean) {
 
 // ── Render helpers ─────────────────────────────────────────────────────────────
 
-function renderBanner(props: Parameters<typeof SuspensionBanner>[0] = {}, suspended = false) {
-  const store = makeStoreWithSuspension(suspended);
+/** Says what the help window would show. */
+function HelpWindow() {
+  const { open, view } = useAssistantWindow();
+  return <output data-testid="help-window">{open ? view : "closed"}</output>;
+}
+
+function renderBanner(props: Parameters<typeof SuspensionBanner>[0] = {}, suspended = false, impersonating = false) {
+  const store = makeStoreWithSuspension(suspended, impersonating);
   render(
     <Provider store={store}>
       <MemoryRouter>
         <SuspensionBanner {...props} />
+        <HelpWindow />
       </MemoryRouter>
     </Provider>,
   );
@@ -139,6 +148,36 @@ describe("SuspensionBanner", () => {
   it("renders owner reactivation link when role='owner' (default) with studio prop", () => {
     renderBanner({ studio: SUSPENDED_STUDIO });
     expect(screen.getByRole("link", { name: /reactivate your subscription/i })).toBeInTheDocument();
+  });
+
+  // ── Support (SUPPORT-SUSPENDED-STUDIO) ───────────────────────────────────────
+
+  afterEach(closeAssistant);
+
+  it.each([
+    ["the owner", { studio: SUSPENDED_STUDIO }],
+    ["the owner of an unpaid studio", { studio: PAST_DUE_STUDIO }],
+    ["an artist", { role: "artist" as const }],
+  ])("'Contact support' opens the request form in the help window, for %s", async (_who, props) => {
+    renderBanner(props, true);
+    expect(screen.queryByRole("link", { name: /support/i })).not.toBeInTheDocument();
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Contact support" }));
+
+    expect(screen.getByTestId("help-window")).toHaveTextContent("new-request");
+  });
+
+  it("sends a client to the studio, not to support", () => {
+    renderBanner({ role: "client" }, true);
+    expect(screen.getByRole("alert")).toHaveTextContent("Contact the studio for assistance.");
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it.each(["owner", "artist"] as const)("offers an admin who looks at the studio as its %s nothing that isn't there", (role) => {
+    renderBanner({ studio: SUSPENDED_STUDIO, role }, false, true);
+    expect(screen.getByRole("alert")).toHaveTextContent(/suspended/);
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
   // ── PastDue-specific copy (owner only) ────────────────────────────────────────

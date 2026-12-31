@@ -591,7 +591,8 @@ export function AdminStudioDetailPage() {
                       </p>
                       {confirmPlatform === "suspend" && (
                         <p className="text-xs text-muted-foreground">
-                          This immediately hides the studio from Discover and blocks all owner and artist logins.
+                          This immediately hides the studio from Discover and closes the app for its owner, artists and
+                          clients. They can still sign in, see that it's suspended and write to support.
                           If it pays by card through POK, its card plan is cancelled now, with no refund; after it's
                           reactivated, it's on the Free plan and subscribes again.
                         </p>

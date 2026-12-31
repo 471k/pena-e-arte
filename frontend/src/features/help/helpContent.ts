@@ -3052,7 +3052,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Suspended studios don't get payment-reminder emails, and their revenue shows as \"paused\" on the dashboard.",
     ],
     warnings: [
-      "Suspending a studio immediately hides it from Discover and blocks logins for its owner and all its artists. It takes effect right away, but it can be undone anytime with \"Reactivate Studio\".",
+      "Suspending a studio immediately hides it from Discover and closes the app for its owner, artists and clients. They can still sign in, but all they can do is read that the studio is suspended and write to support, and the owner can open Billing. It takes effect right away, but it can be undone anytime with \"Reactivate Studio\".",
       "A studio paying by card through POK: POK can't pause a card plan, so suspending cancels it on POK straight away, with no refund. After you reactivate the studio it's on the Free plan, and its owner subscribes again.",
     ],
   },
@@ -3834,7 +3834,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: "faq-admin-suspend-effect",
     roles: [Admin],
     question: "What happens to a studio immediately after I suspend it?",
-    answer: "It's hidden from Discover right away, and its owner and all its artists are immediately blocked from logging in. Nothing is deleted, and you can reverse it anytime with \"Reactivate Studio\". If the studio pays by card through POK, its card plan is also cancelled on POK straight away (POK can't pause one), with no refund, so after reactivation it's on the Free plan.",
+    answer: "It's hidden from Discover right away, and the app closes for its owner, artists and clients. They can still sign in, but all they can do is read that the studio is suspended and write to support, and the owner can open Billing. Nothing is deleted, and you can reverse it anytime with \"Reactivate Studio\". If the studio pays by card through POK, its card plan is also cancelled on POK straight away (POK can't pause one), with no refund, so after reactivation it's on the Free plan.",
     relatedArticleIds: ["admin-suspend-studio"],
   },
   {

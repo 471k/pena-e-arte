@@ -27,5 +27,5 @@ Temporarily lock a studio out of the platform without deleting anything, or rest
 
 ## Warnings
 
-- Suspending a studio immediately hides it from Discover and blocks logins for its owner and all its artists. It takes effect right away, but it can be undone anytime with "Reactivate Studio".
+- Suspending a studio immediately hides it from Discover and closes the app for its owner, artists and clients. They can still sign in, but all they can do is read that the studio is suspended and write to support, and the owner can open Billing. It takes effect right away, but it can be undone anytime with "Reactivate Studio".
 - A studio paying by card through POK: POK can't pause a card plan, so suspending cancels it on POK straight away, with no refund. After you reactivate the studio it's on the Free plan, and its owner subscribes again.
