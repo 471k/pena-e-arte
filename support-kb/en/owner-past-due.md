@@ -25,5 +25,5 @@ If a card payment for your plan fails, your studio isn't suspended. It keeps wor
 
 - Paying by card through POK? Your studio keeps working while POK tries the card again over the next days. The amber banner says so, with the date of the next try when POK has told us. The reminder emails give you that date too. Open Billing from the banner to update the card or retry the payment now. If every try fails, your studio moves to the Free plan and you get an email saying why; your data stays, and you can subscribe again at any time.
 - Paying by card through POK? Every page and button keeps working while POK retries, until your studio moves to the Free plan.
-- Paying in cash or by bank transfer? Every page and button keeps working too when a month ends and the next one isn't paid yet. You have seven days from our first email. Billing and your dashboard show the last day. After that your studio moves to the Free plan.
+- Paying in cash or by bank transfer? Every page and button keeps working too when a month ends and the next one isn't paid yet. You have seven days from the email that says the month has ended. Billing and your dashboard show the last day. After that your studio moves to the Free plan.
 - Still getting reminder emails after you've fixed billing? Contact support. The payment may be slow to show up on our side.

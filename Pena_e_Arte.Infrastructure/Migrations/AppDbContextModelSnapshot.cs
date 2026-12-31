@@ -4780,6 +4780,9 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                     b.Property<bool>("CancelAtPeriodEnd")
                         .HasColumnType("tinyint(1)");
 
+                    b.Property<DateTime?>("CashEndsSoonFor")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<DateTime?>("CashNoticeAt")
                         .HasColumnType("datetime(6)");
 

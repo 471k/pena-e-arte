@@ -13,9 +13,9 @@ using Pena_e_Arte.Infrastructure.Persistence;
 namespace Pena_e_Arte.Infrastructure.Jobs;
 
 /// <summary>
-/// The three steps of an unpaid cash or bank transfer plan (<see cref="UnpaidCashPlan"/>), run by
-/// <see cref="SubscriptionLifecycleSweepJob"/> as its rule 6: the email that the paid month ended, the reminder three days
-/// later, and the move to the Free plan seven days after the first email was accepted.
+/// The steps around the end of a month paid in cash or by bank transfer (<see cref="UnpaidCashPlan"/>), run by
+/// <see cref="SubscriptionLifecycleSweepJob"/> as its rule 6: the email three days before it ends, the one that it ended,
+/// the reminder three days later, and the move to the Free plan seven days after the email that it ended was accepted.
 /// <para><b>Nothing happens twice, however many runs there are at once.</b> Each email is claimed first with one
 /// conditional UPDATE that asks the whole rule again, so a payment recorded a moment earlier sends nothing. The move runs
 /// under the studio's subscription row lock and reads the row after taking it, so a payment recorded meanwhile wins. A
@@ -44,11 +44,45 @@ public class UnpaidCashPlanSteps(
 
     internal Task<StepOutcome> RunAsync(Subscription read, UnpaidCashStep step, CancellationToken ct) => step switch
     {
+        UnpaidCashStep.EndsSoon => SendEndsSoonAsync(read, ct),
         UnpaidCashStep.FirstEmail => SendFirstEmailAsync(read, ct),
         UnpaidCashStep.Reminder => SendReminderAsync(read, ct),
         UnpaidCashStep.MoveToFree => MoveToFreeAsync(read, ct),
         _ => Task.FromResult(StepOutcome.NothingToDo),
     };
+
+    private async Task<StepOutcome> SendEndsSoonAsync(Subscription read, CancellationToken ct)
+    {
+        DateTime now = Now();
+        DateTime end = read.CurrentPeriodEnd;
+
+        int claimed = await db.Subscriptions
+            .WhereCashPlanEndsSoon(db, now)
+            .Where(s => s.Id == read.Id && s.CurrentPeriodEnd == end)
+            .ExecuteUpdateAsync(set => set.SetProperty(s => s.CashEndsSoonFor, (DateTime?)end), ct);
+        if (claimed == 0)
+            return StepOutcome.NothingToDo;
+
+        string endsOn = DateIn(read.Studio, end);
+        try
+        {
+            bool sent = await SendAsync(read.Studio, CashPlanEmails.EndsSoonSubject(PlanName(read), endsOn),
+                CashPlanEmails.EndsSoonBody(read.Studio.Name, PlanName(read), endsOn, CanPayByCard(read.Studio)),
+                kind: null, now, ct);
+            if (!sent) await GiveBackAsync();
+            return sent ? StepOutcome.EmailSent : StepOutcome.EmailFailed;
+        }
+        catch (OperationCanceledException)
+        {
+            // The app is stopping in the middle of it. Twice is better than never: the claim doesn't lapse by itself here.
+            await GiveBackAsync();
+            throw;
+        }
+
+        Task GiveBackAsync() => db.Subscriptions
+            .Where(s => s.Id == read.Id && s.CashEndsSoonFor == end)
+            .ExecuteUpdateAsync(set => set.SetProperty(s => s.CashEndsSoonFor, (DateTime?)null), CancellationToken.None);
+    }
 
     private async Task<StepOutcome> SendFirstEmailAsync(Subscription read, CancellationToken ct)
     {
@@ -179,7 +213,8 @@ public class UnpaidCashPlanSteps(
                 await notifications.SendEmailAsync(studio.OwnerEmail, subject, body, PlatformContacts.SupportEmail, ct);
                 sent = true;
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            // An email service that doesn't answer in time cancels too (TaskCanceledException). Only the app's own stop goes on.
+            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
             {
                 logger.LogWarning(ex, "Unpaid plan email for studio {StudioId} failed", studio.Id);
             }

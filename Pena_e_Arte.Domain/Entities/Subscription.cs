@@ -74,6 +74,10 @@ public class Subscription
     /// later.</summary>
     public DateTime? CashReminderFor { get; set; }
 
+    /// <summary>CASH-MONTH-REMINDER: the period end the owner was told about three days before it came. Null when never
+    /// told. Like the three above, a payment makes it meaningless and nothing clears it.</summary>
+    public DateTime? CashEndsSoonFor { get; set; }
+
     /// <summary>Admin-set opt-out of the automated dunning email schedule for this studio. For a card plan only the
     /// reminder emails stop. For a plan paid in cash or by bank transfer it also stops the move to Free, so the studio
     /// stays on its plan (CASH-PLANS, Phi, 23 Dec 2026).</summary>

@@ -10,6 +10,7 @@ namespace Pena_e_Arte.Application.Billing;
 /// The studio keeps the plan for <see cref="DaysToPay"/> days after the owner was told, then moves to Free
 /// (SubscriptionLifecycleSweepJob, rule 6). Which plans, when the next step is due and the dates people are shown are
 /// decided here and nowhere else: the sweep, the owner's and the admin's answers and the admin alert all read this.
+/// Also which plans are told three days before that month ends (<see cref="WhereCashPlanEndsSoon"/>, CASH-MONTH-REMINDER).
 /// <para>Every date is a day in Tirana, where the platform is run: "three days later" is the same time of day three days
 /// on, also over a change of summer time.</para>
 /// </summary>
@@ -20,6 +21,13 @@ public static class UnpaidCashPlan
 
     /// <summary>When the second email goes, counted from the first.</summary>
     public const int ReminderAfterDays = 3;
+
+    /// <summary>How long before the end of a paid month its owner is told that it ends (Phi, 25 Dec 2026).</summary>
+    public const int EndsSoonDays = 3;
+
+    /// <summary>Nobody who paid within these days is told that a month ends: a payment that came very late pays for a month
+    /// that may end at once, and would be answered with a request for more money.</summary>
+    public const int PaidLatelyDays = 7;
 
     /// <summary>Emails and moves only from 08:00 and before 20:00 in Tirana, so nobody hears of it at night.</summary>
     public const int FirstHourTirane = 8;
@@ -45,21 +53,48 @@ public static class UnpaidCashPlan
     /// </summary>
     public static IQueryable<Subscription> WhereUnpaidCashPlan(
         this IQueryable<Subscription> subscriptions, IAppDbContext db, DateTime now) =>
-        subscriptions.Where(s =>
-            s.Status == SubscriptionStatus.Active
-            && s.PokSubscriptionId == null
-            && s.BilledUnitAmount > 0m
-            && !s.CancelAtPeriodEnd
-            && s.CurrentPeriodEnd <= now
-            && s.Studio.IsActive
-            && !db.PokPeriodEndCharges.Any(c => c.SubscriptionId == s.Id
-                && (c.Status == PokPeriodEndChargeStatus.Scheduled || c.Status == PokPeriodEndChargeStatus.Retrying)));
+        subscriptions.WhereCashPlanGoesOn(db).Where(s => s.CurrentPeriodEnd <= now);
 
     /// <summary>The unpaid plans that get the emails and move to Free: all but those the admin excluded ("Exclude From
     /// Dunning" stops both).</summary>
     public static IQueryable<Subscription> WhereUnpaidCashPlanMovesToFree(
         this IQueryable<Subscription> subscriptions, IAppDbContext db, DateTime now) =>
         subscriptions.WhereUnpaidCashPlan(db, now).Where(s => !s.DunningExcludedManually);
+
+    /// <summary>
+    /// The plans whose paid month ends within the next <see cref="EndsSoonDays"/> days and whose owner hasn't been told
+    /// so for this end: the same plans as <see cref="WhereUnpaidCashPlanMovesToFree"/>, a few days earlier. Not one that
+    /// paid within the last <see cref="PaidLatelyDays"/> days. Once the month is over it's too late for this email: the
+    /// one that says it has ended takes over.
+    /// </summary>
+    public static IQueryable<Subscription> WhereCashPlanEndsSoon(
+        this IQueryable<Subscription> subscriptions, IAppDbContext db, DateTime now)
+    {
+        DateTime endsBy = InvoiceDeadlines.AddTiraneDays(now, EndsSoonDays);
+        DateTime paidLately = now.AddDays(-PaidLatelyDays);
+        return subscriptions.WhereCashPlanGoesOn(db).Where(s =>
+            !s.DunningExcludedManually
+            && s.CurrentPeriodEnd > now
+            && s.CurrentPeriodEnd <= endsBy
+            && s.CashEndsSoonFor != s.CurrentPeriodEnd
+            && !db.SubscriptionRevenueEvents.Any(e => e.SubscriptionId == s.Id
+                && e.Source == InvoiceItemsLoader.ManualActivationSource && e.MrrAfter > 0m && e.OccurredAt > paidLately));
+    }
+
+    /// <summary>What both rules share: a plan paid by hand that is meant to go on after the paid month.</summary>
+    private static IQueryable<Subscription> WhereCashPlanGoesOn(this IQueryable<Subscription> subscriptions, IAppDbContext db) =>
+        subscriptions.Where(s =>
+            s.Status == SubscriptionStatus.Active
+            && s.PokSubscriptionId == null
+            && s.BilledUnitAmount > 0m
+            && !s.CancelAtPeriodEnd
+            && s.Studio.IsActive
+            && !db.PokPeriodEndCharges.Any(c => c.SubscriptionId == s.Id
+                && (c.Status == PokPeriodEndChargeStatus.Scheduled || c.Status == PokPeriodEndChargeStatus.Retrying)));
+
+    /// <summary>Whether it is an hour in Tirana at which owners are written to.</summary>
+    public static bool IsTimeToWrite(DateTime now) =>
+        InvoiceDeadlines.ToTirane(now).Hour is >= FirstHourTirane and < EndHourTirane;
 
     /// <summary>Whether a row can be unpaid at all, without a query: false for every studio that is paid up, on a card
     /// plan or on Free. <see cref="WhereUnpaidCashPlan"/> decides.</summary>
@@ -82,9 +117,9 @@ public static class UnpaidCashPlan
     /// <summary>What an unpaid plan needs now. Asked only for a row <see cref="WhereUnpaidCashPlanMovesToFree"/> matches.</summary>
     public static UnpaidCashStep StepDue(Subscription subscription, DateTime now)
     {
-        DateTime local = InvoiceDeadlines.ToTirane(now);
-        if (local.Hour is < FirstHourTirane or >= EndHourTirane)
+        if (!IsTimeToWrite(now))
             return UnpaidCashStep.None;
+        DateTime local = InvoiceDeadlines.ToTirane(now);
 
         if (NoticeAcceptedAt(subscription, now) is not { } noticeAt)
             return CanClaimNotice(subscription, now) ? UnpaidCashStep.FirstEmail : UnpaidCashStep.None;
@@ -111,6 +146,10 @@ public static class UnpaidCashPlan
 public enum UnpaidCashStep
 {
     None,
+
+    /// <summary>Three days before the paid month ends (<see cref="UnpaidCashPlan.WhereCashPlanEndsSoon"/>). Nothing is
+    /// unpaid yet, so <see cref="UnpaidCashPlan.StepDue"/> never answers this one.</summary>
+    EndsSoon,
 
     /// <summary>The paid month has ended: how to pay the next one, and until when.</summary>
     FirstEmail,

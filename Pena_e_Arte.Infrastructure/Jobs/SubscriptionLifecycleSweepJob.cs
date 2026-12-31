@@ -38,6 +38,8 @@ namespace Pena_e_Arte.Infrastructure.Jobs;
 ///    row seven days after the first was accepted. Only from 08:00 and before 20:00 in Tirana. Each step claims its row,
 ///    so two runs never do it twice, and a payment recorded in between wins (UnpaidCashPlanSteps). Access never stops
 ///    during those days: Status stays Active.
+///    CASH-MONTH-REMINDER (25 Dec 2026, Phi): and one email three days before such a month ends, in the same hours, once
+///    for each end, unless a payment was recorded in the last seven days (UnpaidCashPlan.WhereCashPlanEndsSoon).
 /// Every other status is untouched.
 /// W9 (9 Dec 2026): the Stripe-mode outcomes (trial to GracePeriod, grace to Cancelled) are gone; the rules above are
 /// the same in Pok and None mode.
@@ -176,6 +178,7 @@ public class SubscriptionLifecycleSweepJob(
             "{NullTrialEnd} trialing with no trial end, left alone (active studio {NullTrialEndActive}, inactive {NullTrialEndInactive}), " +
             "{CashCancelPast} cancelled cash plan(s) past period end (active studio {CashCancelPastActive}, inactive {CashCancelPastInactive}), " +
             "{WarningsDue} trial(s) due a 48-hour warning ({WarningsSent} sent), " +
+            "{CashEndsSoonDue} paid month(s) due an email before the end, " +
             "{CashUnpaid} unpaid cash plan(s) and {CashExcluded} excluded, " +
             "due now {CashFirstDue} first email(s), {CashReminderDue} reminder(s), {CashMoveDue} move(s) to Free " +
             "({CashEmailsSent} email(s) sent, {CashEmailsFailed} failed, {CashMoved} moved); " +
@@ -186,6 +189,7 @@ public class SubscriptionLifecycleSweepJob(
             nullTrialEnd.Total, nullTrialEnd.Active, nullTrialEnd.Inactive,
             cashCancelPast.Total, cashCancelPast.Active, cashCancelPast.Inactive,
             warningsDue, warningsSent,
+            cashUnpaid.EndsSoonDue,
             cashUnpaid.Unpaid, cashUnpaid.Excluded,
             cashUnpaid.FirstEmailDue, cashUnpaid.ReminderDue, cashUnpaid.MoveDue,
             cashUnpaid.EmailsSent, cashUnpaid.EmailsFailed, cashUnpaid.Moved,
@@ -237,6 +241,15 @@ public class SubscriptionLifecycleSweepJob(
             .Include(s => s.Plan)
             .OrderBy(s => s.CurrentPeriodEnd)
             .ToListAsync(ct);
+        List<Subscription> endingSoon = !UnpaidCashPlan.IsTimeToWrite(now) ? [] : await db.Subscriptions.AsNoTracking()
+            .WhereCashPlanEndsSoon(db, now)
+            .Include(s => s.Studio)
+            .Include(s => s.Plan)
+            .OrderBy(s => s.CurrentPeriodEnd)
+            .ToListAsync(ct);
+
+        foreach (Subscription subscription in endingSoon)
+            await TakeStepAsync(subscription, UnpaidCashStep.EndsSoon);
 
         foreach (Subscription subscription in unpaid)
         {
@@ -247,17 +260,25 @@ public class SubscriptionLifecycleSweepJob(
             }
 
             count.Unpaid++;
-            UnpaidCashStep step = UnpaidCashPlan.StepDue(subscription, now);
-            if (step == UnpaidCashStep.None) continue;
+            await TakeStepAsync(subscription, UnpaidCashPlan.StepDue(subscription, now));
+        }
+
+        return count;
+
+        async Task TakeStepAsync(Subscription subscription, UnpaidCashStep step)
+        {
+            if (step == UnpaidCashStep.None) return;
             count.AddDue(step);
-            if (!apply) continue;
+            if (!apply) return;
 
             UnpaidCashPlanSteps.StepOutcome outcome = await cashPlans.RunAsync(subscription, step, ct);
             count.Add(outcome);
-            logger.LogInformation("SubscriptionLifecycleSweepJob {StudioId}: unpaid cash plan, {Step}: {Outcome}",
+            logger.LogInformation("SubscriptionLifecycleSweepJob {StudioId}: {Plan} cash plan, {Step}: {Outcome}",
                 subscription.StudioId,
+                step == UnpaidCashStep.EndsSoon ? "paid" : "unpaid",
                 step switch
                 {
+                    UnpaidCashStep.EndsSoon => "email before the month ends",
                     UnpaidCashStep.FirstEmail => "first email",
                     UnpaidCashStep.Reminder => "reminder",
                     _ => "seven days are over",
@@ -270,8 +291,6 @@ public class SubscriptionLifecycleSweepJob(
                     _ => "nothing to do, paid or done by another run meanwhile",
                 });
         }
-
-        return count;
     }
 
     private bool ResolveApplyMode()
@@ -291,17 +310,19 @@ public class SubscriptionLifecycleSweepJob(
     {
         public int Unpaid { get; set; }
         public int Excluded { get; set; }
+        public int EndsSoonDue { get; private set; }
         public int FirstEmailDue { get; private set; }
         public int ReminderDue { get; private set; }
         public int MoveDue { get; private set; }
         public int EmailsSent { get; private set; }
         public int EmailsFailed { get; private set; }
         public int Moved { get; private set; }
-        public int Due => FirstEmailDue + ReminderDue + MoveDue;
+        public int Due => EndsSoonDue + FirstEmailDue + ReminderDue + MoveDue;
 
         public void AddDue(UnpaidCashStep step)
         {
-            if (step == UnpaidCashStep.FirstEmail) FirstEmailDue++;
+            if (step == UnpaidCashStep.EndsSoon) EndsSoonDue++;
+            else if (step == UnpaidCashStep.FirstEmail) FirstEmailDue++;
             else if (step == UnpaidCashStep.Reminder) ReminderDue++;
             else MoveDue++;
         }
