@@ -8,10 +8,17 @@ import authReducer from "@/features/auth/authSlice";
 import uiReducer from "@/features/ui/uiSlice";
 import { setSessionExpired } from "@/features/ui/uiSlice";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
-import { RoleGuard, AppRoot, getRoleRedirectPath, loginPathFor, routes } from "@/app/router";
+import { RoleGuard, AppRoot, getRoleRedirectPath, loginPathFor, routes, scrollKey } from "@/app/router";
 import { contactApi } from "@/features/public/contactApi";
 import { paymentsApi } from "@/features/payments/paymentsApi";
 import { Role } from "@/shared/types/roles";
+
+describe("scrollKey", () => {
+  it("tells apart two pages opened by their address, and leaves every other key as it is", () => {
+    expect(scrollKey({ key: "default", pathname: "/pricing" })).not.toBe(scrollKey({ key: "default", pathname: "/" }));
+    expect(scrollKey({ key: "k3x9", pathname: "/pricing" })).toBe("k3x9");
+  });
+});
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 

@@ -29,6 +29,7 @@ public class GetCancellationPreviewHandler(IAppDbContext db, ICurrentUser curren
             ?? throw new NotFoundException(nameof(Appointment), query.AppointmentId);
 
         bool isClient = currentUser.Role == "client";
+        DateTime nowUtc = time.GetUtcNow().UtcDateTime;
 
         // Same gate as CancelAppointmentHandler: a client only sees their own appointment, and a
         // mismatch is 404 (not 403) so a guessed id doesn't confirm that it exists.
@@ -37,6 +38,10 @@ public class GetCancellationPreviewHandler(IAppDbContext db, ICurrentUser curren
             Client? me = await db.FindClientForUserAsync(currentUser, ct);
             if (me is null || me.Id != appointment.ClientId)
                 throw new NotFoundException(nameof(Appointment), query.AppointmentId);
+
+            // The cancellation would refuse it, so there is nothing to project.
+            if (ClientCancellationPolicy.HasStarted(appointment.Date, nowUtc))
+                throw new BusinessRuleViolationException(ClientCancellationPolicy.AlreadyStartedMessage);
         }
 
         // The active rule, resolved exactly as CancelAppointmentHandler.ResolveClientRefundPercentAsync does.
@@ -45,7 +50,6 @@ public class GetCancellationPreviewHandler(IAppDbContext db, ICurrentUser curren
             .OrderByDescending(r => r.UpdatedAt)
             .FirstOrDefaultAsync(ct);
 
-        DateTime nowUtc = time.GetUtcNow().UtcDateTime;
         int refundPercent = isClient
             ? ClientCancellationPolicy.ResolveRefundPercent(rule, appointment.Date, nowUtc)
             : 100;

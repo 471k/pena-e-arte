@@ -43,10 +43,14 @@ So a subscription that Vetaura creates on POK's **staging** business reaches no 
 | 26 Dec 2026 | #791 opened: ownership filter in the catch-up, guard before processing for rows stored earlier, tests, Help | CI green on `52e016ae` |
 | 30 Dec 2026 | #791 reviewed against main (`2e96a2f5`) and brought up to date | No overlap with later work, no conflict. Plan rows are only ever added, so an archived, founding or launch-offer plan stays ours and its renewals keep working. Added: the skipped events as one number in the run's summary line, a test over two pages, this file and the rule |
 | 30 Dec 2026 | Run against POK's **staging** business with the real client and the 44 real events of early December (8 plans), reads only, in a throwaway database. One of our plans was left out of the catalogue, so its events stood for the other product | 10 of its 10 events only counted, none stored. 34 of our 34 stored, 13 of them of two archived plans. A second run stored nothing. A row of the left-out plan, stored as before the fix, was marked done with no call to POK, no notification and no change to the studio. One of our charges was processed and recorded once. Plans and retry policy the same before and after |
+| 30 Dec 2026 | #791 live in production (`7f92db27`), looked at after five hourly runs | Every run: 0 events fetched, 0 "of plans that aren't ours", nothing stored, no error, no warning. POK had no new subscription event there in that time, so the filter had nothing to leave out yet. That it does so is shown by the row above and by the tests |
 
 **Open**
 
-- After the deploy: a row here with the commit and what production's summary line says ("of plans that aren't ours").
+- The other product's first subscription on **staging**: repeat the staging run with our full catalogue. Its events must be
+  exactly the ones counted as not ours.
+- Its first subscription in **production**: the summary line must count its events under "of plans that aren't ours", and
+  nothing of them may be stored.
 
 Add a row to the table whenever something here changes: what, the commit, how it was checked, what it means for the
 other product.

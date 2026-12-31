@@ -170,6 +170,8 @@ export interface ClientAppointmentContact {
 export interface AppointmentSelfServiceResponse {
   noticeWindowHours:    number;
   isWithinNoticeWindow: boolean;
+  /** The appointment has begun: the client can neither cancel nor move it any more (the server refuses both). */
+  hasStarted?:          boolean;
   /**
    * When a deposit is due but the appointment is more than 50 days away, the UTC instant card payment opens (50 days
    * before the start; POK refuses refunds after 55 days). Null when card payment is open or no deposit is due. Whether

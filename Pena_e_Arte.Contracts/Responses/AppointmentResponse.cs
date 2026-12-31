@@ -44,8 +44,10 @@ public record AppointmentAttachmentResponse(string Url, string Category);
 /// CardPaymentOpensAt (UTC): a deposit is due but the appointment is more than 50 days away, so card payment opens
 /// then (POK's 55-day refund window, CardRefundWindow); until then the client can pay cash at the studio. Null when no
 /// deposit is due or card payment is open.
+/// HasStarted: the appointment has begun, so the client can neither cancel nor move it any more.
 /// </summary>
-public record AppointmentSelfServiceResponse(int NoticeWindowHours, bool IsWithinNoticeWindow, DateTime? CardPaymentOpensAt = null);
+public record AppointmentSelfServiceResponse(
+    int NoticeWindowHours, bool IsWithinNoticeWindow, DateTime? CardPaymentOpensAt = null, bool HasStarted = false);
 
 /// <summary>
 /// How many of the preparation requirements the appointment's service turns on are met (DEC03),

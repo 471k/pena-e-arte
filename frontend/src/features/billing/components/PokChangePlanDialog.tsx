@@ -30,7 +30,7 @@ function shownPrice(plan: OwnerPlanResponse, interval: Interval): { amount: numb
 }
 
 function formatDay(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
 function isStatus(error: unknown, status: number): boolean {

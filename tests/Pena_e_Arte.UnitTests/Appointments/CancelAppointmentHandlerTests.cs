@@ -308,6 +308,53 @@ public class CancelAppointmentHandlerTests
         _db.Appointments.Single(a => a.Id == id).CancellationReason.Should().Be(CancellationReason.ClientCancelled);
     }
 
+    // 25 Dec 2026: an appointment from September still offered "Cancel appointment", and cancelling it kept the deposit.
+    [Theory]
+    [InlineData(AppointmentStatus.Pending, 0)]
+    [InlineData(AppointmentStatus.Confirmed, 0)]
+    [InlineData(AppointmentStatus.Confirmed, 90)]
+    public async Task Handle_ClientCancelsAnAppointmentThatHasStarted_IsRefused_AndNothingChanges(
+        AppointmentStatus status, int daysAgo)
+    {
+        Guid clientId = SeedClientAsCurrentUser();
+        Guid id = await SeedAppointmentForClient(status, clientId, DateTime.UtcNow.AddDays(-daysAgo).AddSeconds(-1));
+        _db.Payments.Add(new Payment
+        {
+            StudioId = _studioId,
+            AppointmentId = id,
+            ClientId = clientId,
+            Amount = 50m,
+            Currency = "EUR",
+            Status = PaymentStatus.Paid,
+            Method = ClientPaymentMethod.Card,
+            ProviderReferenceId = "order_1",
+            PaidAt = DateTime.UtcNow,
+        });
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        Func<Task> act = () => CreateSut().Handle(new CancelAppointmentCommand(id), default);
+
+        (await act.Should().ThrowAsync<BusinessRuleViolationException>())
+            .WithMessage("This appointment has already started. Contact the studio.");
+        _db.Appointments.Single(a => a.Id == id).Status.Should().Be(status);
+        _db.Payments.Single(p => p.AppointmentId == id).Status.Should().Be(PaymentStatus.Paid);
+        _stripe.ReceivedCalls().Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("artist")]
+    [InlineData("owner")]
+    public async Task Handle_StaffCancelAnAppointmentThatHasStarted_AsBefore(string role)
+    {
+        _currentUser.Role.Returns(role);
+        Guid id = await SeedAppointmentForClient(AppointmentStatus.Confirmed, Guid.NewGuid(), DateTime.UtcNow.AddDays(-1));
+
+        await CreateSut().Handle(new CancelAppointmentCommand(id), default);
+
+        _db.Appointments.Single(a => a.Id == id).Status.Should().Be(AppointmentStatus.Cancelled);
+    }
+
     [Fact]
     public async Task Handle_ClientCancelsAnotherClientsAppointment_ThrowsNotFoundException()
     {

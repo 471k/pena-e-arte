@@ -516,6 +516,20 @@ function SmsUsageRow({ dim, isTrial }: { dim: PlanUsageDimension; isTrial: boole
   );
 }
 
+/** More artists than the plan has room for (a smaller plan was chosen): the numbers in orange, and what it means. */
+function ArtistsUsageRow({ dim }: { dim: PlanUsageDimension }) {
+  return (
+    <div className="space-y-1">
+      <UsageRow label="Artists" dim={dim} />
+      {dim.max !== null && dim.current > dim.max && (
+        <p className="text-xs text-muted-foreground">
+          Your plan includes {dim.max} {dim.max === 1 ? "artist" : "artists"}. Everyone keeps working, but you can&apos;t add another.
+        </p>
+      )}
+    </div>
+  );
+}
+
 function PlanUsagePanel({ usage }: { usage: PlanUsageResponse }) {
   // FU10: during the trial (no plan yet) only SMS has a limit; the heading and a note say so.
   const isTrial = usage.isTrial === true;
@@ -531,7 +545,7 @@ function PlanUsagePanel({ usage }: { usage: PlanUsageResponse }) {
         )}
         <BookingCapCallout appointments={usage.appointmentsPerMonth} />
         <div className="space-y-3">
-          <UsageRow label="Artists"                    dim={usage.artists} />
+          <ArtistsUsageRow dim={usage.artists} />
           <UsageRow label="Appointments this month"     dim={usage.appointmentsPerMonth} />
           {usage.smsPerMonth && <SmsUsageRow dim={usage.smsPerMonth} isTrial={isTrial} />}
           <UsageRow label="Storage"                     dim={usage.storageGb} unit=" GB" />
@@ -1070,7 +1084,7 @@ export function BillingPage() {
               {/* While a month is unpaid, the notice at the top has both ways to pay. */}
               {!unpaidMonth && (
                 <p className="text-xs text-muted-foreground">
-                  Prefer to keep paying cash?{" "}
+                  {paidUnavailable ? "Questions about your payment?" : "Prefer to keep paying cash?"}{" "}
                   <a
                     href={`mailto:${import.meta.env.VITE_CONTACT_EMAIL ?? "contact@tattooos.co"}`}
                     className="font-medium underline underline-offset-4"

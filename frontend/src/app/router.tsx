@@ -650,6 +650,14 @@ export const routes: RouteObject[] = [
 // going back lost the list position. ScrollRestoration starts each new page at the top and puts a page you
 // return to (browser back) where you left it. It needs a data router, so it wraps the real router only;
 // tests mount `routes` and AppRoot directly.
+//
+// React Router remembers a position under the location's key, and the first page of every visit has the same key,
+// "default". So a page opened by its address took over the depth of the one opened that way before it in the same tab
+// (Home after Pricing, 25 Dec 2026). The path beside "default" keeps them apart. Every later page has a key of its own.
+export function scrollKey(location: { key: string; pathname: string }): string {
+  return location.key === "default" ? `default:${location.pathname}` : location.key;
+}
+
 function RouterRoot() {
   const role = useAppSelector((s) => s.auth.role);
   const knownRole = useRef<Role | null>(role);
@@ -661,7 +669,7 @@ function RouterRoot() {
 
   return (
     <>
-      <ScrollRestoration />
+      <ScrollRestoration getKey={scrollKey} />
       <NavigationProgress />
       <Outlet />
       <PublicAssistant />

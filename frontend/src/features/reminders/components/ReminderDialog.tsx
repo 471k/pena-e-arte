@@ -153,7 +153,9 @@ export function ReminderDialog({ open, onOpenChange, appointmentId, clientId, ar
           <DialogDescription>
             {isRawContact
               ? "Send a one-off SMS reminder to a phone number — no client record is created."
-              : "Send a one-off SMS reminder about this appointment."}
+              : appointmentId
+              ? "Send a one-off SMS reminder about this appointment."
+              : "Send this client a text message."}
           </DialogDescription>
         </DialogHeader>
 

@@ -207,7 +207,7 @@ describe("SchedulePage", () => {
     // wait for it, instead of comparing against the test machine's local time right after first
     // render, which only passed when the studio had not loaded yet.
     const time = APPT_TODAY.date;
-    const formatted = new Date(time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Tirane" });
+    const formatted = new Date(time).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Tirane" });
     expect(await screen.findByText(new RegExp(formatted))).toBeInTheDocument();
   });
 

@@ -109,9 +109,8 @@ describe("AppointmentCard", () => {
     };
     renderCard(fixedAppt, Role.Artist);
 
-    const expected = new Date(fixedAppt.date)
-      .toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", timeZone: "America/New_York" });
-    await screen.findByText(new RegExp(expected.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+    // 24 hours whatever language the browser speaks: no "04:00 PM".
+    expect(await screen.findByText("16:00 – 17:00")).toBeInTheDocument();
   });
 
   it("artist sees the Reschedule icon button for a non-terminal appointment", () => {

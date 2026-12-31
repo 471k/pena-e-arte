@@ -25,6 +25,10 @@ public class GetAdminStudioSummaryHandlerTests
         _db.Artists.Add(new Artist { StudioId = studioId, FirstName = "A", LastName = "2", Email = "a2@test.com" });
         _db.Clients.Add(new Client { StudioId = studioId, FirstName = "C", LastName = "1", Email = "c1@test.com" });
         _db.Appointments.Add(new Appointment { StudioId = studioId, ArtistId = Guid.NewGuid(), ClientId = Guid.NewGuid(), Date = DateTime.UtcNow, EndDate = DateTime.UtcNow.AddHours(1) });
+        // One deleted row of each kind: the admin page said 5 artists where the owner's Billing said 2 (25 Dec 2026).
+        _db.Artists.Add(new Artist { StudioId = studioId, FirstName = "Gone", LastName = "3", Email = "a3@test.com", DeletedAt = DateTime.UtcNow });
+        _db.Clients.Add(new Client { StudioId = studioId, FirstName = "Gone", LastName = "2", Email = "c2@test.com", DeletedAt = DateTime.UtcNow });
+        _db.Appointments.Add(new Appointment { StudioId = studioId, ArtistId = Guid.NewGuid(), ClientId = Guid.NewGuid(), Date = DateTime.UtcNow, EndDate = DateTime.UtcNow.AddHours(1), DeletedAt = DateTime.UtcNow });
         await _db.SaveChangesAsync();
         _db.ChangeTracker.Clear();
 
