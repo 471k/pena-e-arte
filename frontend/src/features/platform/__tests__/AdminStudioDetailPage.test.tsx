@@ -230,7 +230,7 @@ describe("AdminStudioDetailPage", () => {
     server.use(http.get("http://localhost/api/v1/studios/s1", () => HttpResponse.json({ ...STUDIO, ...change })));
     renderPage();
     const label = await screen.findByText("Discover listing");
-    expect(label.nextElementSibling).toHaveTextContent(new RegExp(`^${text.replace(/[()]/g, "\\$&")}$`));
+    expect(label.nextElementSibling?.textContent).toBe(text);
   });
 
   it("opened from a shared link, Back goes to the studio list focused on this studio", async () => {
