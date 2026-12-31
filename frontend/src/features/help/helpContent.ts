@@ -3030,7 +3030,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     tips: [
       "Every action here leaves a green receipt that stays until you dismiss it. It shows what changed, the time (UTC), and a link to its entry in the audit log. If an action fails, the message gives you the server's reason, and anything you typed is kept.",
       "Want to see the studio's live public page? Click \"View public portfolio\" and it opens in a new tab.",
-      "\"Discover listing\" says Listed, or Off (direct link only) when the owner switched \"List my studio on Discover\" off in their Studio Settings. Off explains why a studio that's active and published is missing from Discover, the Studio Map and the sitemap. Only the owner can change it.",
+      "\"Discover listing\" says Listed, or Off (direct link only) when the owner switched \"List my studio on Discover\" off in their Studio Settings. Off explains why a studio that's active and published is missing from Discover, the Studio Map and the sitemap. Only the owner can change it. \"On, but not shown\" means the owner left it on and Discover still doesn't show the studio: it has no artist with a page yet, or its page is closed because the studio is suspended or not published.",
       "Every subscription action (Extend Trial, Activate or Record payment, Cancel Subscription) opens the same review before you confirm, wherever you start it: who it's for, what will happen, and what can't be undone.",
     ],
   },

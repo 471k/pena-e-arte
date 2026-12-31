@@ -6,7 +6,7 @@ namespace Pena_e_Arte.UnitTests.Appointments;
 /// <summary>
 /// The booking note ("Notes: Anything else for the studio?") goes to the people who need it: the studio's and the
 /// artist's emails. The client's own confirmation doesn't repeat it (5 Dec 2026, option B): a client may type health
-/// details there instead of in "Anything else I should know?", and an echo back to their inbox spreads them further.
+/// details there instead of in "Anything your artist should know?", and an echo back to their inbox spreads them further.
 /// The confirmation renderer takes no note at all, so it can't come back by accident; these tests pin the templates.
 /// </summary>
 public class BookingNoteInEmailsTests

@@ -220,6 +220,19 @@ describe("AdminStudioDetailPage", () => {
     expect(offLabel.parentElement).toHaveTextContent("Off (direct link only)");
   });
 
+  it.each([
+    ["shown", { isOnDiscover: true }, "Listed"],
+    ["without an artist", { isOnDiscover: false }, "On, but not shown: no artist with a page yet"],
+    ["suspended", { isOnDiscover: false, isActive: false }, "On, but not shown: the page is closed"],
+    ["not published", { isOnDiscover: false, isPublished: false }, "On, but not shown: the page is closed"],
+    ["switched off by the owner", { isOnDiscover: false, listedOnDiscover: false }, "Off (direct link only)"],
+  ])("says why a studio isn't on Discover: %s", async (_case, change, text) => {
+    server.use(http.get("http://localhost/api/v1/studios/s1", () => HttpResponse.json({ ...STUDIO, ...change })));
+    renderPage();
+    const label = await screen.findByText("Discover listing");
+    expect(label.nextElementSibling).toHaveTextContent(new RegExp(`^${text.replace(/[()]/g, "\\$&")}$`));
+  });
+
   it("opened from a shared link, Back goes to the studio list focused on this studio", async () => {
     renderPage();
     await screen.findAllByText("Ink Soul");
