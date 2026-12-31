@@ -356,7 +356,8 @@ describe("replies that aren't from the articles", () => {
     ["no answer", fixed("noAnswer", NO_ANSWER, { outcome: "no-answer", handoff: true }), true],
     ["a sensitive reply", fixed("tier1Medical", "That needs a doctor, not an app.", { outcome: "escalated", handoff: true }), true],
     ["the studio's limit", fixed("quotaStudio", "Your studio has used up this month's questions for me.", { outcome: "quota-blocked", handoff: true }), true],
-    ["the ceiling", fixed("quotaGuest", "I can't take more questions right now.", { outcome: "quota-blocked", handoff: true }), true],
+    ["the ceiling", fixed("quotaEveryone", "I've answered all I can this month.", { outcome: "quota-blocked", handoff: true }), true],
+    ["a visitor's limit", fixed("quotaGuest", "I can't take more questions right now.", { outcome: "quota-blocked", handoff: true }), true],
   ])("%s: its words, no thumbs, no article, and a person when it offers one", async (_, reply, handsOver) => {
     server.use(http.post(`${API}/support/conversations/:id/messages`, answers(reply)));
     const user = await open();

@@ -5,7 +5,7 @@ title: "What TattooOS costs for a studio"
 topic: "Prices and terms"
 audiences: ["guest"]
 route: "/pricing"
-keywords: ["price", "cost", "plans", "free plan", "trial", "launch offer", "how much", "subscription", "annual", "monthly", "monthly fee", "is it free", "how much for my shop", "packages for studios", "yearly price", "do i need a card", "tariffs"]
+keywords: ["price", "cost", "plans", "free plan", "trial", "launch offer", "how much", "subscription", "annual", "monthly", "monthly fee", "is it free", "how much for my shop", "packages for studios", "yearly price", "do i need a card", "tariffs", "commission", "percentage", "take a cut", "share of deposits"]
 related: ["guest-register-studio", "guest-legal"]
 status: published
 suggested: true
@@ -27,4 +27,5 @@ The [Pricing page](/pricing) always has the current plans and prices. Clients do
 
 - When the trial ends, your studio moves to the Free plan. Nothing is billed.
 - While there's a launch offer, the page shows its last day, the offer price and the standard price that applies after it.
+- We don't take a share of your bookings or deposits. If you take deposits by card, the card company charges its own fee.
 - You can take your clients, appointments and payments with you. See [Take your data with you](/user-manual/index.html#owner-data-export).

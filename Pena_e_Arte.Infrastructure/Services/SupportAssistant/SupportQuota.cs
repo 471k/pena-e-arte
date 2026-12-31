@@ -113,13 +113,13 @@ public sealed class SupportQuota(
             long full = (long)await redis.GetDatabase().ScriptEvaluateAsync(
                 TakeScript, [.. keys.Select(k => (RedisKey)k)],
                 [settings.GuestSessionDailyLimit, settings.GuestIpDailyLimit, settings.AllGuestsDailyLimit]);
-            return full == 0 ? new SupportQuotaPlace(null, keys, day) : SupportQuotaPlace.None(SupportQuotaPlace.FullForEveryone);
+            return full == 0 ? new SupportQuotaPlace(null, keys, day) : SupportQuotaPlace.None(SupportQuotaPlace.FullForGuests);
         }
         catch (Exception ex) when (IsRedisDown(ex))
         {
             // The kind of error only: its text can hold the keys.
             logger.LogWarning("A visitor's question can't be counted, so it isn't answered: {ErrorType}", ex.GetType().Name);
-            return SupportQuotaPlace.None(SupportQuotaPlace.FullForEveryone);
+            return SupportQuotaPlace.None(SupportQuotaPlace.FullForGuests);
         }
     }
 
