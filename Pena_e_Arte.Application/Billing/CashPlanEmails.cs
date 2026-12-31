@@ -6,14 +6,27 @@ using Pena_e_Arte.Domain.Interfaces;
 namespace Pena_e_Arte.Application.Billing;
 
 /// <summary>
-/// CASH-PLANS (23 Dec 2026): what the owner of a studio reads when a month paid in cash or by bank transfer ended and no
-/// payment is recorded: when it ended, three days later, and when the studio moved to Free. English, in the
-/// layout every billing email has, the dates in the studio's own time zone, and no amounts of money: a payment may have
+/// CASH-PLANS (23 Dec 2026): what the owner of a studio reads when a month paid in cash or by bank transfer ends and no
+/// payment is recorded: three days before (CASH-MONTH-REMINDER, 25 Dec 2026), when it has ended, three days later, and
+/// when the studio moved to Free. English, in the layout every billing email has, the dates in the studio's own time zone, and no amounts of money: a payment may have
 /// been made already and only not recorded yet. Values put into the HTML are encoded.
 /// </summary>
-// TODO(marketing): the final words of all three.
+// TODO(marketing): the final words of all four.
 public static class CashPlanEmails
 {
+    public static string EndsSoonSubject(string planName, string endsOn) => $"Your {planName} month ends on {endsOn}";
+
+    /// <summary>Card billing "once this month has ended": while a paid month runs, the checkout refuses the change
+    /// (CreatePokSubscriptionCheckoutHandler), because POK charges at once and the days left would be paid twice.</summary>
+    public static string EndsSoonBody(string studioName, string planName, string endsOn, bool cardBilling) => PokBillingEmails.Wrap(
+        $"Your {Encode(planName)} month ends on {Encode(endsOn)}",
+        studioName,
+        $"Your paid month on {Encode(planName)} ends on {Encode(endsOn)}. To stay on it, {PayByHand}" +
+        (cardBilling ? ", or switch to card billing once this month has ended" : string.Empty) + ". " +
+        "If you've already paid, reply and we'll record it. The next month starts when this one ends, so you lose no days " +
+        "by paying early.",
+        PokBillingEmails.BillingUrl, "Open Billing");
+
     public static string MonthEndedSubject(string planName) => $"Your {planName} month has ended";
 
     /// <param name="cardBilling">Whether this studio can pay by card at all (<see cref="CanPayByCard"/>); the choice is
@@ -73,9 +86,11 @@ public static class CashPlanEmails
     public static bool CanPayByCard(BillingProvider provider, string? studioCurrency) =>
         provider == BillingProvider.Pok && PokCurrencies.ForStudio(studioCurrency) is not null;
 
+    private const string PayByHand =
+        "pay the next month in cash or by bank transfer (reply to this email and we'll tell you how)";
+
     private static string HowToStay(string planName, string staysUntil, bool cardBilling) =>
-        $"Your studio keeps {Encode(planName)} until {Encode(staysUntil)}. To stay on it, pay the next month in cash or by " +
-        "bank transfer (reply to this email and we'll tell you how)" +
+        $"Your studio keeps {Encode(planName)} until {Encode(staysUntil)}. To stay on it, {PayByHand}" +
         (cardBilling ? ", or switch to card billing" : string.Empty) + ". " +
         $"If you've already paid, reply and we'll record it. After {Encode(staysUntil)} your studio moves to the Free plan. " +
         "Nothing is deleted.";

@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Pena_e_Arte.Application.Billing;
+using Pena_e_Arte.Application.Platform.Invoices;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.UnitTests.Helpers;
@@ -67,6 +68,66 @@ public class UnpaidCashPlanTests
         (await _db.Subscriptions.WhereUnpaidCashPlan(_db, Now).AnyAsync()).Should().Be(unpaid);
     }
 
+    // ── Three days before the end (CASH-MONTH-REMINDER) ────────────────────────
+
+    public static TheoryData<string, Action<Subscription, Studio>, bool> PlansEndingSoon => new()
+    {
+        { "in three days and a minute", (s, _) => s.CurrentPeriodEnd = Now.AddDays(3).AddMinutes(1), false },
+        { "in three days", (s, _) => s.CurrentPeriodEnd = Now.AddDays(3), true },
+        { "in a second", (s, _) => s.CurrentPeriodEnd = Now.AddSeconds(1), true },
+        { "this very second", (s, _) => s.CurrentPeriodEnd = Now, false },
+        { "told about this end", (s, _) => s.CashEndsSoonFor = s.CurrentPeriodEnd, false },
+        { "told about the end before", (s, _) => s.CashEndsSoonFor = s.CurrentPeriodEnd.AddMonths(-1), true },
+        { "excluded by the admin", (s, _) => s.DunningExcludedManually = true, false },
+        { "cancelled by the owner", (s, _) => s.CancelAtPeriodEnd = true, false },
+        { "on POK, or a card checkout open", (s, _) => s.PokSubscriptionId = "pok-1", false },
+        { "Free", (s, _) => s.BilledUnitAmount = 0m, false },
+        { "a trial", (s, _) => s.Status = SubscriptionStatus.Trialing, false },
+        { "the studio suspended", (_, studio) => studio.IsActive = false, false },
+    };
+
+    [Theory]
+    [MemberData(nameof(PlansEndingSoon))]
+    public async Task The_rule_before_the_end(string plan, Action<Subscription, Studio> change, bool told)
+    {
+        await SeedAsync((s, studio) =>
+        {
+            s.CurrentPeriodEnd = Now.AddDays(2);
+            change(s, studio);
+        });
+
+        (await _db.Subscriptions.WhereCashPlanEndsSoon(_db, Now).AnyAsync()).Should().Be(told, plan);
+    }
+
+    // Somebody who pays weeks late gets a month that may end the day after. They aren't asked for money again at once.
+    [Theory]
+    [InlineData(1, 20, false)]
+    [InlineData(6, 20, false)]
+    [InlineData(7, 20, true)]
+    [InlineData(28, 20, true)]
+    [InlineData(1, 0, true)] // a row that is no payment (put on Free by hand)
+    public async Task Nobody_who_has_just_paid_is_told_that_the_month_ends(int paidDaysAgo, int amount, bool told)
+    {
+        Subscription subscription = await SeedAsync((s, _) => s.CurrentPeriodEnd = Now.AddDays(2));
+        AddPayment(subscription.Id, amount, paidDaysAgo);
+        AddPayment(Guid.NewGuid(), 20, daysAgo: 1); // another studio's payment
+        await _db.SaveChangesAsync();
+
+        (await _db.Subscriptions.WhereCashPlanEndsSoon(_db, Now).AnyAsync()).Should().Be(told);
+    }
+
+    [Theory]
+    // 08:17 on 26 March; summer time starts on the 28th, so 08:17 on the 29th is an hour earlier in UTC.
+    [InlineData("2027-03-26T07:17:00Z", "2027-03-29T06:17:00Z")]
+    // 08:17 on 29 October; summer time ends on the 31st.
+    [InlineData("2027-10-29T06:17:00Z", "2027-11-01T07:17:00Z")]
+    public async Task Three_days_are_days_in_Tirana_over_a_change_of_summer_time(string now, string lastEnd)
+    {
+        await SeedAsync((s, _) => s.CurrentPeriodEnd = Utc(lastEnd));
+        (await _db.Subscriptions.WhereCashPlanEndsSoon(_db, Utc(now)).AnyAsync()).Should().BeTrue();
+        (await _db.Subscriptions.WhereCashPlanEndsSoon(_db, Utc(now).AddMinutes(-1)).AnyAsync()).Should().BeFalse();
+    }
+
     // ── Which step, when ───────────────────────────────────────────────────────
 
     [Theory]
@@ -75,8 +136,12 @@ public class UnpaidCashPlanTests
     [InlineData(18, 59, UnpaidCashStep.FirstEmail)] // 19:59
     [InlineData(19, 0, UnpaidCashStep.None)]        // 20:00
     [InlineData(23, 30, UnpaidCashStep.None)]
-    public void Nothing_goes_out_at_night(int utcHour, int minute, UnpaidCashStep expected) =>
-        UnpaidCashPlan.StepDue(Row(), new DateTime(2027, 1, 20, utcHour, minute, 0, DateTimeKind.Utc)).Should().Be(expected);
+    public void Nothing_goes_out_at_night(int utcHour, int minute, UnpaidCashStep expected)
+    {
+        DateTime at = new(2027, 1, 20, utcHour, minute, 0, DateTimeKind.Utc);
+        UnpaidCashPlan.StepDue(Row(), at).Should().Be(expected);
+        UnpaidCashPlan.IsTimeToWrite(at).Should().Be(expected != UnpaidCashStep.None, "the email before the end keeps the same hours");
+    }
 
     [Fact]
     public void The_steps_of_one_unpaid_month()
@@ -166,6 +231,15 @@ public class UnpaidCashPlanTests
             CashNoticeAt = noticeAt,
             CashReminderFor = reminderFor,
         };
+
+    private void AddPayment(Guid subscriptionId, decimal amount, int daysAgo) => _db.SubscriptionRevenueEvents.Add(new SubscriptionRevenueEvent
+    {
+        SubscriptionId = subscriptionId,
+        OccurredAt = Now.AddDays(-daysAgo),
+        Type = RevenueEventType.New,
+        MrrAfter = amount,
+        Source = InvoiceItemsLoader.ManualActivationSource,
+    });
 
     private async Task<Subscription> SeedAsync(Action<Subscription, Studio> change)
     {

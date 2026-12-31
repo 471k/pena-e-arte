@@ -205,6 +205,7 @@ public sealed class StripeColumnsOutOfModelMigrationTests : IAsyncLifetime
         ("subscriptions", "CashNoticeFor", "datetime(6) NULL"), // 20261223234514_AddCashPlanNoticeColumns
         ("subscriptions", "CashNoticeAt", "datetime(6) NULL"), // 20261223234514_AddCashPlanNoticeColumns
         ("subscriptions", "CashReminderFor", "datetime(6) NULL"), // 20261223234514_AddCashPlanNoticeColumns
+        ("subscriptions", "CashEndsSoonFor", "datetime(6) NULL"), // 20261226020414_AddCashEndsSoonColumn
     ];
 
     private async Task AddColumnsAddedLaterAsync()

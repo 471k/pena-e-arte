@@ -8,6 +8,21 @@ namespace Pena_e_Arte.UnitTests.Billing;
 public class CashPlanEmailsTests
 {
     [Fact]
+    public void The_email_before_the_end_says_when_and_that_paying_early_costs_nothing()
+    {
+        CashPlanEmails.EndsSoonSubject("Solo", "19 January 2027").Should().Be("Your Solo month ends on 19 January 2027");
+        CashPlanEmails.EndsSoonBody("Tinta Alma", "Solo", "19 January 2027", cardBilling: true).Should()
+            .Contain("Hi Tinta Alma team,").And
+            .Contain("Your paid month on Solo ends on 19 January 2027. To stay on it, pay the next month in cash or by bank " +
+                     "transfer (reply to this email and we'll tell you how), or switch to card billing once this month has " +
+                     "ended. If you've already paid, reply and we'll record it. The next month starts when this one ends, so " +
+                     "you lose no days by paying early.").And
+            .Contain("https://app.tattooos.co/billing\"").And.Contain("Open Billing");
+        CashPlanEmails.EndsSoonBody("Tinta Alma", "Solo", "19 January 2027", cardBilling: false).Should()
+            .Contain("(reply to this email and we'll tell you how). If you've already paid").And.NotContain("card billing");
+    }
+
+    [Fact]
     public void The_first_email_says_until_when_and_how_to_stay()
     {
         CashPlanEmails.MonthEndedSubject("Solo").Should().Be("Your Solo month has ended");
@@ -69,6 +84,7 @@ public class CashPlanEmailsTests
     {
         string[] bodies =
         [
+            CashPlanEmails.EndsSoonBody("A & <b>B</b>", "So<lo", "1 May 2027", true),
             CashPlanEmails.MonthEndedBody("A & <b>B</b>", "So<lo", "1 May 2027", "8 May 2027", true),
             CashPlanEmails.ReminderBody("A & <b>B</b>", "So<lo", "1 May 2027", "8 May 2027", true),
             CashPlanEmails.MovedToFreeBody("A & <b>B</b>", "So<lo", null),
