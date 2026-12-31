@@ -29,6 +29,7 @@ using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Infrastructure.Services;
 using Pena_e_Arte.IntegrationTests.Infrastructure;
+using Pena_e_Arte.Tests.Shared;
 
 namespace Pena_e_Arte.IntegrationTests.Endpoints;
 
@@ -292,6 +293,7 @@ public class ClientDeletionHardeningEndpointAuthorizationTests(DatabaseFixture f
                     services.AddSingleton(planLimits);
                     services.AddSingleton(identity);
                     services.AddSingleton(r2);
+                    services.AddSingleton(TwoStepOff.Create());
 
                     services.AddDbContext<AppDbContext>(options =>
                         options.UseTestMySql(fixture.ConnectionString));

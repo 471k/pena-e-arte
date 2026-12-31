@@ -9,6 +9,7 @@ import { setupServer } from "msw/node";
 
 import authReducer from "@/features/auth/authSlice";
 import { authApi } from "@/features/auth/authApi";
+import { ACCOUNT_COPY } from "@/features/auth/components/account/accountCopy";
 import { LoginPage } from "@/features/auth/components/LoginPage";
 
 // ── Fake JWT ───────────────────────────────────────────────────────────────────
@@ -293,6 +294,21 @@ describe("LoginPage", () => {
     await user.click(screen.getByRole("button", { name: /sign in/i }));
 
     expect(await screen.findByText("We can't reach TattooOS. Check your connection, then try again.")).toBeInTheDocument();
+  });
+
+  it("an answer without a token it can read signs nobody in, and says that something went wrong", async () => {
+    server.use(
+      http.post("http://localhost/api/v1/auth/login", () => HttpResponse.json({ somethingNew: true })),
+    );
+    const user = userEvent.setup();
+    const store = renderPage();
+
+    await submit(user);
+
+    const message = await screen.findByText(ACCOUNT_COPY.serverFault);
+    await waitFor(() => expect(message.closest("[tabindex='-1']")).toHaveFocus());
+    expect(store.getState().auth.token).toBeNull();
+    expect(localStorage.length + sessionStorage.length).toBe(0);
   });
 
   it("redirects to role home when user is already logged in", async () => {

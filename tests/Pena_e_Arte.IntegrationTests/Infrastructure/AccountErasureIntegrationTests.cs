@@ -46,7 +46,7 @@ public class AccountErasureIntegrationTests(DatabaseFixture fixture)
         (Guid clientId, _, _) = await SeedClientAsync(tenantId, userId, email);
 
         // Login works before erasure.
-        (bool okBefore, _, _, _) = await identity.LoginAsync(email, "Password1!");
+        (bool okBefore, _, _, _, _) = await identity.LoginAsync(email, "Password1!");
         okBefore.Should().BeTrue();
 
         // Erase (client self-service path).
@@ -58,7 +58,7 @@ public class AccountErasureIntegrationTests(DatabaseFixture fixture)
         }
 
         // Login is now blocked.
-        (bool okAfter, _, _, string? err) = await identity.LoginAsync(email, "Password1!");
+        (bool okAfter, _, _, string? err, _) = await identity.LoginAsync(email, "Password1!");
         okAfter.Should().BeFalse(because: "the account was erased and its login disabled");
         err.Should().Be("Invalid credentials.");
 

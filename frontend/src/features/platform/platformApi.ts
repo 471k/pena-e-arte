@@ -324,6 +324,15 @@ export const platformApi = createApi({
       query: (args) => `platform/traffic/breakdown${args?.days ? `?days=${args.days}` : ""}`,
       providesTags: ["TrafficBreakdown"],
     }),
+    turnOffOwnerTwoStep: builder.mutation<void, { studioId: string; reason: string }>({
+      query: ({ studioId, reason }) => ({
+        url:    `platform/studios/${studioId}/owner-two-step/turn-off`,
+        method: "POST",
+        body:   { reason },
+      }),
+      // Also when it was refused: the page may show an old state.
+      invalidatesTags: (_result, _err, { studioId }) => [{ type: "AdminStudioSummary", id: studioId }],
+    }),
     startImpersonation: builder.mutation<ImpersonationTokenResponse, { studioId: string; reasonCode: string }>({
       query: ({ studioId, reasonCode }) => ({
         url:    `platform/studios/${studioId}/impersonate`,
@@ -392,6 +401,7 @@ export const {
   useGetPlatformHealthQuery,
   useGetTrafficHistoryQuery,
   useGetTrafficBreakdownQuery,
+  useTurnOffOwnerTwoStepMutation,
   useStartImpersonationMutation,
   useEndImpersonationSessionMutation,
   useGetImpersonationSessionsQuery,

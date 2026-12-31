@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useAppSelector } from "@/app/hooks";
 import { Loader2, MonitorSmartphone } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/components/ui/card";
@@ -7,19 +8,20 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/shared/components/ui/alert-dialog";
 import { extractErrorMessage } from "@/shared/utils/extractErrorMessage";
+import { Role } from "@/shared/types/roles";
 import { formatRelativeTimeFromNow } from "@/shared/utils/formatRelativeTime";
 import {
-  useGetMySessionsQuery, useRevokeMySessionMutation, useRevokeOtherSessionsMutation,
+  useGetMySessionsQuery, useGetTwoStepStatusQuery, useRevokeMySessionMutation, useRevokeOtherSessionsMutation,
   type UserSessionResponse,
 } from "../authApi";
+import { signedInOn } from "../signedInOn";
+import { TURN_ON_ID, TwoStepSection } from "./twoStep/TwoStepSection";
+import { TWO_STEP_COPY } from "./twoStep/twoStepCopy";
 
 type Outcome =
   | { kind: "done"; message: string }
   | { kind: "failed"; message: string }
   | null;
-
-const signedInOn = (iso: string) =>
-  new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
 /**
  * PB3: the browsers and devices signed in to this account. Each sign-in is its own session, so signing in
@@ -29,7 +31,9 @@ const signedInOn = (iso: string) =>
  * only a coarse network prefix and does not send it here.
  */
 export function SignedInDevicesPage() {
+  const role = useAppSelector((s) => s.auth.role);
   const { data: sessions, isLoading, isError, refetch, isFetching } = useGetMySessionsQuery();
+  const { data: twoStep } = useGetTwoStepStatusQuery();
   const [revokeOne] = useRevokeMySessionMutation();
   const [revokeOthers, { isLoading: revokingOthers }] = useRevokeOtherSessionsMutation();
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -73,6 +77,12 @@ export function SignedInDevicesPage() {
       </header>
 
       <main className="max-w-xl mx-auto px-4 py-8 space-y-4">
+        {twoStep?.isRequired && !twoStep.on && (
+          <div role="status" className="space-y-2 rounded-md border border-warning-text/30 bg-warning-text/10 px-3 py-2">
+            <p className="text-sm text-warning-text">{TWO_STEP_COPY.required}</p>
+            <Button type="button" size="sm" onClick={() => document.getElementById(TURN_ON_ID)?.focus()}>{TWO_STEP_COPY.setUp}</Button>
+          </div>
+        )}
         <p className="text-sm text-muted-foreground">
           The browsers and devices signed in to your account. If you don&apos;t recognise one, sign it out and change
           your password.
@@ -80,7 +90,7 @@ export function SignedInDevicesPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Where you&apos;re signed in</CardTitle>
+            <CardTitle as="h2" className="text-base">Where you&apos;re signed in</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             {isLoading && (
@@ -166,6 +176,8 @@ export function SignedInDevicesPage() {
           Signing out ends that device&apos;s access at once. Changing your password signs out every other device;
           resetting a forgotten password signs out all of them.
         </p>
+
+        <TwoStepSection mayHaveIt={role === Role.Owner || role === Role.Admin} />
       </main>
 
       <AlertDialog open={confirmOthers} onOpenChange={setConfirmOthers}>

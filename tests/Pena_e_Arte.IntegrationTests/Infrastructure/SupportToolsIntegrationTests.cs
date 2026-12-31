@@ -127,7 +127,7 @@ public class SupportToolsIntegrationTests(DatabaseFixture fixture)
         (await OwnersListAsync(studio, new GetStudioSupportRequestsQuery())).Items.Single().ChatReadAt.Should().Equal(both);
         (await new GetMyFeedbackReportsHandler(db, me, TenantOf(studio), _storage).Handle(new GetMyFeedbackReportsQuery(), default))
             .Single().ChatReadAt.Should().Equal(both);
-        ClientDataExportResponse export = await new ExportMyDataHandler(db, me, _storage, Substitute.For<IIdentityService>()).Handle(new ExportMyDataQuery(), default);
+        ClientDataExportResponse export = await new ExportMyDataHandler(db, me, _storage, Substitute.For<IIdentityService>(), TwoStepOff.Create()).Handle(new ExportMyDataQuery(), default);
         export.SupportRequests.Single().ChatReadAt.Should().Equal(both);
 
         await db.FeedbackReports.Where(r => r.Id == request.Id).ExecuteDeleteAsync();

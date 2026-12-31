@@ -10,22 +10,22 @@ import { TattooOSLogo, type TattooOSLogoSurface } from "@/shared/components/Tatt
 // ── Brand mark ─────────────────────────────────────────────────────────────────
 
 /**
- * Where the small lockup gives way to the 20px micro mark, per header. Measured for brand master 1.0.0
- * (27 Nov 2026, Chrome, signed out, which is each header's widest nav) as the narrowest window with no
- * sideways scroll: Discover ("Map · Sign in · Sign up · Register studio") needs 386px, the portfolio
- * pages' header ("Discover · Sign in · …") 410px; the guest auth header ("Discover" only) fits at 320px
- * and keeps the package's own sub-360px rule. The header of the pages for studios ("Features · Pricing · FAQ · Sign in",
- * 44px links) needs 448px (22 Dec 2026). Static class strings so Tailwind generates them.
+ * Where the small lockup gives way to the 20px micro mark, per header: the narrowest window in which the lockup and the
+ * signed-out links, each header's widest, stand in one row at 100% text (HEADER-TWO-ROWS, Dec 2026). Leave room for the
+ * letters: a system that rounds their widths to whole pixels needs up to 1px more for each one, so a value measured on one
+ * machine wraps on another. Needed as measured, and with every letter rounded up: Discover ("Map · Sign in · Sign up ·
+ * For studios") 448 and 461px, this file's header ("Discover · Sign in · Sign up · For studios") 472 and 488px, the pages
+ * for studios ("Features · Pricing · FAQ · Sign in") 417 and 434px, the account pages' two links 371 and 384px.
+ * Static class strings, so Tailwind generates them. Its max-[464px] is `width < 464px`: at 464 the lockup shows.
  * "29rem" is ClientPageHeader's (23 Dec 2026) and asks the page's root, a size container, so it also gives way for large
  * text: the lockup is an image and keeps its 141px while the links beside it grow.
- * Measured again on 23 Dec 2026: with "For studios" as a bordered button, one row with the small lockup needs 448px on
- * Discover and 472px on the portfolio pages' header, so from 390 and 416px up to there those two are two rows.
  */
 const BRAND_SWAP = {
   360: { full: "inline-flex max-[359px]:hidden", micro: "hidden max-[359px]:inline-flex" },
   390: { full: "inline-flex max-[389px]:hidden", micro: "hidden max-[389px]:inline-flex" },
-  416: { full: "inline-flex max-[415px]:hidden", micro: "hidden max-[415px]:inline-flex" },
-  448: { full: "inline-flex max-[447px]:hidden", micro: "hidden max-[447px]:inline-flex" },
+  448: { full: "inline-flex max-[448px]:hidden", micro: "hidden max-[448px]:inline-flex" },
+  464: { full: "inline-flex max-[464px]:hidden", micro: "hidden max-[464px]:inline-flex" },
+  488: { full: "inline-flex max-[488px]:hidden", micro: "hidden max-[488px]:inline-flex" },
   "29rem": { full: "hidden @min-[29rem]:inline-flex", micro: "inline-flex @min-[29rem]:hidden" },
 } as const;
 
@@ -232,7 +232,7 @@ export function PublicPageHeader({ brandSurface = "auto" }: PublicPageHeaderProp
           screen. Now they drop to another line instead. At 100% text nothing wraps at BRAND_SWAP's measured
           widths, so those still hold. */}
       <div className="flex flex-wrap items-center justify-between gap-y-1 px-4 py-2.5">
-        <BrandMark fullFrom={416} surface={brandSurface} />
+        <BrandMark fullFrom={488} surface={brandSurface} />
 
         <nav className="flex flex-wrap items-center justify-end gap-1" aria-label="Site navigation">
           <Link

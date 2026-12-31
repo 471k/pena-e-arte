@@ -99,7 +99,7 @@ public class ClientNotesIntegrationTests(DatabaseFixture fixture)
         ICurrentTenant tenant = Substitute.For<ICurrentTenant>();
         tenant.StudioId.Returns(s.Studio);
 
-        ClientDataExportResponse export = await new ExportMyDataHandler(db, client, storage, NoOpIdentity).Handle(new ExportMyDataQuery(), default);
+        ClientDataExportResponse export = await new ExportMyDataHandler(db, client, storage, NoOpIdentity, TwoStepOff.Create()).Handle(new ExportMyDataQuery(), default);
         object?[] answers =
         [
             export,

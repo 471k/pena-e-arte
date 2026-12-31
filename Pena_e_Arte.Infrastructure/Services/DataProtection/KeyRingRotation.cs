@@ -35,13 +35,15 @@ public sealed record KeyRingStatus(
     bool CreatedEncryptedDefaultKey,
     int PersonalNumbersReprotected,
     int PersonalNumbersUnreadable,
-    int UnencryptedKeysDeleted);
+    int UnencryptedKeysDeleted,
+    int AppKeysReprotected,
+    int AppKeysUnreadable);
 
 /// <summary>
 /// RUN18 (PN-KEYRING, D3/D4). <see cref="EnsureMode"/> is the fail-closed guard; <see cref="EnsureEncryptedDefaultAsync"/>
 /// is the rotation run by every API pod at startup: the default key must be an encrypted one, so it creates an encrypted
 /// key activated now when the newest active key is not (first start with the key, or an old pod that generated a plain
-/// key during a rollout), then re-protects any personal number still under a plain key. Old plain keys stay and keep
+/// key during a rollout), then re-protects any personal number and any authenticator key still under a plain key. Old plain keys stay and keep
 /// reading the links they protected (rotation, not a wipe) until <c>DeleteUnencryptedKeysAfterUtc</c> has passed.
 /// </summary>
 public static class KeyRingRotation
@@ -94,12 +96,15 @@ public static class KeyRingRotation
         }
 
         (int reprotected, int unreadable) = await ReprotectPersonalNumbersAsync(services, plainKeyIds, logger, ct);
+        (int appKeysReprotected, int appKeysUnreadable) = await ReprotectAppKeysAsync(services, plainKeyIds, logger, ct);
 
         int deleted = 0;
         if (options.DeleteUnencryptedKeysAfterUtc is { } deleteAfter && now >= deleteAfter && plainKeyIds.Count > 0)
         {
-            if (unreadable > 0)
-                logger.LogWarning("Data Protection: {Unreadable} personal number(s) unreadable; unencrypted keys kept", unreadable);
+            // A key deleted too early would lock people out of their accounts, so what can't be read holds all of them.
+            if (unreadable + appKeysUnreadable > 0)
+                logger.LogWarning("Data Protection: {Unreadable} personal number(s) and {AppKeysUnreadable} authenticator key(s) unreadable; unencrypted keys kept",
+                    unreadable, appKeysUnreadable);
             else
                 deleted = await DeleteUnencryptedKeysAsync(services, ct);
         }
@@ -107,7 +112,8 @@ public static class KeyRingRotation
         IReadOnlyCollection<XElement> after = repository.GetAllElements();
         int keys = after.Count(e => e.Name.LocalName == "key");
         int plainAfter = UnencryptedKeyIds(after).Count;
-        return new KeyRingStatus(keys, keys - plainAfter, plainAfter, created, reprotected, unreadable, deleted);
+        return new KeyRingStatus(
+            keys, keys - plainAfter, plainAfter, created, reprotected, unreadable, deleted, appKeysReprotected, appKeysUnreadable);
     }
 
     /// <summary>
@@ -213,6 +219,45 @@ public static class KeyRingRotation
             await db.SaveChangesAsync(ct);
         return (reprotected, unreadable);
     }
+
+    /// <summary>AUTH-SECOND-STEP: the same for the keys of people's authenticator apps, the one in use and one that is
+    /// being set up.</summary>
+    private static async Task<(int Reprotected, int Unreadable)> ReprotectAppKeysAsync(
+        IServiceProvider services, HashSet<Guid> plainKeyIds, ILogger logger, CancellationToken ct)
+    {
+        using IServiceScope scope = services.CreateScope();
+        AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        IAppKeyProtector protector = scope.ServiceProvider.GetRequiredService<IAppKeyProtector>();
+        // Not tenant-scoped (TwoStepSignInConfiguration): there is no filter to leave out.
+        List<TwoStepSignIn> rows = await db.TwoStepSignIns.ToListAsync(ct);
+
+        int reprotected = 0;
+        int unreadable = 0;
+        foreach (TwoStepSignIn row in rows)
+        {
+            if (!NeedsNewKey(row.EncryptedKey, plainKeyIds) && !NeedsNewKey(row.EncryptedPendingKey, plainKeyIds)) continue;
+            try
+            {
+                row.Reencrypt(Again(row.EncryptedKey, protector), Again(row.EncryptedPendingKey, protector));
+                reprotected++;
+            }
+            catch (CryptographicException)
+            {
+                unreadable++;
+                logger.LogWarning("Data Protection: the authenticator key of user {UserId} could not be re-protected", row.UserId);
+            }
+        }
+
+        if (reprotected > 0)
+            await db.SaveChangesAsync(ct);
+        return (reprotected, unreadable);
+    }
+
+    private static bool NeedsNewKey(string? value, HashSet<Guid> plainKeyIds) =>
+        value is not null && (PayloadKeyId(value) is not Guid id || plainKeyIds.Contains(id));
+
+    private static string? Again(string? value, IAppKeyProtector protector) =>
+        value is null ? null : protector.Protect(protector.Unprotect(value));
 
     private static async Task<int> DeleteUnencryptedKeysAsync(IServiceProvider services, CancellationToken ct)
     {

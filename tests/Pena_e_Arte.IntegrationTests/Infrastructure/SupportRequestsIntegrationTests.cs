@@ -276,7 +276,7 @@ public class SupportRequestsIntegrationTests(DatabaseFixture fixture)
         me.UserId.Returns(login);
         await using AppDbContext db = fixture.CreateDbContext(studio);
 
-        ClientDataExportResponse export = await new ExportMyDataHandler(db, me, _storage, NoOpIdentity).Handle(new ExportMyDataQuery(), default);
+        ClientDataExportResponse export = await new ExportMyDataHandler(db, me, _storage, NoOpIdentity, TwoStepOff.Create()).Handle(new ExportMyDataQuery(), default);
 
         ClientDataExportSupportRequest exported = export.SupportRequests.Should().ContainSingle().Subject;
         exported.RemovedPictures.Should().Be(sentence);
@@ -305,7 +305,7 @@ public class SupportRequestsIntegrationTests(DatabaseFixture fixture)
         ICurrentUser me = Substitute.For<ICurrentUser>();
         me.UserId.Returns(login);
 
-        ClientDataExportResponse export = await new ExportMyDataHandler(db, me, _storage, NoOpIdentity).Handle(new ExportMyDataQuery(), default);
+        ClientDataExportResponse export = await new ExportMyDataHandler(db, me, _storage, NoOpIdentity, TwoStepOff.Create()).Handle(new ExportMyDataQuery(), default);
 
         export.SupportRequests.Select(r => r.Reference).Should().BeEquivalentTo(SupportReference.For(toStudio.Id), SupportReference.For(toTeam.Id));
         ClientDataExportSupportRequest mine = export.SupportRequests.Single(r => r.Reference == SupportReference.For(toStudio.Id));

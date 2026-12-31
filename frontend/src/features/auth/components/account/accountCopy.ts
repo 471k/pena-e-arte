@@ -18,6 +18,27 @@ export const ACCOUNT_COPY = {
   sameEmail:        { google: "Uses the same Google email", apple: "Uses the same Apple email" },
   creating:         "Creating your account…",
   studioLine:       `${TRIAL_DAYS} days free, no card needed`,
+  secondStep: {
+    app: {
+      title:   "Enter your code",
+      intro:   "Open your authenticator app and type the six digits for TattooOS.",
+      label:   "Code",
+      missing: "Type the six digits from your app.",
+      other:   "Use a recovery code instead",
+    },
+    recovery: {
+      title:   "Use a recovery code",
+      intro:   "Type one of the codes you saved when you turned on two-step sign-in. Each one works once.",
+      label:   "Recovery code",
+      missing: "Type a recovery code.",
+      other:   "Use the app instead",
+    },
+    submit:    "Sign in",
+    checking:  "Checking your code…",
+    back:      "Back to sign in",
+    lostBoth:  "Lost your phone and your recovery codes?",
+    contact:   "Contact us",
+  },
 } as const;
 
 /** Why someone was sent here, as the page's title. Longer paths come first. */

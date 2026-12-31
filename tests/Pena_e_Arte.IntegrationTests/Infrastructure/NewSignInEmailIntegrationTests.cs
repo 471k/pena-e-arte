@@ -114,7 +114,7 @@ public class NewSignInEmailIntegrationTests(DatabaseFixture fixture)
     {
         r.Clock.UtcNow = r.Clock.UtcNow.AddSeconds(1);
         r.Device.DeviceLabel = device;
-        (bool ok, _, string? refresh, string? error) = await r.Identity.LoginAsync(email, Password);
+        (bool ok, _, string? refresh, string? error, _) = await r.Identity.LoginAsync(email, Password);
         ok.Should().BeTrue(error);
         RefreshTokens.TryParse(refresh, out Guid sessionId, out _).Should().BeTrue();
         return (refresh!, sessionId);
@@ -199,8 +199,8 @@ public class NewSignInEmailIntegrationTests(DatabaseFixture fixture)
         // Same instant: the session ids decide which one came first, so exactly one of the two is the new device.
         r.Clock.UtcNow = r.Clock.UtcNow.AddSeconds(5);
         r.Device.DeviceLabel = "Safari on macOS";
-        (bool okA, _, _, _) = await r.Identity.LoginAsync(email, Password);
-        (bool okB, _, _, _) = await r.Identity.LoginAsync(email, Password);
+        (bool okA, _, _, _, _) = await r.Identity.LoginAsync(email, Password);
+        (bool okB, _, _, _, _) = await r.Identity.LoginAsync(email, Password);
         okA.Should().BeTrue();
         okB.Should().BeTrue();
 
@@ -356,7 +356,7 @@ public class NewSignInEmailIntegrationTests(DatabaseFixture fixture)
         r.Device.IpPrefix = "203.0";
         r.Clock.UtcNow = Now;
         r.Device.DeviceLabel = "<script>alert(1)</script> on Windows";
-        (bool ok, _, _, _) = await r.Identity.LoginAsync(email, Password);
+        (bool ok, _, _, _, _) = await r.Identity.LoginAsync(email, Password);
         ok.Should().BeTrue();
         await RunQueuedAsync(r);
 

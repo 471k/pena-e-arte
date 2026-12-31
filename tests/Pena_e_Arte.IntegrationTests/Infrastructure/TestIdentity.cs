@@ -33,19 +33,26 @@ public static class TestIdentity
         IJobScheduler? jobs = null,
         Pena_e_Arte.Infrastructure.Persistence.AppDbContext? db = null,
         ISessionRevocationStore? revocations = null,
-        ISignInPace? signInPace = null) =>
+        ISignInPace? signInPace = null,
+        ITwoStepService? twoStep = null,
+        ITwoStepTickets? tickets = null) =>
         new(users, config, db ?? fixture.CreateDbContext(Guid.Empty), device ?? new FakeRequestSession(),
             time ?? TimeProvider.System, logger ?? NullLogger<IdentityService>.Instance,
             jobs ?? NSubstitute.Substitute.For<IJobScheduler>(),
             revocations ?? NSubstitute.Substitute.For<ISessionRevocationStore>(),
-            signInPace ?? NSubstitute.Substitute.For<ISignInPace>(), new StandInPassword());
+            signInPace ?? NSubstitute.Substitute.For<ISignInPace>(), new StandInPassword(),
+            twoStep ?? NSubstitute.Substitute.For<ITwoStepService>(),
+            tickets ?? NSubstitute.Substitute.For<ITwoStepTickets>());
 
-    /// <summary>For a hand-built host with the real <see cref="IdentityService"/>: nobody has to wait (that needs Redis).</summary>
+    /// <summary>For a hand-built host with the real <see cref="IdentityService"/>: nobody has to wait (that needs Redis), and nobody
+    /// has two-step sign-in.</summary>
     public static IServiceCollection AddFreePace(this IServiceCollection services)
     {
         services.TryAddSingleton(NSubstitute.Substitute.For<ISignInPace>());
         services.TryAddSingleton(NSubstitute.Substitute.For<IAuthMailPace>());
         services.TryAddSingleton<StandInPassword>();
+        services.TryAddSingleton(NSubstitute.Substitute.For<ITwoStepService>());
+        services.TryAddSingleton(NSubstitute.Substitute.For<ITwoStepTickets>());
         return services;
     }
 }

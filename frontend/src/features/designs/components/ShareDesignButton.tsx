@@ -85,7 +85,7 @@ export function ShareDesignButton({ revisionId }: ShareDesignButtonProps) {
                 </Button>
               </div>
               <p className="text-xs text-muted-foreground">
-                Expires {new Date(tokenData.expiresAt).toLocaleDateString()}
+                Expires {new Date(tokenData.expiresAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
               </p>
               <Button
                 variant="destructive"

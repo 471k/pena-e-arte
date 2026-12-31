@@ -156,7 +156,7 @@ export function DepositReviewValue({ estimate, currency, studio, discountPending
   /** Staff booking for a client: "the client pays", not "you pay". */
   staff?:          boolean;
 }) {
-  const noCharge = staff ? "Sending this request charges nothing." : "Sending this request doesn't charge you anything.";
+  const noCharge = staff ? "Booking charges nothing." : "Sending this request doesn't charge you anything.";
   switch (estimate.kind) {
     case "package":
       return <>None. A session from {staff ? "the client's" : "your"} package covers this booking.</>;
@@ -177,7 +177,7 @@ export function DepositReviewValue({ estimate, currency, studio, discountPending
           </span>{" "}
           estimated{estimate.basis === "service" ? ", set by the service" : ""}.{" "}
           <span className={DESCRIPTION}>
-            The exact amount is worked out when your request is saved{discountPending ? ", after any code or credit" : ""}.{" "}
+            The exact amount is worked out when {staff ? "you book" : "your request is saved"}{discountPending ? ", after any code or credit" : ""}.{" "}
             {noCharge}
           </span>
         </>

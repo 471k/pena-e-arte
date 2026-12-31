@@ -13,6 +13,65 @@ export interface AuthResponse {
   tokenType:    string;
 }
 
+/** AUTH-SECOND-STEP: the first step was right, and this account asks for a code. No tokens yet. */
+export interface SecondStepAnswer {
+  secondStep: { ticket: string; expiresInSeconds: number };
+}
+
+export type SignInAnswer = AuthResponse | SecondStepAnswer;
+
+export function needsSecondStep(answer: SignInAnswer): answer is SecondStepAnswer {
+  return "secondStep" in answer;
+}
+
+/** For signing in right after signing up: a new account never has a second step. */
+export function tokensOf(answer: SignInAnswer): AuthResponse {
+  if (needsSecondStep(answer)) throw new Error("This account asks for a code. Sign in on the sign-in page.");
+  return answer;
+}
+
+interface SecondStepRequest {
+  ticket:         string;
+  code:           string;
+  isRecoveryCode: boolean;
+}
+
+/** The password, or a new sign-in with the provider for an account without one. */
+export type IdentityProof = { password: string } | { provider: "google" | "apple"; idToken: string };
+
+export interface TwoStepStatus {
+  isOffered:         boolean;
+  on:                boolean;
+  since:             string | null;
+  recoveryCodesLeft: number;
+  canTurnOff:        boolean;
+  hasPassword:       boolean;
+  /** This account can't work without it. */
+  isRequired:        boolean;
+}
+
+/** What an authenticator app needs: as a picture (a data address), and as text in groups of four. */
+export interface TwoStepSetup {
+  qrCode: string;
+  key:    string;
+}
+
+interface BeginTwoStepRequest {
+  proof:           IdentityProof;
+  code?:           string;
+  isRecoveryCode?: boolean;
+}
+
+interface ChangeTwoStepRequest {
+  proof:          IdentityProof;
+  code:           string;
+  isRecoveryCode: boolean;
+}
+
+interface RecoveryCodesAnswer {
+  codes: string[];
+}
+
 interface RegisterUserRequest {
   email:      string;
   password:   string;
@@ -133,10 +192,13 @@ export interface UserSessionResponse {
 export const authApi = createApi({
   reducerPath: "authApi",
   baseQuery,
-  tagTypes: ["MyStudios", "ClientStudioNotificationPreferences", "JoinInvites", "Sessions"],
+  tagTypes: ["MyStudios", "ClientStudioNotificationPreferences", "JoinInvites", "Sessions", "TwoStep"],
   endpoints: (builder) => ({
-    login: builder.mutation<AuthResponse, LoginRequest>({
+    login: builder.mutation<SignInAnswer, LoginRequest>({
       query: (body) => ({ url: "auth/login", method: "POST", body }),
+    }),
+    finishSecondStep: builder.mutation<AuthResponse, SecondStepRequest>({
+      query: (body) => ({ url: "auth/second-step", method: "POST", body }),
     }),
     registerUser: builder.mutation<void, RegisterUserRequest>({
       query: (body) => ({ url: "auth/register", method: "POST", body }),
@@ -147,7 +209,7 @@ export const authApi = createApi({
     registerStudioOwner: builder.mutation<StudioResponse, RegisterStudioOwnerRequest>({
       query: (body) => ({ url: "auth/register/studio-owner", method: "POST", body }),
     }),
-    oauthLogin: builder.mutation<AuthResponse, OAuthLoginRequest>({
+    oauthLogin: builder.mutation<SignInAnswer, OAuthLoginRequest>({
       query: (body) => ({ url: "auth/oauth/login", method: "POST", body }),
     }),
     registerOAuthUser: builder.mutation<void, RegisterOAuthUserRequest>({
@@ -166,6 +228,28 @@ export const authApi = createApi({
       query: (body) => ({ url: "auth/change-password", method: "PATCH", body }),
       // Changing the password signs every other device out.
       invalidatesTags: ["Sessions"],
+    }),
+    // AUTH-SECOND-STEP: one's own two-step sign-in. Never served from an old cache either.
+    getTwoStepStatus: builder.query<TwoStepStatus, void>({
+      query: () => "auth/two-step",
+      providesTags: ["TwoStep"],
+      keepUnusedDataFor: 0,
+    }),
+    beginTwoStep: builder.mutation<TwoStepSetup, BeginTwoStepRequest>({
+      query: (body) => ({ url: "auth/two-step/setup", method: "POST", body }),
+    }),
+    confirmTwoStep: builder.mutation<RecoveryCodesAnswer, { code: string }>({
+      query: (body) => ({ url: "auth/two-step/confirm", method: "POST", body }),
+      // It signs every other device out.
+      invalidatesTags: ["TwoStep", "Sessions"],
+    }),
+    turnOffTwoStep: builder.mutation<void, ChangeTwoStepRequest>({
+      query: (body) => ({ url: "auth/two-step/turn-off", method: "POST", body }),
+      invalidatesTags: ["TwoStep"],
+    }),
+    renewRecoveryCodes: builder.mutation<RecoveryCodesAnswer, ChangeTwoStepRequest>({
+      query: (body) => ({ url: "auth/two-step/recovery-codes", method: "POST", body }),
+      invalidatesTags: ["TwoStep"],
     }),
     // PB3: signed-in devices. Never served from an old cache: the list is about what is true right now.
     getMySessions: builder.query<UserSessionResponse[], void>({
@@ -241,6 +325,12 @@ export const authApi = createApi({
 
 export const {
   useLoginMutation,
+  useFinishSecondStepMutation,
+  useGetTwoStepStatusQuery,
+  useBeginTwoStepMutation,
+  useConfirmTwoStepMutation,
+  useTurnOffTwoStepMutation,
+  useRenewRecoveryCodesMutation,
   useRegisterUserMutation,
   useRegisterSoloArtistMutation,
   useRegisterStudioOwnerMutation,

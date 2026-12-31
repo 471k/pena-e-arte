@@ -4,7 +4,7 @@ import { getRoleRedirectPath } from "@/app/router";
 import { isEmailTaken, isNoAccount } from "@/shared/utils/apiError";
 import { Role } from "@/shared/types/roles";
 import { decodeToken } from "@/shared/utils/jwt";
-import { useOauthLoginMutation, useRegisterOAuthUserMutation } from "./authApi";
+import { needsSecondStep, useOauthLoginMutation, useRegisterOAuthUserMutation, type AuthResponse } from "./authApi";
 import { setCredentials } from "./authSlice";
 
 /** What Google's (or Apple's) button gives. Keep it in component state only: never in an address, storage, Redux or a log. */
@@ -17,25 +17,32 @@ interface ClientOAuthOptions {
   redirect: string;
   /** Sign-in's "Keep me signed in"; left out, the session is kept. */
   remember?: boolean;
+  /** The account asks for a code before anybody is signed in: the page shows it, then calls `enter`. */
+  onSecondStep: (ticket: string) => void;
 }
 
 /**
  * Clients and Google (ACCOUNT-PAGES step 2, 23 Dec 2026), for client sign-up and for sign-in's "no account" choice.
  * Both reject with the API's error, which `oauthFailure` words.
  */
-export function useClientOAuth({ studioId, redirect, remember }: ClientOAuthOptions) {
+export function useClientOAuth({ studioId, redirect, remember, onSecondStep }: ClientOAuthOptions) {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const [oauthLogin] = useOauthLoginMutation();
   const [registerOAuthUser] = useRegisterOAuthUserMutation();
 
-  async function signIn(token: OAuthToken): Promise<void> {
-    const { accessToken, refreshToken } = await oauthLogin(token).unwrap();
+  function enter({ accessToken, refreshToken }: AuthResponse): void {
     const session = decodeToken(accessToken);
     dispatch(setCredentials({ ...session, refreshToken, remember }));
     // An owner or an artist who picks their account here is simply signed in.
     const home = session.role === Role.Client ? redirect || (studioId ? "/book" : "/discover") : getRoleRedirectPath(session.role);
     navigate(home, { replace: true });
+  }
+
+  async function signIn(token: OAuthToken): Promise<void> {
+    const answer = await oauthLogin(token).unwrap();
+    if (needsSecondStep(answer)) onSecondStep(answer.secondStep.ticket);
+    else enter(answer);
   }
 
   /** Creates the client account, then signs in with the same token: it lasts an hour and isn't single use. */
@@ -65,5 +72,5 @@ export function useClientOAuth({ studioId, redirect, remember }: ClientOAuthOpti
     }
   }
 
-  return { signUp, signInOrSignUp };
+  return { signUp, signInOrSignUp, enter };
 }

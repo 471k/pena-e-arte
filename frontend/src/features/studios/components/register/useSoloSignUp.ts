@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
 import { useAppDispatch } from "@/app/hooks";
-import { useLoginMutation, useRegisterSoloArtistMutation } from "@/features/auth/authApi";
+import { tokensOf, useLoginMutation, useRegisterSoloArtistMutation } from "@/features/auth/authApi";
 import { setCredentials } from "@/features/auth/authSlice";
 import { useGetCountryDefaultCurrencyQuery, type VisitorGeoResponse } from "@/features/public/publicApi";
 import { decodeToken } from "@/shared/utils/jwt";
@@ -89,7 +89,7 @@ export function useSoloSignUp({ draft, visitorGeo, forgetDraft }: {
       }).unwrap();
       forgetDraft();
 
-      const { accessToken, refreshToken } = await login({ email: values.email, password: values.password }).unwrap();
+      const { accessToken, refreshToken } = tokensOf(await login({ email: values.email, password: values.password }).unwrap());
       dispatch(setCredentials({ ...decodeToken(accessToken), refreshToken }));
       navigate("/dashboard", { replace: true });
     } catch (err) {

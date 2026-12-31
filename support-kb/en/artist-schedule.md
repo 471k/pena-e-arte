@@ -6,7 +6,7 @@ topic: "Booking and appointments"
 audiences: ["artist"]
 route: "/schedule"
 keywords: ["calendar", "weekly schedule", "appointments", "agenda", "diary", "timetable", "my week", "planner", "who is coming", "upcoming sessions"]
-related: ["artist-today", "artist-availability"]
+related: ["artist-today", "artist-availability", "staff-book-appointment"]
 status: published
 suggested: true
 ---
@@ -21,7 +21,8 @@ Here are your appointments, one week at a time and organized by day, so you can 
 2. Use the left/right arrows to go to the previous or next week.
 3. Click "Today" to jump back to the current week.
 4. Click any appointment card to open its full details. On the keyboard, press Tab to get to its time and Enter to open it. The card's buttons work on their own without opening it.
-5. Click "Availability" to set your working hours and book time off.
+5. Click "New appointment" to book a client with yourself. The week you're looking at comes along.
+6. Click "Availability" to set your working hours and book time off.
 
 ## Tips
 

@@ -300,6 +300,7 @@ describe("BillingPage", () => {
   it("cash card says the owner pays on POK's page, without promising self-serve plan changes", async () => {
     renderPage();
     expect(await screen.findByText(/you pay on POK's secure page/i)).toBeInTheDocument();
+    expect(screen.getByText(/prefer to keep paying cash\?/i)).toBeInTheDocument();
     expect(screen.queryByText(/manage your plan yourself/i)).not.toBeInTheDocument();
   });
 
@@ -311,6 +312,9 @@ describe("BillingPage", () => {
     expect(screen.queryByRole("button", { name: /switch to card billing/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/POK's secure page/i)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cancel plan" })).toBeInTheDocument();
+    // Without a card to choose there is nothing to prefer cash to.
+    expect(screen.getByText(/questions about your payment\?/i)).toBeInTheDocument();
+    expect(screen.queryByText(/prefer to keep paying cash/i)).not.toBeInTheDocument();
   });
 
   describe("CASH-PLANS: the month paid by hand is over", () => {
@@ -708,6 +712,22 @@ describe("BillingPage", () => {
     await screen.findByText(/plan usage/i);
 
     expect(screen.getByText("2 / 6")).toBeInTheDocument();
+  });
+
+  it("more artists than the plan includes: says that everyone keeps working and nobody can be added", async () => {
+    server.use(http.get("http://localhost/api/v1/billing/usage", () =>
+      HttpResponse.json({ ...USAGE, artists: { current: 2, max: 1 } })));
+    renderPage();
+    expect(await screen.findByText("Your plan includes 1 artist. Everyone keeps working, but you can't add another.")).toBeInTheDocument();
+    expect(screen.getByText("2 / 1")).toBeInTheDocument();
+  });
+
+  it("artists at the plan's limit: no such sentence", async () => {
+    server.use(http.get("http://localhost/api/v1/billing/usage", () =>
+      HttpResponse.json({ ...USAGE, artists: { current: 6, max: 6 } })));
+    renderPage();
+    expect(await screen.findByText("6 / 6")).toBeInTheDocument();
+    expect(screen.queryByText(/can't add another/)).not.toBeInTheDocument();
   });
 
   it("shows 'Unlimited' for a dimension with a null max", async () => {

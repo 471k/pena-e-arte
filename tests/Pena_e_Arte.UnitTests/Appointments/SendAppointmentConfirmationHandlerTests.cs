@@ -94,6 +94,21 @@ public class SendAppointmentConfirmationHandlerTests
             Arg.Any<string>(), Arg.Any<DateTime>(), Arg.Any<int>(), showBranding: false);
     }
 
+    [Theory]
+    [InlineData(StaffBookingDeposit.None, null)]
+    [InlineData(StaffBookingDeposit.InMyBookingsOrCash, "A deposit of 50.00 EUR is due. You can pay it in My bookings, or in cash at the studio.")]
+    [InlineData(StaffBookingDeposit.CashAtTheStudio, "A deposit of 50.00 EUR is due. Bring it to the studio in cash.")]
+    public async Task Handle_AStaffBookingsDeposit_IsOneMoreSentence(StaffBookingDeposit deposit, string? sentence)
+    {
+        (Guid appointmentId, Studio studio) = await SeedData(showBranding: false);
+        studio.Currency = "EUR";
+        await _db.SaveChangesAsync();
+
+        await CreateSut().Handle(new SendAppointmentConfirmationCommand(appointmentId, deposit), default);
+
+        _emailRenderer.Received(1).RenderAppointmentConfirmation("Ana", Arg.Any<DateTime>(), 120, false, sentence);
+    }
+
     [Fact]
     public async Task Handle_ValidAppointment_SendsEmail()
     {

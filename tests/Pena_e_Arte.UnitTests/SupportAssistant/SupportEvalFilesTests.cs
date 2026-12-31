@@ -25,7 +25,7 @@ public class SupportEvalFilesTests
     {
         Gate.WrittenBy.Should().Be("agent");
         Gate.Questions.GroupBy(q => q.Audience).ToDictionary(g => g.Key!, g => g.Count()).Should().BeEquivalentTo(SupportAudiences.All.ToDictionary(a => a, _ => 30));
-        Regression.Answerable.GroupBy(q => q.Audience).ToDictionary(g => g.Key!, g => g.Count()).Should().BeEquivalentTo(SupportAudiences.All.ToDictionary(a => a, _ => 40));
+        Regression.Answerable.GroupBy(q => q.Audience).ToDictionary(g => g.Key!, g => g.Count()).Should().BeEquivalentTo(SupportAudiences.All.ToDictionary(a => a, a => a switch { SupportAudiences.Client => 40, SupportAudiences.Owner or SupportAudiences.Admin => 42, _ => 41 }));
         (Regression.Typos.Count, Regression.OutOfScope.Count, Regression.Ordinary.Count, Regression.FollowUps.Count(q => q.FollowUp is not null))
             .Should().Be((40, 50, 40, 30));
         (Regression.SmallTalk.Count, Regression.OpenedWithSmallTalk.Count).Should().Be((20, 10));

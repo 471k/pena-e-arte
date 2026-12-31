@@ -43,6 +43,19 @@ public class GetMyAppointmentsSelfServiceTests
     }
 
     [Fact]
+    public async Task AnAppointmentThatHasBegun_SaysSo()
+    {
+        Guid clientId = await SeedClient();
+        Guid begun = await SeedAppointment(clientId, DateTime.UtcNow.AddMinutes(-1));
+        Guid soon = await SeedAppointment(clientId, DateTime.UtcNow.AddHours(1));
+
+        List<AppointmentResponse> result = await Mine();
+
+        result.Single(a => a.Id == begun).SelfService!.HasStarted.Should().BeTrue();
+        result.Single(a => a.Id == soon).SelfService!.HasStarted.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task ActiveRule_SetsTheWindow()
     {
         Guid clientId = await SeedClient();

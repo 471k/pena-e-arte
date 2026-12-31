@@ -235,6 +235,7 @@ function renderPage() {
           <Route path="/billing"            element={<div data-testid="billing-page" />} />
           <Route path="/billing/subscribe"  element={<div data-testid="subscribe-page" />} />
           <Route path="/schedule"           element={<div data-testid="schedule-page" />} />
+          <Route path="/appointments/new"   element={<div data-testid="staff-booking-page" />} />
         </Routes>
       </MemoryRouter>
     </Provider>,
@@ -639,11 +640,16 @@ describe("DashboardPage", () => {
 
   // ── Empty state CTAs ────────────────────────────────────────────────────────
 
-  it("the empty day has no second primary button: booking stays the header's one action (2.3)", async () => {
+  it("the empty day offers booking too, outlined: the one primary button stays in the header (2.3)", async () => {
+    const user = userEvent.setup();
     renderPage();
     const empty = await screen.findByTestId("day-empty");
-    expect(within(empty).queryByRole("button", { name: /book/i })).not.toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: /book an appointment/i })).toHaveLength(1);
+    const button = within(empty).getByRole("button", { name: "Book an appointment" });
+    expect(button.className).not.toMatch(/\bbg-primary\b/);
+    expect(screen.getAllByRole("button", { name: "Book an appointment" })).toHaveLength(2);
+
+    await user.click(button);
+    expect(screen.getByTestId("staff-booking-page")).toBeInTheDocument();
   });
 
   it("empty state shows 'View this week' button", async () => {
@@ -674,14 +680,14 @@ describe("DashboardPage", () => {
     expect(screen.getByRole("button", { name: "Book an appointment" })).toBeInTheDocument();
   });
 
-  it("header 'Book appointment' navigates to /schedule, where today's '+ Book Appointment' went", async () => {
+  it("header 'Book an appointment' opens the form to book a client (STAFF-BOOKING); it used to open the Schedule", async () => {
     const user = userEvent.setup();
     renderPage();
     await screen.findByText("No appointments today");
 
-    await user.click(screen.getByRole("button", { name: "Book an appointment" }));
+    await user.click(screen.getAllByRole("button", { name: "Book an appointment" })[0]);
 
-    expect(screen.getByTestId("schedule-page")).toBeInTheDocument();
+    expect(screen.getByTestId("staff-booking-page")).toBeInTheDocument();
   });
 
   // ── KPI stat cards ──────────────────────────────────────────────────────────

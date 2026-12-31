@@ -4,11 +4,13 @@ import { useMinuteClock } from "@/shared/hooks/useMinuteClock";
 import { useNavigate } from "react-router-dom";
 import { AlertTriangle, CalendarX2, RotateCw, Zap } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
+import { SubscriptionGatedButton } from "@/shared/components/SubscriptionGatedButton";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { cn } from "@/shared/utils/cn";
 import { useGetPlansQuery, useGetSubscriptionQuery } from "@/features/billing/billingApi";
 import { unpaidCashMonth, type UnpaidCashMonth } from "@/features/billing/unpaidCashPlan";
 import { useGetAppointmentsQuery, useGetOwnerExceptionsQuery } from "@/features/appointments/appointmentsApi";
+import { staffBookingPath } from "@/features/appointments/staffBookingLink";
 import { useGetArtistsQuery } from "@/features/artists/artistsApi";
 import type { SubscriptionResponse } from "@/features/billing/billing.types";
 import { SetupChecklist } from "./SetupChecklist";
@@ -216,9 +218,9 @@ export function DashboardPage() {
               <p className="mt-2 text-lg text-muted-foreground" data-testid="day-summary">{daySummaryLine(todayAppts)}</p>
             )}
           </div>
-          <Button wrapLabel className="min-h-11 shrink-0 px-6" onClick={() => navigate("/schedule")}>
+          <SubscriptionGatedButton wrapLabel className="min-h-11 shrink-0 px-6" onClick={() => navigate(staffBookingPath())}>
             Book an appointment
-          </Button>
+          </SubscriptionGatedButton>
         </header>
 
         <NumbersRow
@@ -262,14 +264,19 @@ export function DashboardPage() {
             </div>
           )}
           {showDay && todayAppts.length === 0 && (
-            // One empty-state pattern (2.5); the page's one primary button stays in the header.
+            // One empty-state pattern (2.5); the page's one primary button stays in the header, so these are outlined.
             <EmptyState
               icon={CalendarX2}
               testId="day-empty"
               title="No appointments today"
               description="Book one yourself, or share your booking page so clients can."
               actions={
-                <Button wrapLabel variant="outline" className="min-h-10" onClick={() => navigate("/schedule")}>View this week</Button>
+                <>
+                  <SubscriptionGatedButton wrapLabel variant="outline" className="min-h-10" onClick={() => navigate(staffBookingPath())}>
+                    Book an appointment
+                  </SubscriptionGatedButton>
+                  <Button wrapLabel variant="outline" className="min-h-10" onClick={() => navigate("/schedule")}>View this week</Button>
+                </>
               }
             />
           )}

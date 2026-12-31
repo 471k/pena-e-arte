@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterEach, afterAll, beforeEach, vi } 
 import { render, screen, cleanup, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { configureStore } from "@reduxjs/toolkit";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
@@ -11,6 +11,7 @@ import authReducer from "@/features/auth/authSlice";
 import uiReducer from "@/features/ui/uiSlice";
 import { appointmentsApi } from "@/features/appointments/appointmentsApi";
 import { artistsApi } from "@/features/artists/artistsApi";
+import { billingApi } from "@/features/billing/billingApi";
 import { studiosApi } from "@/features/studios/studiosApi";
 import { messagingApi } from "@/features/messaging/messagingApi";
 import { TodayPage } from "@/features/today";
@@ -103,6 +104,7 @@ function listReturns(body: AppointmentResponse[]) {
 const server = setupServer(
   http.get("http://localhost/api/v1/studios/me", () => HttpResponse.json(STUDIO)),
   http.get("http://localhost/api/v1/artists/me", () => HttpResponse.json({ id: "a-001" })),
+  http.get("http://localhost/api/v1/billing/subscription", () => HttpResponse.json({ status: "Active" })),
   listReturns([AFTERNOON, LATE_NIGHT, FROM_LAST_NIGHT, ENDED_YESTERDAY]),
   http.get("http://localhost/api/v1/appointments/:id/preparation", () => HttpResponse.json(PREPARATION)),
 );
@@ -126,10 +128,11 @@ function makeStore(role: Role = Role.Artist) {
       [artistsApi.reducerPath]:      artistsApi.reducer,
       [studiosApi.reducerPath]:      studiosApi.reducer,
       [messagingApi.reducerPath]:    messagingApi.reducer,
+      [billingApi.reducerPath]:      billingApi.reducer,
     },
     middleware: (gd) =>
       gd().concat(appointmentsApi.middleware).concat(artistsApi.middleware)
-        .concat(studiosApi.middleware).concat(messagingApi.middleware),
+        .concat(studiosApi.middleware).concat(messagingApi.middleware).concat(billingApi.middleware),
     preloadedState: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       auth: { user: { id: "u-artist", email: "artist@test.com" }, token: "fake-token", tenantId: "s-001", role, pendingReferralCode: null, impersonation: null } as any,
@@ -138,12 +141,18 @@ function makeStore(role: Role = Role.Artist) {
   });
 }
 
+function BookingAddress() {
+  const { pathname, search } = useLocation();
+  return <output data-testid="booking-address">{pathname + search}</output>;
+}
+
 function renderPage(role: Role = Role.Artist) {
   render(
     <Provider store={makeStore(role)}>
       <MemoryRouter initialEntries={["/today"]}>
         <Routes>
           <Route path="/today" element={<TodayPage />} />
+          <Route path="/appointments/new" element={<BookingAddress />} />
         </Routes>
       </MemoryRouter>
     </Provider>,
@@ -238,6 +247,20 @@ describe("TodayPage — states", () => {
     await waitFor(() =>
       expect(screen.getByRole("link", { name: "Open your schedule" })).toHaveAttribute("href", "/schedule?artistId=a-001"));
     expect(listRequests[0].searchParams.get("assignedToMe")).toBe("true");
+  });
+});
+
+describe("TodayPage: booking a client from here (STAFF-BOOKING)", () => {
+  it.each([
+    [Role.Artist, "/appointments/new"],
+    [Role.Owner,  "/appointments/new?artist=a-001"],
+  ])("%s: the form opens for the person whose day this is", async (role, address) => {
+    const user = userEvent.setup();
+    renderPage(role);
+    await screen.findByRole("article", { name: "Mira Hoxha" });
+    if (role === Role.Owner) await screen.findByRole("link", { name: "Open schedule" });
+    await user.click(screen.getByRole("button", { name: "New appointment" }));
+    expect(screen.getByTestId("booking-address")).toHaveTextContent(address);
   });
 });
 

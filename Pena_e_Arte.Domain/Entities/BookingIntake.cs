@@ -24,7 +24,7 @@ public class BookingIntake : TenantEntity
     /// means the client didn't specify (e.g. "artist's choice" / unsure).</summary>
     public string? Style { get; set; }
 
-    /// <summary>"Anything else I should know?" — medical issues, allergies, antibiotics, skin
+    /// <summary>"Anything your artist should know?" — medical issues, allergies, antibiotics, skin
     /// conditions. Optional. Free text; NOT synced into ClientProfile.MedicalNotes/Allergies.</summary>
     public string? SafetyNotes { get; set; }
 

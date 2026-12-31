@@ -12,11 +12,12 @@ import uiReducer from "@/features/ui/uiSlice";
 import { appointmentsApi } from "@/features/appointments/appointmentsApi";
 import { remindersApi } from "@/features/reminders/remindersApi";
 import { artistsApi } from "@/features/artists/artistsApi";
+import { billingApi } from "@/features/billing/billingApi";
 import { studiosApi } from "@/features/studios/studiosApi";
 import { SchedulePage } from "@/features/appointments/components/SchedulePage";
 import type { AppointmentResponse } from "@/features/appointments/appointment.types";
 import { Role } from "@/shared/types/roles";
-import { studioMidnight, studioWallDate } from "@/shared/utils/studioDay";
+import { addWallDays, formatWallDate, studioMidnight, studioWallDate, studioWeekStart } from "@/shared/utils/studioDay";
 
 // E05c (O03): the schedule says whose appointments it shows, and an owner can narrow it to one artist
 // through the server's existing artistId filter. Its own file, so it mounts only SchedulePage.
@@ -63,6 +64,7 @@ const server = setupServer(
     return HttpResponse.json({ ...ARTISTS[0], id: "my-own-artist-id", firstName: "Owner", lastName: "Self" });
   }),
   http.get("http://localhost/api/v1/reminders", () => HttpResponse.json([])),
+  http.get("http://localhost/api/v1/billing/subscription", () => HttpResponse.json({ status: "Active" })),
   http.get("http://localhost/api/v1/studios/me", () =>
     HttpResponse.json({ id: "s-001", timezone: "Europe/Tirane", currency: "EUR" })),
 );
@@ -85,9 +87,10 @@ function renderSchedule(role: Role, path = "/schedule") {
       [remindersApi.reducerPath]: remindersApi.reducer,
       [artistsApi.reducerPath]: artistsApi.reducer,
       [studiosApi.reducerPath]: studiosApi.reducer,
+      [billingApi.reducerPath]: billingApi.reducer,
     },
     middleware: (gd) => gd().concat(
-      appointmentsApi.middleware, remindersApi.middleware, artistsApi.middleware, studiosApi.middleware),
+      appointmentsApi.middleware, remindersApi.middleware, artistsApi.middleware, studiosApi.middleware, billingApi.middleware),
     preloadedState: {
       auth: {
         user: { id: "u-001", email: "owner@example.test" }, token: "t", refreshToken: null, tenantId: "s-001",
@@ -100,6 +103,7 @@ function renderSchedule(role: Role, path = "/schedule") {
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/schedule" element={<><SchedulePage /><LocationProbe /></>} />
+          <Route path="/appointments/new" element={<LocationProbe />} />
         </Routes>
       </MemoryRouter>
     </Provider>,
@@ -235,5 +239,42 @@ describe("SchedulePage scope (E05c, O03)", () => {
   it("the export button says it covers every artist while a filter is on", async () => {
     renderSchedule(Role.Owner, "/schedule?artist=a-bea");
     expect(await screen.findByRole("button", { name: "Export CSV (all artists)" })).toBeInTheDocument();
+  });
+});
+
+describe("New appointment takes along what the schedule shows (STAFF-BOOKING)", () => {
+  const book = () => screen.findByRole("button", { name: "New appointment" });
+
+  it("an owner on this week with every artist: nothing to take along", async () => {
+    const user = userEvent.setup();
+    renderSchedule(Role.Owner);
+    await screen.findByLabelText(/^artist$/i);
+    await user.click(await book());
+    expect(screen.getByTestId("location")).toBeEmptyDOMElement();
+  });
+
+  it("an owner who picked an artist: that artist", async () => {
+    const user = userEvent.setup();
+    renderSchedule(Role.Owner, "/schedule?artist=a-bea");
+    await screen.findByRole("option", { name: "Bea Kola" });
+    await user.click(await book());
+    expect(screen.getByTestId("location")).toHaveTextContent("?artist=a-bea");
+  });
+
+  it("a later week: its first day. A week that is over: no day, because it has no open times", async () => {
+    const user = userEvent.setup();
+    renderSchedule(Role.Artist);
+    await user.click(await screen.findByRole("button", { name: "Next week" }));
+    await user.click(await book());
+    const next = addWallDays(studioWeekStart(new Date(), "Europe/Tirane"), 7);
+    const key = `${next.year}-${String(next.month).padStart(2, "0")}-${String(next.day).padStart(2, "0")}`;
+    expect(screen.getByTestId("location")).toHaveTextContent(`?date=${key}`);
+    expect(formatWallDate(next, { weekday: "long" })).toBe("Monday");
+
+    cleanup();
+    renderSchedule(Role.Artist);
+    await user.click(await screen.findByRole("button", { name: "Previous week" }));
+    await user.click(await book());
+    expect(screen.getByTestId("location")).toBeEmptyDOMElement();
   });
 });

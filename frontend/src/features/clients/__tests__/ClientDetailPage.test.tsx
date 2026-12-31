@@ -2,7 +2,7 @@ import { vi, describe, it, expect, beforeAll, afterEach, afterAll } from "vitest
 import { render, screen, cleanup, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { configureStore } from "@reduxjs/toolkit";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
@@ -244,6 +244,11 @@ function makeStore(role: Role) {
   });
 }
 
+function BookingAddress() {
+  const { pathname, search } = useLocation();
+  return <output data-testid="booking-address">{pathname + search}</output>;
+}
+
 function renderPage(role: Role = Role.Owner) {
   render(
     <Provider store={makeStore(role)}>
@@ -252,6 +257,7 @@ function renderPage(role: Role = Role.Owner) {
         <Routes>
           <Route path="/clients/:id" element={<ClientDetailPage />} />
           <Route path="/clients" element={<div data-testid="list-page" />} />
+          <Route path="/appointments/new" element={<BookingAddress />} />
         </Routes>
       </MemoryRouter>
     </Provider>,
@@ -261,6 +267,23 @@ function renderPage(role: Role = Role.Owner) {
 // ── Tests ──────────────────────────────────────────────────────────────────────
 
 describe("ClientDetailPage", () => {
+  it.each([Role.Owner, Role.Artist])("%s: 'Book' opens the form with this client chosen, by id and never by name", async (role) => {
+    const user = userEvent.setup();
+    renderPage(role);
+    await user.click(await screen.findByRole("button", { name: "Book" }));
+    expect(screen.getByTestId("booking-address")).toHaveTextContent(`/appointments/new?client=${CLIENT_ID}`);
+  });
+
+  it.each([
+    ["an archived client",                  { archivedAt: "2026-01-01T00:00:00Z" }],
+    ["one whose data is being deleted",     { erasureRequestedAt: "2026-01-01T00:00:00Z" }],
+  ])("%s can't be booked, so there is no 'Book'", async (_who, state) => {
+    server.use(http.get(`http://localhost/api/v1/clients/${CLIENT_ID}`, () => HttpResponse.json({ ...CLIENT, ...state })));
+    renderPage();
+    expect(await screen.findByText("Ana Ferreira")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Book" })).not.toBeInTheDocument();
+  });
+
   it("renders the client's name and contact info once loaded", async () => {
     renderPage();
     expect(await screen.findByText("Ana Ferreira")).toBeInTheDocument();

@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useSuspensionAwareError } from "@/shared/hooks/useSuspensionAwareError";
 import { useDocumentMeta } from "@/shared/utils/useDocumentMeta";
-import { CalendarClock, CalendarDays, ChevronLeft, ChevronRight, Download, MessageSquarePlus, PenLine, RotateCw } from "lucide-react";
+import { CalendarClock, CalendarDays, ChevronLeft, ChevronRight, Download, MessageSquarePlus, PenLine, Plus, RotateCw } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
+import { SubscriptionGatedButton } from "@/shared/components/SubscriptionGatedButton";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { useAppSelector } from "@/app/hooks";
 import { Role } from "@/shared/types/roles";
@@ -14,6 +15,7 @@ import { useGetMyArtistQuery } from "@/features/artists/artistsApi";
 import { AppointmentCard } from "./AppointmentCard";
 import { ReminderDialog } from "@/features/reminders/components/ReminderDialog";
 import { ARTIST_MODE_PARAM, resolveScheduleScope, withArtistFilter } from "../scheduleScope";
+import { staffBookingPath } from "../staffBookingLink";
 import { ScheduleScopeBar } from "./ScheduleScopeBar";
 import { useStudioZone } from "@/features/studios/useStudioZone";
 import {
@@ -49,6 +51,7 @@ export function SchedulePage() {
   const now = useMemo(() => new Date(), []);
   const { zone, retry: retryZone } = useStudioZone();
   const [quickReminderOpen, setQuickReminderOpen] = useState(false);
+  const navigate = useNavigate();
   const { role, token, tenantId } = useAppSelector((s) => s.auth);
   // Whose appointments this is (E05c, O03; see scheduleScope.ts). `?artistId=` is an owner's own
   // artist view, reached from OwnerLayout's artist-mode nav: just their own appointments, the scoping a
@@ -144,6 +147,20 @@ export function SchedulePage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-1">
+          {/* Takes along whose schedule this is and the week on screen; a week that is over has no open times. */}
+          <SubscriptionGatedButton
+            size="sm"
+            wrapLabel
+            className="mr-1 gap-1.5 text-xs"
+            onClick={() => navigate(staffBookingPath({
+              artistId: requestArtistId,
+              date: week && weekOffset > 0 ? week.start : undefined,
+            }))}
+          >
+            <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            New appointment
+          </SubscriptionGatedButton>
+
           <div className="flex items-center gap-1">
             <Button
               variant="ghost"

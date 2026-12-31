@@ -87,6 +87,8 @@ public class AppDbContext(
     public DbSet<LaunchOfferStepUp> LaunchOfferStepUps => Set<LaunchOfferStepUp>();
     public DbSet<BackupObjectExpiry> BackupObjectExpiries => Set<BackupObjectExpiry>();
     public DbSet<UserSession> UserSessions => Set<UserSession>();
+    public DbSet<TwoStepSignIn> TwoStepSignIns => Set<TwoStepSignIn>();
+    public DbSet<TwoStepRecoveryCode> TwoStepRecoveryCodes => Set<TwoStepRecoveryCode>();
     public DbSet<ReferralCode> ReferralCodes => Set<ReferralCode>();
     public DbSet<ReferralRedemption> ReferralRedemptions => Set<ReferralRedemption>();
 

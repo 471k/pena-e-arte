@@ -1,4 +1,5 @@
 using MediatR;
+using Pena_e_Arte.Application.Auth.TwoStep;
 using Pena_e_Arte.Application.Billing.BillingDetails;
 using Pena_e_Arte.Application.Billing.Commands;
 using Pena_e_Arte.Application.Billing.PokSubscriptions;
@@ -92,6 +93,8 @@ public static class PlatformEndpoints
 
         // Support Impersonation — see docs/claude/architecture.md Decisions Log.
         group.MapPost("studios/{studioId:guid}/impersonate", StartImpersonation);
+        // AUTH-SECOND-STEP: an owner who lost the phone and the recovery codes.
+        group.MapPost("studios/{studioId:guid}/owner-two-step/turn-off", TurnOffOwnerTwoStep);
         group.MapPost("impersonation-sessions/{sessionId:guid}/end", EndImpersonationSession);
         group.MapGet("impersonation-sessions", GetImpersonationSessions);
     }
@@ -528,6 +531,13 @@ public static class PlatformEndpoints
         // truth, so the bound only needs to change in one place.
         TrafficBreakdownResponse result = await mediator.Send(new GetTrafficBreakdownQuery(days ?? 30), ct);
         return Results.Ok(result);
+    }
+
+    private static async Task<IResult> TurnOffOwnerTwoStep(
+        Guid studioId, TurnOffOwnerTwoStepRequest request, ISender mediator, CancellationToken ct)
+    {
+        await mediator.Send(new TurnOffOwnerTwoStepCommand(studioId, request), ct);
+        return Results.NoContent();
     }
 
     private static async Task<IResult> StartImpersonation(

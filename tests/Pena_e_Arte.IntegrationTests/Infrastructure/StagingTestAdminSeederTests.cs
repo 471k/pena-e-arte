@@ -172,7 +172,7 @@ public class StagingTestAdminSeederTests(DatabaseFixture fixture)
 
     private static async Task<(string? Refresh, bool SignedIn)> SignInAsync(IIdentityService identity, string email, string password)
     {
-        (bool ok, _, string? refresh, _) = await identity.LoginAsync(email, password);
+        (bool ok, _, string? refresh, _, _) = await identity.LoginAsync(email, password);
         return (refresh, ok);
     }
 

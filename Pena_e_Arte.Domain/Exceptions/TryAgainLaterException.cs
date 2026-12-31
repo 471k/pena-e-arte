@@ -27,6 +27,14 @@ public sealed class SignInTooSoonException(TimeSpan wait) : TryAgainLaterExcepti
     public const string Code = "SIGN_IN_TOO_SOON";
 }
 
+/// <summary>Too many wrong codes for this account's second step.</summary>
+// TODO(marketing): the sentence.
+public sealed class CodeTooSoonException(TimeSpan wait) : TryAgainLaterException(
+    $"Too many wrong codes. Wait {InWords(wait)}, then try again.", Code, wait)
+{
+    public const string Code = "CODE_TOO_SOON";
+}
+
 /// <summary>The same email went to this address a moment ago.</summary>
 // TODO(marketing): the sentence.
 public sealed class MailJustSentException(TimeSpan wait) : TryAgainLaterException(

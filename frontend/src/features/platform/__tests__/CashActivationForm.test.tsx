@@ -31,16 +31,23 @@ function plan(id: string, name: string, monthly: number): PlanResponse {
   };
 }
 
-const PLANS = [plan("plan-small", "Solo", 29), plan("plan-big", "Enterprise", 1100), plan("plan-free", "Free", 0)];
+const PLANS = [{ ...plan("plan-small", "Solo", 29), maxArtists: 1 }, plan("plan-big", "Enterprise", 1100), plan("plan-free", "Free", 0)];
 const DETAILS = {
   isComplete: true, billingName: "Test Studio Sh.p.k.", addressLine: "Rruga Test 1", city: "Tirana", countryCode: "AL",
   idKind: "Nipt", nipt: "X00000000T", personalNumberLast3: null, updatedAt: "2026-12-17T09:00:00Z", prefill: null,
 };
 
+/** The studio's admin summary, as far as the form reads it. */
+const withArtists = (artistCount: number) =>
+  http.get(`${API}/platform/studios/s1/summary`, () => HttpResponse.json({
+    ownerEmail: "owner@example.test", ownerDisplayName: "Owner", artistCount, clientCount: 0, appointmentCount: 0, recentRefunds: [],
+  }));
+
 let body: unknown = null;
 let rateCalls = 0;
 const server = setupServer(
   http.get(`${API}/platform/studios/:studioId/billing-details`, () => HttpResponse.json(DETAILS)),
+  withArtists(1),
   http.get(`${API}/public/exchange-rates/eur-all`, () => {
     rateCalls += 1;
     return HttpResponse.json({ rate: 98, rateDate: "2026-12-17", source: "BoA", isStale: false });
@@ -82,6 +89,37 @@ function renderForm(onActivated = vi.fn(), plan: CurrentPlan = NO_PLAN, recheckT
   render(<Provider store={store}><MemoryRouter><Page /></MemoryRouter></Provider>);
   return onActivated;
 }
+
+describe("CashActivationForm: a plan with room for fewer artists than the studio has", () => {
+  const TOO_MANY = "Solo includes 1 artist and this studio has 2. They keep working, but the studio can't add another.";
+
+  it("says so in \"What happens\", for that plan only, and doesn't stop the admin", async () => {
+    server.use(withArtists(2));
+    const user = userEvent.setup();
+    renderForm();
+    await user.selectOptions(screen.getByLabelText("Plan"), "plan-small");
+    expect(await screen.findByText(TOO_MANY)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /activate subscription/i })).toBeEnabled();
+
+    await user.selectOptions(screen.getByLabelText("Plan"), "plan-big"); // no limit
+    expect(screen.queryByText(/can't add another/)).not.toBeInTheDocument();
+  });
+
+  it("says nothing when they fit, or when the count can't be read", async () => {
+    const user = userEvent.setup();
+    renderForm();
+    await user.selectOptions(screen.getByLabelText("Plan"), "plan-small");
+    await screen.findByTestId("activation-billing-summary");
+    expect(screen.queryByText(/can't add another/)).not.toBeInTheDocument();
+    cleanup();
+
+    server.use(http.get(`${API}/platform/studios/s1/summary`, () => new HttpResponse(null, { status: 500 })));
+    renderForm();
+    await user.selectOptions(screen.getByLabelText("Plan"), "plan-small");
+    await screen.findByTestId("activation-billing-summary");
+    expect(screen.queryByText(/can't add another/)).not.toBeInTheDocument();
+  });
+});
 
 describe("CashActivationForm: how the studio paid (RUN18 add-on)", () => {
   it("a paid plan needs the method, chosen from the keyboard; cash is sent and the receipt says the invoice is due now", async () => {

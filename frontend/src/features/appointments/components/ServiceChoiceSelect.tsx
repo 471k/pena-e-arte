@@ -70,7 +70,8 @@ export function ServiceChoiceSelect({
         </SelectContent>
       </Select>
       <p id="serviceId-hint" className="text-xs text-muted-foreground in-data-client-page:text-base">
-        {selected?.description ?? "The service you choose sets how long your session is."}
+        {selected?.description
+          ?? (requireChoice ? "The service you choose sets how long your session is." : "A service sets how long the session is.")}
       </p>
       {error && <p className="text-xs text-destructive-text in-data-client-page:text-base" role="alert">{error}</p>}
     </div>

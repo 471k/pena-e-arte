@@ -22,6 +22,9 @@ const server = setupServer(
       { status: 403 },
     ),
   ),
+  http.get("http://localhost/api/v1/second-step", () =>
+    HttpResponse.json({ status: 403, code: "SECOND_STEP_REQUIRED", message: "Admins need two-step sign-in." }, { status: 403 }),
+  ),
   http.get("http://localhost/api/v1/other-403", () =>
     HttpResponse.json({ message: "Some other forbidden error." }, { status: 403 }),
   ),
@@ -101,10 +104,20 @@ describe("baseQuery", () => {
     expect(store.getState().ui.studioSuspended).toBe(false);
   });
 
+  // AUTH-SECOND-STEP
+  it("403 SECOND_STEP_REQUIRED asks for the second step", async () => {
+    const store = makeStore();
+    const result = await baseQuery("second-step", makeFakeApi(store), {});
+
+    expect(result.error?.status).toBe(403);
+    expect(store.getState().ui.secondStepRequired).toBe(true);
+  });
+
   it("403 with an unrecognized code dispatches nothing", async () => {
     const store = makeStore();
     await baseQuery("other-403", makeFakeApi(store), {});
 
+    expect(store.getState().ui.secondStepRequired).toBeUndefined();
     expect(store.getState().ui.studioSuspended).toBe(false);
     expect(store.getState().ui.planLimitError).toBeNull();
   });

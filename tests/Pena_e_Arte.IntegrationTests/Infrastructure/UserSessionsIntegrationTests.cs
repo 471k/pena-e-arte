@@ -82,7 +82,7 @@ public class UserSessionsIntegrationTests(DatabaseFixture fixture)
     private static async Task<(string Access, string Refresh, Guid SessionId)> SignInAsync(Rig r, string email, string device)
     {
         r.Device.DeviceLabel = device;
-        (bool ok, string? access, string? refresh, string? error) = await r.Identity.LoginAsync(email, Password);
+        (bool ok, string? access, string? refresh, string? error, _) = await r.Identity.LoginAsync(email, Password);
         ok.Should().BeTrue(error);
         RefreshTokens.TryParse(refresh, out Guid sessionId, out _).Should().BeTrue();
         return (access!, refresh!, sessionId);

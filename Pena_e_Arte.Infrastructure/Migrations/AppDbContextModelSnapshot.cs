@@ -4780,6 +4780,9 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                     b.Property<bool>("CancelAtPeriodEnd")
                         .HasColumnType("tinyint(1)");
 
+                    b.Property<DateTime?>("CashEndsSoonFor")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<DateTime?>("CashNoticeAt")
                         .HasColumnType("datetime(6)");
 
@@ -5697,6 +5700,65 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                     b.ToTable("traffic_events", (string)null);
                 });
 
+            modelBuilder.Entity("Pena_e_Arte.Domain.Entities.TwoStepRecoveryCode", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("CodeHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id")
+                        .HasName("pk_two_step_recovery_codes");
+
+                    b.HasIndex("UserId", "CodeHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_two_step_recovery_codes_user_id_code_hash");
+
+                    b.ToTable("two_step_recovery_codes", (string)null);
+                });
+
+            modelBuilder.Entity("Pena_e_Arte.Domain.Entities.TwoStepSignIn", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime?>("EnabledAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("EncryptedKey")
+                        .HasMaxLength(512)
+                        .HasColumnType("varchar(512)");
+
+                    b.Property<string>("EncryptedPendingKey")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(512)
+                        .HasColumnType("varchar(512)");
+
+                    b.Property<long?>("LastAcceptedStep")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid?>("PendingSessionId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime?>("PendingSince")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("UserId")
+                        .HasName("pk_two_step_sign_ins");
+
+                    b.ToTable("two_step_sign_ins", (string)null);
+                });
+
             modelBuilder.Entity("Pena_e_Arte.Domain.Entities.UserOnboardingState", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5747,6 +5809,9 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                         .HasColumnType("varchar(16)");
 
                     b.Property<DateTime>("LastUsedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("PassedSecondStepAt")
                         .HasColumnType("datetime(6)");
 
                     b.Property<string>("PreviousTokenHash")

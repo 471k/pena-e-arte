@@ -20,7 +20,7 @@ import { useQuickSearchQuery } from "../searchApi";
 import { handOverSearch } from "../quickSearchHandoff";
 import {
   QUICK_SEARCH_MAX_LENGTH, QUICK_SEARCH_MAX_PER_GROUP, QUICK_SEARCH_MIN_LENGTH,
-  matchPages, pagesOf, rowsOf, seeAllRow, type QuickSearchGroup, type QuickSearchItem,
+  STUDIO_ACTION_PAGES, matchPages, pagesOf, rowsOf, seeAllRow, type QuickSearchGroup, type QuickSearchItem,
 } from "../quickSearchItems";
 
 /** Marks every control that opens the quick search, so focus can go back to one of them when it closes. */
@@ -146,7 +146,7 @@ function QuickSearchPanel({ sections, scope, onClose }: PanelProps) {
   const failed = caughtUp && server.isError;
   const pending = ready && (!caughtUp || help.status === "loading");
 
-  const pages = pagesOf(sections);
+  const pages = scope === "studio" ? [...pagesOf(sections), ...STUDIO_ACTION_PAGES] : pagesOf(sections);
   // A "See all" row never leads somewhere the role's own menu doesn't: the same rule as the Pages group.
   const inMenu = (href: string) => pages.some((p) => p.href === href);
 

@@ -112,7 +112,7 @@ public class ConversationsInPrivacyRequestsTests
         await _db.SaveChangesAsync();
         _user.UserId.Returns(_login);
 
-        ClientDataExportResponse export = await new ExportMyDataHandler(_db, _user, FakeStorage.Create(), _identity)
+        ClientDataExportResponse export = await new ExportMyDataHandler(_db, _user, FakeStorage.Create(), _identity, TwoStepOff.Create())
             .Handle(new ExportMyDataQuery(), default);
 
         ClientDataExportConversation atA = export.Studios.Single(s => s.StudioName == "Studio A").Conversations.Should().ContainSingle().Subject;

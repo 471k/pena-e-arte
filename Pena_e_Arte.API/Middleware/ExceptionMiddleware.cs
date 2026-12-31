@@ -93,6 +93,9 @@ public class ExceptionMiddleware(RequestDelegate next, ILogger<ExceptionMiddlewa
             OAuthAccountNotFoundException => (StatusCodes.Status422UnprocessableEntity, ex.Message, OAuthAccountNotFoundException.Code),
             // The account's email isn't confirmed yet; the page offers to send the link again.
             EmailNotConfirmedException => (StatusCodes.Status422UnprocessableEntity, ex.Message, EmailNotConfirmedException.Code),
+            // AUTH-SECOND-STEP: the page asks for another code, or goes back to signing in.
+            WrongTwoStepCodeException => (StatusCodes.Status422UnprocessableEntity, ex.Message, WrongTwoStepCodeException.Code),
+            SecondStepOverException => (StatusCodes.Status422UnprocessableEntity, ex.Message, SecondStepOverException.Code),
             BusinessRuleViolationException => (StatusCodes.Status422UnprocessableEntity, ex.Message, null),
             PaymentProviderNotConnectedException => (StatusCodes.Status422UnprocessableEntity, ex.Message, "PAYMENT_PROVIDER_NOT_CONNECTED"),
             ServiceUnavailableException => (StatusCodes.Status503ServiceUnavailable, ex.Message, null),

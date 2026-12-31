@@ -16,6 +16,8 @@ using Microsoft.IdentityModel.Tokens;
 using NSubstitute;
 using Pena_e_Arte.API.Endpoints;
 using Pena_e_Arte.API.Extensions;
+using Pena_e_Arte.Application.Auth.Commands;
+using Pena_e_Arte.Contracts.Responses;
 
 namespace Pena_e_Arte.IntegrationTests.Middleware;
 
@@ -94,6 +96,15 @@ public class AuthRateLimitingTests
             signingCredentials: new SigningCredentials(
                 new SymmetricSecurityKey(Encoding.UTF8.GetBytes(SigningKeyValue)), SecurityAlgorithms.HmacSha256)));
 
+    private static ISender SignsEverybodyIn()
+    {
+        SignInResponse signedIn = new(new AuthResponse("access", "refresh"), null);
+        ISender sender = Substitute.For<ISender>();
+        sender.Send(Arg.Any<LoginCommand>(), Arg.Any<CancellationToken>()).Returns(signedIn);
+        sender.Send(Arg.Any<OAuthLoginCommand>(), Arg.Any<CancellationToken>()).Returns(signedIn);
+        return sender;
+    }
+
     private static Task<IHost> StartAsync() => new HostBuilder()
         .ConfigureWebHost(web =>
         {
@@ -102,7 +113,7 @@ public class AuthRateLimitingTests
             {
                 services.AddRouting();
                 services.AddSingleton(CountingRedis.Create());
-                services.AddSingleton(Substitute.For<ISender>());
+                services.AddSingleton(SignsEverybodyIn());
                 services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
                     o.TokenValidationParameters = new TokenValidationParameters
                     {

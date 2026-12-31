@@ -57,7 +57,7 @@ public class HealthNotesNeverInNotificationsTests(DatabaseFixture fixture)
         ["Pena_e_Arte.Application/Appointments/Commands/SendAppointmentCreatedNotificationCommand.cs"] = ["AppointmentCreated"],
         ["Pena_e_Arte.Application/Appointments/Commands/SendAppointmentConfirmationCommand.cs"] = ["AppointmentConfirmed"],
         ["Pena_e_Arte.Application/Appointments/Commands/SendAppointmentArtistAssignedNotificationCommand.cs"] = ["ArtistAssigned"],
-        ["Pena_e_Arte.Application/Appointments/Commands/ArtistBookingNotifier.cs"] = ["AppointmentCreated", "ArtistAssigned"],
+        ["Pena_e_Arte.Application/Appointments/Commands/ArtistBookingNotifier.cs"] = ["AppointmentCreated", "ArtistAssigned", "StaffBooking"],
         ["Pena_e_Arte.Application/Appointments/Commands/SendAppointmentCancellationCommand.cs"] = ["AppointmentCancelled"],
         ["Pena_e_Arte.Application/Appointments/Commands/SendAftercareNotificationCommand.cs"] = ["Aftercare"],
         ["Pena_e_Arte.Application/Payments/Commands/SendDepositCapturedNotificationCommand.cs"] = ["DepositCaptured"],
@@ -83,6 +83,7 @@ public class HealthNotesNeverInNotificationsTests(DatabaseFixture fixture)
         ["Pena_e_Arte.Application/Auth/Commands/RegisterUserCommand.cs"] = "account email: verification link only",
         ["Pena_e_Arte.Application/Auth/Commands/RequestChangeEmailCommand.cs"] = "account email: confirmation link only",
         ["Pena_e_Arte.Application/Auth/Commands/ResendVerificationEmailCommand.cs"] = "account email: verification link only",
+        ["Pena_e_Arte.Application/Auth/TwoStep/TwoStepNews.cs"] = "account security email: fixed sentences about two-step sign-in, a count and the devices link only",
         ["Pena_e_Arte.Application/Auth/Sessions/SendNewSignInEmailCommand.cs"] = "account security email: sign-in time, browser/system label and the devices link only",
         ["Pena_e_Arte.Application/Billing/Commands/SendSubscriptionCancelledNotificationCommand.cs"] = "studio billing email to the owner",
         ["Pena_e_Arte.Application/Billing/PokSubscriptions/PokBillingEmails.cs"] = "studio billing email to the owner",
@@ -193,7 +194,7 @@ public class HealthNotesNeverInNotificationsTests(DatabaseFixture fixture)
 
     public static TheoryData<string> Cases =>
     [
-        "AppointmentCreated", "AppointmentConfirmed", "ArtistAssigned", "AppointmentCancelled", "Aftercare",
+        "AppointmentCreated", "AppointmentConfirmed", "ArtistAssigned", "StaffBooking", "AppointmentCancelled", "Aftercare",
         "DepositCaptured", "PaymentRefunded", "WaitlistSlotAvailable", "IntakeFormSubmitted", "ConsentFormSigned",
         "AppointmentReminder", "ManualReminder", "DepositHoldLost", "ReadinessReminder",
     ];
@@ -228,6 +229,9 @@ public class HealthNotesNeverInNotificationsTests(DatabaseFixture fixture)
                 "ArtistAssigned" => new SendAppointmentArtistAssignedNotificationHandler(db, renderer, sent, prefs, realtime,
                     NullLogger<SendAppointmentArtistAssignedNotificationHandler>.Instance)
                     .Handle(new SendAppointmentArtistAssignedNotificationCommand(s.AppointmentId), default),
+                "StaffBooking" => new SendStaffBookingNotificationHandler(db, OwnerWhoBooks(), renderer, sent, prefs, realtime, TimeProvider.System,
+                    NullLogger<SendStaffBookingNotificationHandler>.Instance)
+                    .Handle(new SendStaffBookingNotificationCommand(s.AppointmentId), default),
                 "AppointmentCancelled" => new SendAppointmentCancellationHandler(db, sent, prefs, new UnlimitedSmsAllowance(), realtime, appSettings,
                     NullLogger<SendAppointmentCancellationHandler>.Instance)
                     .Handle(new SendAppointmentCancellationCommand(s.AppointmentId, RefundedAmount: 50m), default),
@@ -250,7 +254,8 @@ public class HealthNotesNeverInNotificationsTests(DatabaseFixture fixture)
                     NullLogger<SendConsentFormSignedNotificationHandler>.Instance)
                     .Handle(new SendConsentFormSignedNotificationCommand(s.ConsentFormId), default),
                 "AppointmentReminder" => new AppointmentReminderJob(sent, db, realtime,
-                    new UnlimitedSmsAllowance(), appSettings, preferenceLinks, NullLogger<AppointmentReminderJob>.Instance)
+                    new UnlimitedSmsAllowance(), appSettings, preferenceLinks, Substitute.For<IJobScheduler>(), TimeProvider.System,
+                    NullLogger<AppointmentReminderJob>.Instance)
                     .SendReminderAsync(s.AppointmentId, "48h"),
                 "ManualReminder" => new ManualReminderJob(sent, db, realtime, new UnlimitedSmsAllowance(), appSettings, preferenceLinks,
                     NullLogger<ManualReminderJob>.Instance)
@@ -294,6 +299,14 @@ public class HealthNotesNeverInNotificationsTests(DatabaseFixture fixture)
             string payload = JsonSerializer.Serialize(call.GetArguments().Where(a => a is not CancellationToken).ToArray());
             payload.Should().NotContain(Sentinel, "in-app notification {0}", call.GetMethodInfo().Name);
         }
+    }
+
+    private static ICurrentUser OwnerWhoBooks()
+    {
+        ICurrentUser owner = Substitute.For<ICurrentUser>();
+        owner.Role.Returns("owner");
+        owner.UserId.Returns(Guid.NewGuid());
+        return owner;
     }
 
     /// <summary>The readiness reminder is a job over every studio and sets the tenant itself, so it gets a context

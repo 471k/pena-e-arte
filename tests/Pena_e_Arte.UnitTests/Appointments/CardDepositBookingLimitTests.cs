@@ -95,8 +95,11 @@ public class CardDepositBookingLimitTests
     [InlineData("artist")]
     public async Task StaffBookingForAClient_IsNotLimited(string role)
     {
+        Guid staffUserId = Guid.NewGuid();
+        _db.Artists.Single(a => a.Id == _artistId).UserId = role == "artist" ? staffUserId : null;
+        await _db.SaveChangesAsync();
         _user.Role.Returns(role);
-        _user.UserId.Returns(Guid.NewGuid());
+        _user.UserId.Returns(staffUserId);
         await ((Func<Task>)(() => Book(Now.AddDays(90)))).Should().NotThrowAsync();
     }
 

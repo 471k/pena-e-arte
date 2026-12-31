@@ -78,7 +78,7 @@ public class SignInPaceIntegrationTests(DatabaseFixture fixture, RedisFixture re
     {
         try
         {
-            (bool success, _, _, string? error) = await sut.LoginAsync(email, password);
+            (bool success, _, _, string? error, _) = await sut.LoginAsync(email, password);
             if (!success) error.Should().Be("Invalid credentials.");
             return success ? "in" : "wrong";
         }

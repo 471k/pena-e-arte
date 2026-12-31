@@ -24,7 +24,7 @@ Need to move an appointment? Give one of your own upcoming ones a new date, time
 ## Tips
 
 - If someone else books the time you picked before you confirm, the dialog tells you, keeps your choices, and shows the nearest open times. Nothing moves until you confirm again.
-- Reschedule is only available with enough notice (the studio's configured window, 48 hours by default). Any closer than that and the button is disabled, so you'll need to contact the studio directly. The dialog tells you how many hours the window is.
+- Reschedule is only available with enough notice (the studio's configured window, 48 hours by default). Any closer than that and the button is disabled, so you'll need to contact the studio directly. The dialog tells you how many hours the window is. Once the appointment has started, "Reschedule" isn't there any more.
 - Rescheduling doesn't change the appointment's status. A Confirmed appointment stays Confirmed.
 - If you paid the deposit by card, the booking can move to a time up to 50 days after that payment, so the deposit can still go back to your card if the booking is cancelled. "Open times" stops at that date and says so; a later time is refused with the same reason. For a later date, contact the studio.
 - The date and time you pick are the studio's local time. The field's label names the studio's time zone. If you're in a different one, a line underneath tells you what that is in your own time. If the clocks go forward that night, you can't pick a time they skip. If they go back and a time happens twice, the booking uses the first of the two, and the dialog says so.

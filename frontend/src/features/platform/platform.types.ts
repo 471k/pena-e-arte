@@ -416,6 +416,15 @@ export interface AdminStudioSummaryResponse {
   clientCount:      number;
   appointmentCount: number;
   recentRefunds:    RecentRefundResponse[];
+  /** Null when the studio has no owner account. */
+  ownerTwoStep?:    OwnerTwoStepResponse | null;
+}
+
+/** AUTH-SECOND-STEP: `canTurnOff` is false while it is off, and for an owner who is a platform admin too. */
+export interface OwnerTwoStepResponse {
+  on:         boolean;
+  since:      string | null;
+  canTurnOff: boolean;
 }
 
 export interface StudioPlanUsageRow {

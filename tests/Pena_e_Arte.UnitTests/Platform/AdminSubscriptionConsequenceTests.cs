@@ -177,7 +177,7 @@ public class AdminSubscriptionConsequenceTests
             reason: "insufficient_funds");
         await _db.SaveChangesAsync();
 
-        AdminStudioSummaryResponse summary = await new GetAdminStudioSummaryHandler(_db, Substitute.For<IIdentityService>())
+        AdminStudioSummaryResponse summary = await new GetAdminStudioSummaryHandler(_db, Substitute.For<IIdentityService>(), Substitute.For<ITwoStepService>())
             .Handle(new GetAdminStudioSummaryQuery(studioId), default);
 
         RecentRefundResponse refund = summary.RecentRefunds.Should().ContainSingle().Subject;

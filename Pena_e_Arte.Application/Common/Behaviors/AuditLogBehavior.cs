@@ -47,7 +47,8 @@ public class AuditLogBehavior<TRequest, TResponse>(
                 metadata: AuditMetadataBuilder.Build(request));
 
             db.AuditLogEntries.Add(entry);
-            await db.SaveChangesAsync(ct);
+            // The change is made, so its row is written also when the browser has gone meanwhile.
+            await db.SaveChangesAsync(CancellationToken.None);
         }
 
         return response;

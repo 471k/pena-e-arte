@@ -29,6 +29,9 @@ let revokeOthersCalls = 0;
 
 const server = setupServer(
   http.get(SESSIONS, () => HttpResponse.json(live)),
+  // A client isn't offered two-step sign-in: TwoStepSection.test.tsx is about who is.
+  http.get("http://localhost/api/v1/auth/two-step", () =>
+    HttpResponse.json({ isOffered: false, on: false, since: null, recoveryCodesLeft: 0, canTurnOff: false, hasPassword: true, isRequired: false })),
   http.delete(`${SESSIONS}/:id`, ({ params }) => {
     deleted.push(String(params.id));
     live = live.filter((s) => s.id !== params.id);
@@ -74,6 +77,27 @@ function renderPage(sessions: UserSessionResponse[]) {
 const list = () => screen.findByRole("list", { name: "Signed-in devices" });
 
 describe("SignedInDevicesPage", () => {
+  // AUTH-SECOND-STEP: the page an admin is led to while the second step is required and not set up.
+  it.each([
+    { on: false, asks: true },
+    { on: true, asks: false },
+  ])("says at the top what an admin still has to do, and leads to it (two-step sign-in on: $on)", async ({ on, asks }) => {
+    server.use(http.get("http://localhost/api/v1/auth/two-step", () => HttpResponse.json({
+      isOffered: true, on, since: on ? hoursAgo(5) : null, recoveryCodesLeft: on ? 10 : 0, canTurnOff: false, hasPassword: true, isRequired: true,
+    })));
+    renderPage([LAPTOP]);
+    await screen.findByRole("heading", { name: "Two-step sign-in" });
+
+    const sentence = screen.queryByText("Admins need two-step sign-in. It takes about two minutes.");
+    if (!asks) {
+      expect(sentence).not.toBeInTheDocument();
+      return;
+    }
+    expect(sentence).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Set it up" }));
+    expect(screen.getByRole("button", { name: "Turn on" })).toHaveFocus();
+  });
+
   it("lists each device with when it was last active, and marks this one", async () => {
     renderPage([LAPTOP, PHONE, TABLET]);
 

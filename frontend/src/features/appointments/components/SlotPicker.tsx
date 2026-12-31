@@ -37,6 +37,8 @@ interface SlotPickerProps {
    * a booking whose deposit was paid by card. Only worded here; the server decides whether there is a limit.
    */
   limitKind?:  "booking" | "move";
+  /** What to say when nothing is open for 60 days. A client can still ask for a time; staff can't book one. */
+  nothingOpen?: string;
 }
 
 const DAY_LABEL: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric" };
@@ -58,6 +60,7 @@ const TIME: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit", h
  */
 export function SlotPicker({
   id, zone, today, rangeStart, onRangeStart, query, waitingFor, selectedIso, onPick, takenIso = null, limitKind = "booking",
+  nothingOpen = "No open times in the next 60 days. You can still type a time below to ask.",
 }: SlotPickerProps) {
   // Which day's times are shown. Kept per range, so moving to another week starts on its first open day.
   const [shownDay, setShownDay] = useState<{ range: string; day: string } | null>(null);
@@ -92,7 +95,7 @@ export function SlotPicker({
       aria-labelledby={`${id}-title`}
       className="space-y-2 rounded-md border border-border/40 p-3 in-data-client-page:border-rule in-data-client-page:bg-card in-data-client-page:p-4 page-md:in-data-client-page:px-5"
     >
-      <div className="flex items-center justify-between gap-2 in-data-client-page:flex-wrap in-data-client-page:gap-y-0">
+      <div className="flex flex-wrap items-center justify-between gap-x-2">
         <h3 id={`${id}-title`} className="text-xs font-medium in-data-client-page:text-base in-data-client-page:font-semibold">Open times</h3>
         {rangeStart && today && (
           <div className="flex items-center gap-1 in-data-client-page:@max-[20rem]:grid in-data-client-page:@max-[20rem]:w-full in-data-client-page:@max-[20rem]:grid-cols-2">
@@ -246,7 +249,7 @@ export function SlotPicker({
               </p>
             ) : (
               <p className={NOTE}>
-                No open times in the next 60 days. You can still type a time below to ask.
+                {nothingOpen}
               </p>
             )
           )}

@@ -2,6 +2,7 @@ import { AlertTriangle, ShieldX } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAppSelector } from "@/app/hooks";
 import type { StudioResponse } from "@/features/studios/studiosApi";
+import { openAssistant } from "@/features/support/assistantWindow";
 import { formatPokRetryDate } from "@/shared/utils/pokRetryDate";
 
 type SuspensionBannerProps = {
@@ -15,8 +16,19 @@ function daysPastDueFrom(pastDueSince: string): number {
   return Math.max(1, Math.floor((Date.now() - new Date(pastDueSince).getTime()) / (1000 * 60 * 60 * 24)));
 }
 
+/** Support answers a suspended studio too (TenantMiddleware lets it through), so its form opens right here. */
+function ContactSupport() {
+  return (
+    <button type="button" className="font-medium underline underline-offset-4" onClick={() => openAssistant({ view: "new-request" })}>
+      Contact support
+    </button>
+  );
+}
+
 export function SuspensionBanner({ studio, role = "owner" }: SuspensionBannerProps) {
   const studioSuspended = useAppSelector((s) => s.ui.studioSuspended);
+  // While an admin looks at a studio there is no help window to open, and nothing of the studio's to subscribe to.
+  const impersonating: boolean = useAppSelector((s) => Boolean(s.auth.impersonation));
 
   const isSuspended = studio?.isActive === false || studioSuspended;
 
@@ -54,7 +66,7 @@ export function SuspensionBanner({ studio, role = "owner" }: SuspensionBannerPro
 
   const message =
     role === "artist"
-      ? "Your studio's account has been suspended by the platform. Contact your studio owner or platform support to resolve this."
+      ? "Your studio's account has been suspended by the platform. Contact your studio owner to resolve this."
       : role === "client"
       ? "This studio's account has been suspended. Your bookings and records are safe, but access is temporarily unavailable. Contact the studio for assistance."
       : isPastDue
@@ -70,15 +82,11 @@ export function SuspensionBanner({ studio, role = "owner" }: SuspensionBannerPro
       <ShieldX className="h-4 w-4 shrink-0" aria-hidden="true" />
       <span className="flex-1">
         {message}
-        {role === "owner" && (
+        {role === "artist" && !impersonating && <>{" "}<ContactSupport />.</>}
+        {role === "owner" && !impersonating && (
           <>
             {" "}
-            <a
-              href={`mailto:${import.meta.env.VITE_CONTACT_EMAIL ?? "support@tattooos.co"}`}
-              className="font-medium underline underline-offset-4"
-            >
-              Contact support
-            </a>{" "}
+            <ContactSupport />{" "}
             or{" "}
             <Link to="/subscribe" className="font-medium underline underline-offset-4">
               reactivate your subscription

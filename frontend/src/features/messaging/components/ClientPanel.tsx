@@ -1,14 +1,16 @@
 import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
-import { NotebookPen, RotateCw, UserRound } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { CalendarPlus, NotebookPen, RotateCw, UserRound } from "lucide-react";
 import { useAppSelector } from "@/app/hooks";
 import { Button } from "@/shared/components/ui/button";
+import { SubscriptionGatedButton } from "@/shared/components/SubscriptionGatedButton";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/shared/components/ui/sheet";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { Role } from "@/shared/types/roles";
 import { formatCurrency } from "@/shared/utils/formatCurrency";
 import { formatStudioTime } from "@/shared/utils/formatInStudioTimezone";
 import { AppointmentStatusBadge } from "@/features/appointments/components/AppointmentStatusBadge";
+import { staffBookingPath } from "@/features/appointments/staffBookingLink";
 import { ClientNotes } from "@/features/clients/components/ClientNotes";
 import { DesignStatusBadge } from "@/features/designs/components/DesignStatusBadge";
 import { waitingLabel } from "@/features/designs/designWaiting";
@@ -72,6 +74,7 @@ function ClientDetails({ conversationId, noteAsks }: { conversationId: string; n
   // Asked again each time it opens: the deposit or a form may have come in since.
   const { data, isFetching, isError, refetch } = useGetConversationClientQuery(conversationId, { refetchOnMountOrArgChange: true });
   const { zone } = useStudioZone();
+  const navigate = useNavigate();
   const viewer = useAppSelector((s) => s.auth.role) === Role.Artist ? "artist" : "owner";
 
   if (isError && !isFetching) {
@@ -114,7 +117,16 @@ function ClientDetails({ conversationId, noteAsks }: { conversationId: string; n
             <PanelLink to={`/appointments/${next.id}`}>Open appointment</PanelLink>
           </>
         ) : (
-          <p className="text-muted-foreground">No appointment coming up.</p>
+          <>
+            <p className="text-muted-foreground">No appointment coming up.</p>
+            <SubscriptionGatedButton
+              type="button" variant="outline" size="sm" className="gap-1.5 pointer-coarse:h-11"
+              onClick={() => navigate(staffBookingPath({ clientId: data.clientId }))}
+            >
+              <CalendarPlus aria-hidden="true" className="h-3.5 w-3.5" />
+              Book
+            </SubscriptionGatedButton>
+          </>
         )}
       </Section>
 

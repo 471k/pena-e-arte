@@ -325,7 +325,7 @@ export function DiscoverPage(): ReactElement {
             another line instead of running past a 320px screen. */}
         <div className={cn(COLUMN, "flex flex-wrap items-center justify-between gap-y-1 py-2.5")}>
           {/* REDESIGN-INK: Discover is always the ink palette (router.tsx), so the logo uses its on-dark files in both schemes. */}
-          <BrandMark fullFrom={390} surface="dark" />
+          <BrandMark fullFrom={464} surface="dark" />
 
           <nav className="flex flex-wrap items-center justify-end gap-1" aria-label="Site navigation">
             <Link to="/map" className={NAV_LINK}>Map</Link>

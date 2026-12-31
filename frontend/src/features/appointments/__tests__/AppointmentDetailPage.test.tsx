@@ -400,6 +400,16 @@ describe("AppointmentDetailPage", () => {
     expect(await screen.findByRole("button", { name: /charge deposit/i })).toBeInTheDocument();
   });
 
+  it("a booking without a deposit says so, with no amount, no badge and no 'Charge deposit'", async () => {
+    server.use(http.get("http://localhost/api/v1/appointments/:id", () =>
+      HttpResponse.json({ ...APPT_CONFIRMED, depositAmount: 0 })));
+    renderPage("appt-002", Role.Owner);
+    expect(await screen.findByText("No deposit")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /charge deposit/i })).not.toBeInTheDocument();
+    expect(screen.queryByText("Pending")).not.toBeInTheDocument();
+    expect(screen.queryByText(/€0/)).not.toBeInTheDocument();
+  });
+
   it("owner does NOT see 'Charge deposit' when appointment is in a terminal state", async () => {
     // APPT_COMPLETED is Completed (terminal) — no action buttons are shown at all
     renderPage("appt-003", Role.Owner);

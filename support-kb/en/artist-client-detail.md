@@ -6,7 +6,7 @@ topic: "Clients"
 audiences: ["artist"]
 route: "/clients"
 keywords: ["client profile", "medical notes", "cross-studio", "past tattoos", "customer file", "birthday", "previous sessions", "health info", "where they're tattooed", "mark tattooed areas"]
-related: ["artist-client-notes", "artist-send-manual-reminder"]
+related: ["artist-client-notes", "artist-send-manual-reminder", "staff-book-appointment"]
 status: published
 ---
 
@@ -21,6 +21,7 @@ A client's full profile, all in one place: contact info, health details, body ma
 3. Use the tabs to switch between Profile, Tattoo History, Forms, and Appointments.
 4. On the Profile tab, click "Edit" next to Body Map. Tick the areas in the "Front of body" and "Back of body" lists (or click them on the figure), then click "Save". Left and right are the client's own left and right.
 5. In the Forms tab, click an intake or consent form entry to open its full detail.
+6. Click "Book" at the top to book this client with yourself.
 
 ## Tips
 

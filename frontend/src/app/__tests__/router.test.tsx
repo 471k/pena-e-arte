@@ -6,12 +6,19 @@ import { configureStore } from "@reduxjs/toolkit";
 
 import authReducer from "@/features/auth/authSlice";
 import uiReducer from "@/features/ui/uiSlice";
-import { setSessionExpired } from "@/features/ui/uiSlice";
+import { setSecondStepRequired, setSessionExpired } from "@/features/ui/uiSlice";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
-import { RoleGuard, AppRoot, getRoleRedirectPath, loginPathFor, routes } from "@/app/router";
+import { RoleGuard, AppRoot, getRoleRedirectPath, loginPathFor, routes, scrollKey } from "@/app/router";
 import { contactApi } from "@/features/public/contactApi";
 import { paymentsApi } from "@/features/payments/paymentsApi";
 import { Role } from "@/shared/types/roles";
+
+describe("scrollKey", () => {
+  it("tells apart two pages opened by their address, and leaves every other key as it is", () => {
+    expect(scrollKey({ key: "default", pathname: "/pricing" })).not.toBe(scrollKey({ key: "default", pathname: "/" }));
+    expect(scrollKey({ key: "k3x9", pathname: "/pricing" })).toBe("k3x9");
+  });
+});
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
@@ -276,6 +283,31 @@ describe("AppRoot", () => {
     expect(await screen.findByTestId("location")).toHaveTextContent(
       "/login?reason=session_expired&redirect=%2Fpayments%2Fappt-1",
     );
+  });
+
+  // AUTH-SECOND-STEP: the API refused an admin whose session hasn't passed the second step.
+  it.each(["/platform", "/account/devices"])("leads from %s to the page where two-step sign-in is set up, and stays there", async (from) => {
+    const store = makeUiStore(false, "admin");
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={[from]}>
+          <Routes>
+            <Route path="/" element={<AppRoot />}>
+              <Route path="platform" element={<div data-testid="platform" />} />
+              <Route path="account/devices" element={<LocationDisplay />} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </Provider>,
+    );
+
+    act(() => { store.dispatch(setSecondStepRequired()); });
+    expect(await screen.findByTestId("location")).toHaveTextContent("/account/devices");
+    expect(store.getState().ui.secondStepRequired).toBe(false);
+
+    act(() => { store.dispatch(setSecondStepRequired()); });
+    expect(screen.getByTestId("location")).toHaveTextContent("/account/devices");
+    expect(store.getState().ui.secondStepRequired).toBe(false);
   });
 
   it("clears sessionExpired in Redux after navigation triggered by post-mount dispatch", async () => {

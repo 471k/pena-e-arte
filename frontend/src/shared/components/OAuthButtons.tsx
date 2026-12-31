@@ -12,9 +12,11 @@ interface OAuthButtonsProps {
    *  checks it with `isNoAccount` before it rethrows. */
   onToken: (result: { provider: "google" | "apple"; idToken: string }) => Promise<void>;
   disabled?: boolean;
+  /** The "or" above the buttons. Left out where there is nothing else to choose. */
+  divider?: boolean;
 }
 
-export function OAuthButtons({ onToken, disabled = false }: OAuthButtonsProps) {
+export function OAuthButtons({ onToken, disabled = false, divider = true }: OAuthButtonsProps) {
   const [loadingProvider, setLoadingProvider] = useState<"google" | "apple" | null>(null);
   const [error, setError] = useState<OAuthFailure | null>(null);
 
@@ -65,11 +67,13 @@ export function OAuthButtons({ onToken, disabled = false }: OAuthButtonsProps) {
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-3 text-sm text-muted-foreground">
-        <span className="h-px flex-1 bg-rule" aria-hidden="true" />
-        or
-        <span className="h-px flex-1 bg-rule" aria-hidden="true" />
-      </div>
+      {divider && (
+        <div className="flex items-center gap-3 text-sm text-muted-foreground">
+          <span className="h-px flex-1 bg-rule" aria-hidden="true" />
+          or
+          <span className="h-px flex-1 bg-rule" aria-hidden="true" />
+        </div>
+      )}
 
       {/* Google */}
       <div className="relative">

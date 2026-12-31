@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import { CalendarDays, RotateCw, Sun } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { CalendarDays, Plus, RotateCw, Sun } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
+import { SubscriptionGatedButton } from "@/shared/components/SubscriptionGatedButton";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { useDocumentMeta } from "@/shared/utils/useDocumentMeta";
 import { withStudioTimeZone } from "@/shared/utils/formatInStudioTimezone";
@@ -13,6 +14,7 @@ import { useGetMyStudioQuery } from "@/features/studios/studiosApi";
 import { useGetMyArtistQuery } from "@/features/artists/artistsApi";
 import { useGetAppointmentsQuery } from "@/features/appointments/appointmentsApi";
 import { AppointmentStatus, type AppointmentResponse } from "@/features/appointments/appointment.types";
+import { staffBookingPath } from "@/features/appointments/staffBookingLink";
 import { CartridgeNeedle } from "@/features/appointments/components/CartridgeNeedle";
 import { useMinuteClock } from "@/shared/hooks/useMinuteClock";
 import { splitAtNow } from "../todayOrder";
@@ -68,6 +70,7 @@ function TodaySkeleton() {
 export function TodayPage() {
   useDocumentMeta({ title: "Today — TattooOS", canonical: "/today" });
   const role = useAppSelector((s) => s.auth.role);
+  const navigate = useNavigate();
   const [now] = useState(() => new Date());
   // The day is decided once (as before); the clock only moves the split and the now-line, on the minute.
   const clock = useMinuteClock();
@@ -116,13 +119,23 @@ export function TodayPage() {
         <h1 className="text-[clamp(2.5rem,6vw,3.25rem)] font-semibold leading-none tracking-tight">Today</h1>
         <div className="flex flex-wrap items-center justify-between gap-x-4">
           {timeZone && <p className="text-muted-foreground">{dateLabel}</p>}
-          <Link
-            to={scheduleHref}
-            className="inline-flex min-h-11 items-center gap-1.5 text-link underline underline-offset-4"
-          >
-            <CalendarDays aria-hidden="true" className="h-4 w-4" />
-            Open schedule
-          </Link>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <Link
+              to={scheduleHref}
+              className="inline-flex min-h-11 items-center gap-1.5 text-link underline underline-offset-4"
+            >
+              <CalendarDays aria-hidden="true" className="h-4 w-4" />
+              Open schedule
+            </Link>
+            {/* The page shows the viewer's own work, so an owner starts with themselves as the artist too. */}
+            <SubscriptionGatedButton
+              variant="outline" wrapLabel className="min-h-11 gap-1.5"
+              onClick={() => navigate(staffBookingPath({ artistId: role === Role.Owner ? myArtist?.id : undefined }))}
+            >
+              <Plus aria-hidden="true" className="h-4 w-4 shrink-0" />
+              New appointment
+            </SubscriptionGatedButton>
+          </div>
         </div>
       </header>
 

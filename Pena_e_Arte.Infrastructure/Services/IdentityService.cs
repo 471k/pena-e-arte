@@ -10,6 +10,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
 using Pena_e_Arte.Application.Auth.Sessions;
 using Pena_e_Arte.Application.Persistence;
+using Pena_e_Arte.Domain.Constants;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Exceptions;
@@ -28,7 +29,9 @@ public class IdentityService(
     IJobScheduler jobs,
     ISessionRevocationStore revocations,
     ISignInPace signInPace,
-    StandInPassword standInPassword) : IIdentityService
+    StandInPassword standInPassword,
+    ITwoStepService twoStep,
+    ITwoStepTickets tickets) : IIdentityService
 {
     public async Task<(bool Success, Guid UserId, string[] Errors)> CreateUserAsync(
         string email, string password, string role, Guid? studioId, string? firstName = null)
@@ -62,18 +65,147 @@ public class IdentityService(
         return EmailAddress.Same(found?.Email, email) ? found : null;
     }
 
-    public async Task<(bool Success, string? AccessToken, string? RefreshToken, string? Error)> LoginAsync(
-        string email, string password)
+    public async Task<PasswordSignIn> LoginAsync(string email, string password)
     {
         SignInPaceAnswer pace = await StartPasswordTryAsync(email, default);
         IdentityUser? user = await FindAccountAsync(email);
         bool right = await IsAccountPasswordAsync(user, password);
-        await EndPasswordTryAsync(email, user, pace, right, default);
-        if (!right) return (false, null, null, "Invalid credentials.");
+        // The count goes on until the code was right too: otherwise a known password would start it again each time.
+        if (!right || !user!.TwoFactorEnabled)
+            await EndPasswordTryAsync(email, user, pace, right, default);
+        if (!right) return new PasswordSignIn(false, null, null, "Invalid credentials.");
+
+        if (user!.TwoFactorEnabled)
+            return new PasswordSignIn(true, null, null, null, await AskForSecondStepAsync(user, FirstStep.Password));
 
         // PB3: a sign-in starts a session for this device and leaves the user's other devices signed in.
-        (string accessToken, string refreshToken) = await StartSessionAndIssueTokensAsync(user!, signIn: true);
-        return (true, accessToken, refreshToken, null);
+        (string accessToken, string refreshToken) = await StartSessionAndIssueTokensAsync(user, signIn: true);
+        return new PasswordSignIn(true, accessToken, refreshToken, null);
+    }
+
+    // ── AUTH-SECOND-STEP ────────────────────────────────────────────────────────────────────────────────────────
+
+    private Task<string> AskForSecondStepAsync(IdentityUser user, FirstStep firstStep) =>
+        tickets.IssueAsync(new TwoStepTicket(Guid.Parse(user.Id), firstStep, requestSession.DeviceLabel, StampOf(user)), default);
+
+    /// <summary>Changes with the password, the email and the second step itself. Identity's stamp never leaves the database.</summary>
+    private static string StampOf(IdentityUser user) =>
+        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"second-step:{user.SecurityStamp}")));
+
+    public async Task<SecondStepSignIn> FinishSecondStepAsync(
+        string ticket, string code, bool isRecoveryCode, CancellationToken ct)
+    {
+        TwoStepTicket? open = await tickets.ReadAsync(ticket, ct);
+        // A ticket belongs to the device that did the first step.
+        if (open is null || open.DeviceLabel != requestSession.DeviceLabel) return new SecondStepSignIn(SecondStepOutcome.Over);
+
+        IdentityUser? user = await userManager.FindByIdAsync(open.UserId.ToString());
+        if (user is not { TwoFactorEnabled: true } || StampOf(user) != open.Account || await userManager.IsLockedOutAsync(user))
+        {
+            await tickets.TakeAsync(ticket, ct);
+            return new SecondStepSignIn(SecondStepOutcome.Over);
+        }
+
+        // Both counts come before the code is looked at, so tries sent together count as many.
+        SignInPaceAnswer pace = await StartCodeTryAsync(open.UserId, ct);
+        if (await tickets.CountTryAsync(ticket, ct) is not int triesLeft) return new SecondStepSignIn(SecondStepOutcome.Over);
+
+        if (await twoStep.CheckAsync(open.UserId, code, isRecoveryCode, ct) == TwoStepCheck.Wrong)
+        {
+            if (pace.Wait > TimeSpan.Zero) LogWrongCodes(open.UserId, pace);
+            // Counted for the account, so a new ticket after every few codes doesn't keep them out of the audit log. The
+            // ticket's own count stands in while the pace can't be asked.
+            if (pace.Tries > 0 ? pace.Tries % TwoStepRules.WrongCodesWorthARow == 0 : triesLeft == 0)
+                await RecordWrongCodesAsync(user);
+            if (triesLeft == 0)
+            {
+                await tickets.TakeAsync(ticket, ct);
+                return new SecondStepSignIn(SecondStepOutcome.LastTryWrong, open.UserId);
+            }
+            if (pace.Wait > TimeSpan.Zero) throw new CodeTooSoonException(pace.Wait);
+            return new SecondStepSignIn(SecondStepOutcome.WrongCode, open.UserId);
+        }
+
+        // True for one request only, also when two came with the same recovery code or the same app code.
+        if (!await tickets.TakeAsync(ticket, ct)) return new SecondStepSignIn(SecondStepOutcome.Over);
+
+        await signInPace.ClearAsync(TwoStepRules.PaceName(open.UserId), requestSession.IpPrefix, ct);
+        await signInPace.ClearAsync(user.Email!, requestSession.IpPrefix, ct);
+        (string accessToken, string refreshToken) = await StartSessionAndIssueTokensAsync(user, signIn: true, passedSecondStep: true);
+        logger.LogInformation("User {UserId} signed in with a second step (first step: {FirstStep}, recovery code: {IsRecoveryCode})",
+            open.UserId, open.FirstStep, isRecoveryCode);
+        return new SecondStepSignIn(SecondStepOutcome.SignedIn, open.UserId, accessToken, refreshToken);
+    }
+
+    public async Task<bool> CheckOwnCodeAsync(Guid userId, string code, bool isRecoveryCode, CancellationToken ct)
+    {
+        SignInPaceAnswer pace = await StartCodeTryAsync(userId, ct);
+        if (await twoStep.CheckAsync(userId, code, isRecoveryCode, ct) == TwoStepCheck.Right)
+        {
+            await signInPace.ClearAsync(TwoStepRules.PaceName(userId), requestSession.IpPrefix, ct);
+            return true;
+        }
+        if (pace.Wait == TimeSpan.Zero) return false;
+        LogWrongCodes(userId, pace);
+        throw new CodeTooSoonException(pace.Wait);
+    }
+
+    /// <summary>Nobody is signed in here, so the account itself is the actor.</summary>
+    private async Task RecordWrongCodesAsync(IdentityUser user)
+    {
+        Guid userId = Guid.Parse(user.Id);
+        db.AuditLogEntries.Add(AuditLogEntry.Create(
+            userId, (await userManager.GetRolesAsync(user)).FirstOrDefault() ?? "none",
+            AuditActions.TwoStepWrongCodes, AuditTargetTypes.User, userId, studioId: null, "{}"));
+        await db.SaveChangesAsync();
+    }
+
+    private async Task<SignInPaceAnswer> StartCodeTryAsync(Guid userId, CancellationToken ct)
+    {
+        SignInPaceAnswer pace = await signInPace.TryAsync(TwoStepRules.PaceName(userId), requestSession.IpPrefix, ct);
+        return pace.Refused ? throw new CodeTooSoonException(pace.Wait) : pace;
+    }
+
+    private void LogWrongCodes(Guid userId, SignInPaceAnswer pace) =>
+        logger.LogWarning("Wrong second-step code {Tries} times in a row for account {UserId} (counted per {Scope}); the next try waits {WaitSeconds} s",
+            pace.Tries, userId, pace.Scope, (int)pace.Wait.TotalSeconds);
+
+    public async Task<bool> CheckOwnPasswordAsync(Guid userId, string password, CancellationToken ct)
+    {
+        IdentityUser? user = await userManager.FindByIdAsync(userId.ToString());
+        if (user is null) return false;
+        SignInPaceAnswer pace = await StartPasswordTryAsync(user.Email!, ct);
+        bool right = await IsAccountPasswordAsync(user, password);
+        await EndPasswordTryAsync(user.Email!, user, pace, right, ct);
+        return right;
+    }
+
+    public async Task<bool> HasPasswordAsync(Guid userId, CancellationToken ct)
+    {
+        IdentityUser? user = await userManager.FindByIdAsync(userId.ToString());
+        return user is not null && await userManager.HasPasswordAsync(user);
+    }
+
+    public async Task KeepOnlyThisDeviceAsync(Guid userId, CancellationToken ct)
+    {
+        if (requestSession.SessionId is not Guid sessionId || !await IsLiveSessionOfAsync(userId, sessionId, ct))
+            throw new SessionEndedException();
+
+        DateTime now = time.GetUtcNow().UtcDateTime;
+        await db.UserSessions.Where(s => s.Id == sessionId && s.UserId == userId)
+            .ExecuteUpdateAsync(set => set.SetProperty(s => s.PassedSecondStepAt, now), ct);
+        int ended = await RevokeSessionsAsync(userId, exceptSessionId: sessionId);
+        IdentityUser? user = await userManager.FindByIdAsync(userId.ToString());
+        if (user is not null) await RemoveLegacyRefreshTokenAsync(user);
+        logger.LogInformation("User {UserId} changed two-step sign-in; {SessionCount} other session(s) signed out", userId, ended);
+    }
+
+    public async Task<int> EndEverySessionAsync(Guid userId, CancellationToken ct)
+    {
+        int ended = await RevokeSessionsAsync(userId, exceptSessionId: null);
+        IdentityUser? user = await userManager.FindByIdAsync(userId.ToString());
+        if (user is not null) await RemoveLegacyRefreshTokenAsync(user);
+        return ended;
     }
 
     /// <summary>
@@ -161,6 +293,8 @@ public class IdentityService(
         List<Guid> sessionIds = await db.UserSessions.Where(s => s.UserId == userId).Select(s => s.Id).ToListAsync(ct);
         await db.UserSessions.Where(s => s.UserId == userId).ExecuteDeleteAsync(ct);
         await db.PolicyNoticeReceipts.Where(r => r.UserId == userId).ExecuteDeleteAsync(ct);
+        await db.TwoStepRecoveryCodes.Where(c => c.UserId == userId).ExecuteDeleteAsync(ct);
+        await db.TwoStepSignIns.Where(t => t.UserId == userId).ExecuteDeleteAsync(ct);
         await revocations.RevokeAsync(sessionIds, ct); // SESS2: their access tokens stop at once
 
         // The account may have been read a while ago: a person's files go before their login. If it changed since (they
@@ -230,8 +364,10 @@ public class IdentityService(
 
     /// <param name="signIn">True only for a real sign-in (password, Google/Apple). A renewal of the old single token
     /// and a studio switch also start a session, but nobody signed in: they never send the new sign-in email (SIG1).</param>
+    /// <param name="passedSecondStep">True only from <see cref="FinishSecondStepAsync"/>, and when this device's own session
+    /// passed it and has to be replaced (<see cref="IssueTokensForTenantAsync"/>).</param>
     private async Task<(string AccessToken, string RefreshToken)> StartSessionAndIssueTokensAsync(
-        IdentityUser user, Guid? activeStudioId = null, bool signIn = false)
+        IdentityUser user, Guid? activeStudioId = null, bool signIn = false, bool passedSecondStep = false)
     {
         DateTime now = time.GetUtcNow().UtcDateTime;
         string randomPart = RefreshTokens.NewRandomPart();
@@ -244,6 +380,7 @@ public class IdentityService(
             ExpiresAt = now.AddDays(RefreshTokenExpiryDays),
             DeviceLabel = requestSession.DeviceLabel,
             IpPrefix = requestSession.IpPrefix,
+            PassedSecondStepAt = passedSecondStep ? now : null,
         };
         db.UserSessions.Add(session);
         await db.SaveChangesAsync();
@@ -252,7 +389,7 @@ public class IdentityService(
         if (signIn && NewSignInEmail.RoleGetsEmail(roles))
             QueueNewSignInEmail(session);
 
-        return (await AccessTokenAsync(user, session.Id, activeStudioId, roles), RefreshTokens.Format(session.Id, randomPart));
+        return (await AccessTokenAsync(user, session, activeStudioId, roles), RefreshTokens.Format(session.Id, randomPart));
     }
 
     /// <summary>
@@ -273,13 +410,17 @@ public class IdentityService(
         }
     }
 
+    /// <summary>RFC 8176: this session was started with more than one kind of proof.</summary>
+    private static Claim PassedSecondStepClaim() => new(JwtRegisteredClaimNames.Amr, TwoStepRules.PassedClaimValue);
+
     private async Task<string> AccessTokenAsync(
-        IdentityUser user, Guid sessionId, Guid? activeStudioId = null, IList<string>? knownRoles = null)
+        IdentityUser user, UserSession session, Guid? activeStudioId = null, IList<string>? knownRoles = null)
     {
         IList<string> roles = knownRoles ?? await userManager.GetRolesAsync(user);
         IList<Claim> userClaims = await userManager.GetClaimsAsync(user);
         Guid? activeTenantId = activeStudioId ?? await ReadActiveTenantIdAsync(user);
-        return GenerateJwt(user, roles, userClaims, activeTenantId, sessionId: sessionId);
+        IReadOnlyList<Claim>? extraClaims = session.PassedSecondStepAt is null ? null : [PassedSecondStepClaim()];
+        return GenerateJwt(user, roles, userClaims, activeTenantId, extraClaims, sessionId: session.Id);
     }
 
     public async Task<(bool Success, string? AccessToken, string? RefreshToken, string? Error)> RefreshTokenAsync(
@@ -327,7 +468,7 @@ public class IdentityService(
         if (newRandomPart is null)
             return InvalidRefreshToken;
 
-        return (true, await AccessTokenAsync(user, session.Id), RefreshTokens.Format(session.Id, newRandomPart), null);
+        return (true, await AccessTokenAsync(user, session), RefreshTokens.Format(session.Id, newRandomPart), null);
     }
 
     /// <summary>
@@ -377,6 +518,8 @@ public class IdentityService(
         // Used or expired, it is gone either way: it works once.
         await RemoveLegacyRefreshTokenAsync(user);
         if (expired || await userManager.IsLockedOutAsync(user)) return InvalidRefreshToken;
+        // It says nothing about a second step, so where that is required the person signs in again.
+        if (twoStep.IsRequiredFor("admin") && await userManager.IsInRoleAsync(user, "admin")) return InvalidRefreshToken;
 
         (string accessToken, string newRefreshToken) = await StartSessionAndIssueTokensAsync(user);
         return (true, accessToken, newRefreshToken, null);
@@ -600,6 +743,9 @@ public class IdentityService(
 
         bool confirmedNow = !user.EmailConfirmed;
         bool passwordRemoved = confirmedNow && await ConfirmByProviderAsync(user);
+        if (user.TwoFactorEnabled)
+            return new VerifiedEmailSignIn(true, null, null, null, Guid.Parse(user.Id), confirmedNow, passwordRemoved,
+                await AskForSecondStepAsync(user, FirstStep.Provider));
         await signInPace.ClearAsync(email, requestSession.IpPrefix, default);
 
         (string accessToken, string refreshToken) = await StartSessionAndIssueTokensAsync(user, signIn: true);
@@ -703,6 +849,7 @@ public class IdentityService(
 
         // PB3: the device that switched keeps its session and gets a renewed token for it. A request whose access
         // token names no session (issued before sessions existed) starts one.
+        bool passedSecondStep = false;
         if (requestSession.SessionId is Guid sessionId)
         {
             DateTime now = time.GetUtcNow().UtcDateTime;
@@ -710,14 +857,15 @@ public class IdentityService(
                 .FirstOrDefaultAsync(s => s.Id == sessionId && s.UserId == userId, ct);
             string? newRandomPart = session is not null && session.IsLive(now) ? await RotateAsync(session, now, ct) : null;
             if (newRandomPart is not null)
-                return (true, await AccessTokenAsync(user, sessionId, activeStudioId), RefreshTokens.Format(sessionId, newRandomPart), null);
+                return (true, await AccessTokenAsync(user, session!, activeStudioId), RefreshTokens.Format(sessionId, newRandomPart), null);
 
             // The renewal lost: either another tab renewed the same session at that instant (it is still live, and
             // this device gets a session of its own, as before), or the session ended in between (refused).
             if (await IsCallerSessionEndedAsync(userId, ct)) throw new SessionEndedException();
+            passedSecondStep = session?.PassedSecondStepAt is not null;
         }
 
-        (string accessToken, string newRefreshToken) = await StartSessionAndIssueTokensAsync(user, activeStudioId);
+        (string accessToken, string newRefreshToken) = await StartSessionAndIssueTokensAsync(user, activeStudioId, passedSecondStep: passedSecondStep);
         return (true, accessToken, newRefreshToken, null);
     }
 
@@ -810,9 +958,14 @@ public class IdentityService(
 
         // Role stays "admin" — see AuthorizationExtensions.cs / IIdentityService's doc
         // comment on this method for why that's deliberate and sufficient.
+        // The admin's own session passed the second step or it didn't: the support view says the same (AUTH-SECOND-STEP).
+        bool passedSecondStep = requestSession.SessionId is Guid ownSession && await db.UserSessions.AsNoTracking()
+            .AnyAsync(s => s.Id == ownSession && s.UserId == adminUserId && s.PassedSecondStepAt != null);
+        List<Claim> extraClaims = [new Claim("imp", sessionId.ToString())];
+        if (passedSecondStep) extraClaims.Add(PassedSecondStepClaim());
         string accessToken = GenerateJwt(
             user, roles, userClaims, targetStudioId,
-            extraClaims: [new Claim("imp", sessionId.ToString())],
+            extraClaims: extraClaims,
             expiresAtOverride: expiresAt);
 
         return (true, accessToken, null);

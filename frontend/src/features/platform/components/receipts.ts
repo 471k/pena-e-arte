@@ -98,6 +98,7 @@ export const AUDIT_ACTIONS = {
   pokSubscriptionResynced:  "Subscription.PokResynced",
   refundMarkedPaid:         "Subscription.RefundMarkedPaid",
   pokCancellationScheduled: "Subscription.CancellationScheduledOnPok",
+  ownerTwoStepTurnedOff:    "TwoStep.DisabledByAdmin",
   supportSessionStarted:    "ImpersonationSession.Started",
   supportSessionEnded:      "ImpersonationSession.Ended",
   feedbackStatusUpdated:    "Feedback.StatusUpdated",

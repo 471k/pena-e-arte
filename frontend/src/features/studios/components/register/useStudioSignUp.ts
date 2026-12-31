@@ -4,7 +4,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
-import { useLoginMutation, useOauthLoginMutation, useRegisterStudioOwnerMutation } from "@/features/auth/authApi";
+import { tokensOf, useLoginMutation, useOauthLoginMutation, useRegisterStudioOwnerMutation } from "@/features/auth/authApi";
 import { setCredentials, setPendingReferralCode } from "@/features/auth/authSlice";
 import { useGetCountryDefaultCurrencyQuery, type VisitorGeoResponse } from "@/features/public/publicApi";
 import { trackStudioSignUp } from "@/shared/ads/metaPixel";
@@ -199,9 +199,9 @@ export function useStudioSignUp({ draft, visitorGeo, forgetDraft }: {
     }
 
     try {
-      const { accessToken, refreshToken } = oauth
+      const { accessToken, refreshToken } = tokensOf(oauth
         ? await oauthLogin({ provider: oauth.provider, idToken: oauth.idToken }).unwrap()
-        : await login({ email, password }).unwrap();
+        : await login({ email, password }).unwrap());
       dispatch(setCredentials({ ...decodeToken(accessToken), refreshToken }));
       navigate("/dashboard", { replace: true });
     } catch {

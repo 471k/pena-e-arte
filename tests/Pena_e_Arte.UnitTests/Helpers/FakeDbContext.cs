@@ -57,6 +57,8 @@ public sealed class FakeDbContext(DbContextOptions<FakeDbContext> options)
     public DbSet<LaunchOfferStepUp> LaunchOfferStepUps => Set<LaunchOfferStepUp>();
     public DbSet<BackupObjectExpiry> BackupObjectExpiries => Set<BackupObjectExpiry>();
     public DbSet<UserSession> UserSessions => Set<UserSession>();
+    public DbSet<TwoStepSignIn> TwoStepSignIns => Set<TwoStepSignIn>();
+    public DbSet<TwoStepRecoveryCode> TwoStepRecoveryCodes => Set<TwoStepRecoveryCode>();
     public DbSet<ReferralCode> ReferralCodes => Set<ReferralCode>();
     public DbSet<ReferralRedemption> ReferralRedemptions => Set<ReferralRedemption>();
     public DbSet<StudioJoinInvite> StudioJoinInvites => Set<StudioJoinInvite>();
@@ -108,6 +110,7 @@ public sealed class FakeDbContext(DbContextOptions<FakeDbContext> options)
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<TwoStepSignIn>().HasKey(t => t.UserId);
         modelBuilder.Entity<SupportArticleAudience>().HasKey(a => new { a.ArticleId, a.Audience });
         modelBuilder.Entity<SupportQuotaUsage>().HasKey(q => new { q.PoolKey, q.Period });
         modelBuilder.Entity<SupportDailyStat>().HasKey(d => new { d.Date, d.Audience });

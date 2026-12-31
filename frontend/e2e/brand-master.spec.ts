@@ -64,13 +64,13 @@ for (const c of ROLE_CASES) {
 }
 
 const PUBLIC_CASES = [
-  // Signed out. Discover's nav needs 386px beside the small lockup, ClientPageHeader's (the studio and artist pages) 464px.
+  // Signed out. Discover's nav gets 464px beside the small lockup, ClientPageHeader's (the studio and artist pages) 464px.
   { path: "/discover", width: 360, brand: ["cartridge-micro"] },
-  { path: "/discover", width: 390, brand: ["small"] },
-  // REDESIGN-INK: Home's header (PublicPageHeader, fullFrom 416) on the ink ground: the on-dark files, same swap.
-  // Tailwind v4's max-[415px] is `width < 415px`, so 414 is the last width with the micro mark.
-  { path: "/", width: 414, brand: ["cartridge-micro"] },
-  { path: "/", width: 416, brand: ["small"] },
+  { path: "/discover", width: 463, brand: ["cartridge-micro"] },
+  { path: "/discover", width: 464, brand: ["small"] },
+  // REDESIGN-INK: Home's header (PublicPageHeader, fullFrom 488) on the ink ground: the on-dark files, same swap.
+  { path: "/", width: 487, brand: ["cartridge-micro"] },
+  { path: "/", width: 488, brand: ["small"] },
   { path: "/s/tinta-alma", width: 320, brand: ["cartridge-micro"] },
   { path: "/s/tinta-alma", width: 463, brand: ["cartridge-micro"] },
   { path: "/s/tinta-alma", width: 464, brand: ["small"] },

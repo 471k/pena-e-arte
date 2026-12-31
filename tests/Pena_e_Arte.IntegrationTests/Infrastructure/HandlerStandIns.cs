@@ -2,6 +2,7 @@ using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using NSubstitute;
+using Pena_e_Arte.Application.Auth.TwoStep;
 using Pena_e_Arte.Application.Common;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Domain.Interfaces;
@@ -18,6 +19,8 @@ public static class HandlerStandIns
     public static IServiceCollection AddStandInsForTheRest(this IServiceCollection services, params Assembly[] alsoFrom)
     {
         services.TryAddScoped<ClientRecordLinker>();
+        services.TryAddScoped<TwoStepGuard>();
+        services.TryAddScoped<TwoStepNews>();
         services.TryAddSingleton(TimeProvider.System);
         services.AddFreePace();
 

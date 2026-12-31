@@ -3,6 +3,7 @@ using MediatR;
 using Pena_e_Arte.Application.Auth.Commands;
 using Pena_e_Arte.Application.Auth.Queries;
 using Pena_e_Arte.Application.Auth.Sessions;
+using Pena_e_Arte.Application.Auth.TwoStep;
 using Pena_e_Arte.Application.Studios.StudioJoinInvites;
 using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Contracts.Responses;
@@ -22,6 +23,7 @@ public static class AuthEndpoints
         //   auth-account   a signed-in person changes their own account; counted per person
         // AuthEndpointsRateLimitingTests names every endpoint with its limit, or as having none on purpose.
         group.MapPost("/login", Login).AllowAnonymous().RequireRateLimiting("auth");
+        group.MapPost("/second-step", FinishSecondStep).AllowAnonymous().RequireRateLimiting("auth");
         group.MapPost("/register", Register).AllowAnonymous().RequireRateLimiting("auth");
         group.MapPost("/register/solo-artist", RegisterSoloArtist).AllowAnonymous().RequireRateLimiting("auth");
         group.MapPost("/register/studio-owner", RegisterStudioOwner).AllowAnonymous().RequireRateLimiting("auth");
@@ -37,6 +39,15 @@ public static class AuthEndpoints
         group.MapGet("/sessions", GetMySessions).RequireAuthorization("ClientAndAbove");
         group.MapDelete("/sessions/{id:guid}", RevokeMySession).RequireAuthorization("ClientAndAbove").RequireRateLimiting("auth-account");
         group.MapPost("/sessions/revoke-others", RevokeOtherSessions).RequireAuthorization("ClientAndAbove").RequireRateLimiting("auth-account");
+
+        // AUTH-SECOND-STEP: one's own two-step sign-in. Every role may ask, because somebody who switched it on as an owner
+        // keeps it as an artist; the handlers say who is offered it and what has to be shown first.
+        group.MapGet("/two-step", GetTwoStepStatus).RequireAuthorization("ClientAndAbove");
+        group.MapPost("/two-step/setup", BeginTwoStep).RequireAuthorization("ClientAndAbove").RequireRateLimiting("auth-account");
+        group.MapPost("/two-step/confirm", ConfirmTwoStep).RequireAuthorization("ClientAndAbove").RequireRateLimiting("auth-account");
+        group.MapPost("/two-step/turn-off", TurnOffTwoStep).RequireAuthorization("ClientAndAbove").RequireRateLimiting("auth-account");
+        group.MapPost("/two-step/recovery-codes", RenewRecoveryCodes).RequireAuthorization("ClientAndAbove").RequireRateLimiting("auth-account");
+
         group.MapPost("/change-email", RequestChangeEmail).RequireAuthorization("ClientAndAbove").RequireRateLimiting("auth-account");
         group.MapGet("/confirm-change-email", ConfirmChangeEmail).AllowAnonymous().RequireRateLimiting("auth");
         group.MapGet("/verify-email", VerifyEmail).AllowAnonymous().RequireRateLimiting("auth");
@@ -62,7 +73,73 @@ public static class AuthEndpoints
         ISender mediator,
         CancellationToken ct)
     {
-        AuthResponse response = await mediator.Send(new LoginCommand(request), ct);
+        SignInResponse response = await mediator.Send(new LoginCommand(request), ct);
+        return SignInResult(response);
+    }
+
+    /// <summary>The tokens as they always were, or the question for a code: never both, and never an empty token.</summary>
+    private static IResult SignInResult(SignInResponse response) => response.SecondStep is SecondStepResponse step
+        ? Results.Ok(new SecondStepRequiredResponse(step))
+        : Results.Ok(response.Tokens);
+
+    private static async Task<IResult> FinishSecondStep(
+        SecondStepRequest request,
+        ISender mediator,
+        CancellationToken ct)
+    {
+        AuthResponse response = await mediator.Send(new FinishSecondStepCommand(request), ct);
+        return Results.Ok(response);
+    }
+
+    private static async Task<IResult> GetTwoStepStatus(ISender mediator, CancellationToken ct)
+    {
+        TwoStepStatusResponse response = await mediator.Send(new GetTwoStepStatusQuery(), ct);
+        return Results.Ok(response);
+    }
+
+    private static async Task<IResult> BeginTwoStep(
+        BeginTwoStepRequest request,
+        HttpContext context,
+        ISender mediator,
+        CancellationToken ct)
+    {
+        TwoStepSetupResponse response = await mediator.Send(new BeginTwoStepCommand(request), ct);
+        return NotStored(context, response);
+    }
+
+    private static async Task<IResult> ConfirmTwoStep(
+        ConfirmTwoStepRequest request,
+        HttpContext context,
+        ISender mediator,
+        CancellationToken ct)
+    {
+        RecoveryCodesResponse response = await mediator.Send(new ConfirmTwoStepCommand(request), ct);
+        return NotStored(context, response);
+    }
+
+    private static async Task<IResult> TurnOffTwoStep(
+        ChangeTwoStepRequest request,
+        ISender mediator,
+        CancellationToken ct)
+    {
+        await mediator.Send(new TurnOffTwoStepCommand(request), ct);
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> RenewRecoveryCodes(
+        ChangeTwoStepRequest request,
+        HttpContext context,
+        ISender mediator,
+        CancellationToken ct)
+    {
+        RecoveryCodesResponse response = await mediator.Send(new RenewRecoveryCodesCommand(request), ct);
+        return NotStored(context, response);
+    }
+
+    /// <summary>For an answer with a key or codes in it: no browser and no cache keeps it.</summary>
+    private static IResult NotStored<T>(HttpContext context, T response)
+    {
+        context.Response.Headers.CacheControl = "no-store";
         return Results.Ok(response);
     }
 
@@ -98,8 +175,8 @@ public static class AuthEndpoints
         ISender mediator,
         CancellationToken ct)
     {
-        AuthResponse response = await mediator.Send(new OAuthLoginCommand(request), ct);
-        return Results.Ok(response);
+        SignInResponse response = await mediator.Send(new OAuthLoginCommand(request), ct);
+        return SignInResult(response);
     }
 
     private static async Task<IResult> OAuthRegister(

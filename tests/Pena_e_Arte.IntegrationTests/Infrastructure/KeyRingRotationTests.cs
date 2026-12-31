@@ -11,6 +11,7 @@ using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Infrastructure.Services;
 using Pena_e_Arte.Infrastructure.Services.BillingDetails;
 using Pena_e_Arte.Infrastructure.Services.DataProtection;
+using Pena_e_Arte.Infrastructure.Services.TwoStep;
 
 namespace Pena_e_Arte.IntegrationTests.Infrastructure;
 
@@ -59,6 +60,7 @@ public class KeyRingRotationTests : IAsyncLifetime
         services.AddScoped<ICurrentTenant, CurrentTenantService>();
         services.AddSharedDataProtection(configuration);
         services.AddSingleton<IPersonalNumberProtector, PersonalNumberProtector>();
+        services.AddSingleton<IAppKeyProtector, AppKeyProtector>();
         services.AddIdentityCore<IdentityUser>(options => options.Password.RequireNonAlphanumeric = false)
             .AddRoles<IdentityRole>()
             .AddEntityFrameworkStores<AppDbContext>()
@@ -187,6 +189,65 @@ public class KeyRingRotationTests : IAsyncLifetime
         await using ServiceProvider later = Pod(_key);
         later.GetRequiredService<IPersonalNumberProtector>().Unprotect(await StoredPersonalNumberAsync(studioId))
             .Should().Be(BillingDetailsTestData.FakePersonalNumber);
+    }
+
+    [Fact]
+    public async Task AuthenticatorKeys_MoveToTheEncryptedKeyToo_TheOneInUseAndTheOneBeingSetUp()
+    {
+        byte[] inUse = RandomNumberGenerator.GetBytes(20);
+        byte[] beingSetUp = RandomNumberGenerator.GetBytes(20);
+        Guid both = await SeedAppKeysAsync(inUse, beingSetUp);
+        Guid one = await SeedAppKeysAsync(inUse, null);
+
+        await using ServiceProvider pod = Pod(_key);
+        KeyRingStatus status = (await KeyRingRotation.EnsureEncryptedDefaultAsync(pod))!;
+
+        status.AppKeysReprotected.Should().Be(2);
+        status.AppKeysUnreadable.Should().Be(0);
+        IAppKeyProtector protector = pod.GetRequiredService<IAppKeyProtector>();
+        await using AppDbContext db = CreateContext();
+        TwoStepSignIn first = await db.TwoStepSignIns.SingleAsync(t => t.UserId == both);
+        protector.Unprotect(first.EncryptedKey!).Should().Equal(inUse);
+        protector.Unprotect(first.EncryptedPendingKey!).Should().Equal(beingSetUp);
+        TwoStepSignIn second = await db.TwoStepSignIns.SingleAsync(t => t.UserId == one);
+        protector.Unprotect(second.EncryptedKey!).Should().Equal(inUse);
+        second.EncryptedPendingKey.Should().BeNull();
+        KeyRingRotation.PayloadKeyId(first.EncryptedKey!).Should().Be(KeyRingRotation.PayloadKeyId(second.EncryptedKey!));
+
+        await using ServiceProvider nextPod = Pod(_key);
+        (await KeyRingRotation.EnsureEncryptedDefaultAsync(nextPod))!.AppKeysReprotected.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task AnAuthenticatorKeyThatCantBeRead_KeepsThePlainKeys()
+    {
+        await SeedAppKeysAsync(RandomNumberGenerator.GetBytes(20), null);
+        await using (AppDbContext db = CreateContext())
+        {
+            TwoStepSignIn row = await db.TwoStepSignIns.SingleAsync();
+            row.Reencrypt(row.EncryptedKey![..^6] + "AAAAAA", null);
+            await db.SaveChangesAsync();
+        }
+
+        await using ServiceProvider due = Pod(_key, deleteUnencryptedAfter: DateTimeOffset.UtcNow.AddMinutes(-1));
+        KeyRingStatus status = (await KeyRingRotation.EnsureEncryptedDefaultAsync(due))!;
+
+        status.AppKeysUnreadable.Should().Be(1);
+        status.UnencryptedKeysDeleted.Should().Be(0, "whoever it belongs to would be locked out for good");
+    }
+
+    private async Task<Guid> SeedAppKeysAsync(byte[] inUse, byte[]? beingSetUp)
+    {
+        await using ServiceProvider before = Pod(key: null);
+        IAppKeyProtector protector = before.GetRequiredService<IAppKeyProtector>();
+        TwoStepSignIn row = TwoStepSignIn.Create(Guid.NewGuid(), DateTime.UtcNow);
+        row.Offer(protector.Protect(inUse), sessionId: null, DateTime.UtcNow);
+        row.Confirm(1, DateTime.UtcNow);
+        if (beingSetUp is not null) row.Offer(protector.Protect(beingSetUp), sessionId: null, DateTime.UtcNow);
+        await using AppDbContext db = CreateContext();
+        db.TwoStepSignIns.Add(row);
+        await db.SaveChangesAsync();
+        return row.UserId;
     }
 
     private sealed record DataProtectionKeyRow(string FriendlyName, string Xml);

@@ -14,6 +14,7 @@ import uiReducer from "@/features/ui/uiSlice";
 import { appointmentsApi } from "@/features/appointments/appointmentsApi";
 import { remindersApi } from "@/features/reminders/remindersApi";
 import { artistsApi } from "@/features/artists/artistsApi";
+import { billingApi } from "@/features/billing/billingApi";
 import { studiosApi } from "@/features/studios/studiosApi";
 import { SchedulePage } from "@/features/appointments/components/SchedulePage";
 
@@ -95,6 +96,7 @@ const server = setupServer(
   http.get("http://localhost/api/v1/studios/me", () =>
     HttpResponse.json({ id: "s-001", timezone: "Europe/Tirane", currency: "EUR" }),
   ),
+  http.get("http://localhost/api/v1/billing/subscription", () => HttpResponse.json({ status: "Active" })),
   // The owner's own artist row: an owner's `?artistId=` is artist mode only when it is this id.
   http.get("http://localhost/api/v1/artists/me", () => HttpResponse.json({ id: "my-own-artist-id" })),
 );
@@ -119,9 +121,10 @@ function makeStore(role: Role = Role.Artist) {
       [remindersApi.reducerPath]:    remindersApi.reducer,
       [artistsApi.reducerPath]:      artistsApi.reducer,
       [studiosApi.reducerPath]:      studiosApi.reducer,
+      [billingApi.reducerPath]:      billingApi.reducer,
     },
     middleware: (gd) => gd().concat(
-      appointmentsApi.middleware, remindersApi.middleware, artistsApi.middleware, studiosApi.middleware),
+      appointmentsApi.middleware, remindersApi.middleware, artistsApi.middleware, studiosApi.middleware, billingApi.middleware),
     preloadedState: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       auth: { user: { id: "u-001", email: "test@test.com" }, token: "fake-token", tenantId: "s-001", role, pendingReferralCode: null, impersonation: null } as any,
@@ -207,7 +210,7 @@ describe("SchedulePage", () => {
     // wait for it, instead of comparing against the test machine's local time right after first
     // render, which only passed when the studio had not loaded yet.
     const time = APPT_TODAY.date;
-    const formatted = new Date(time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Tirane" });
+    const formatted = new Date(time).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Tirane" });
     expect(await screen.findByText(new RegExp(formatted))).toBeInTheDocument();
   });
 

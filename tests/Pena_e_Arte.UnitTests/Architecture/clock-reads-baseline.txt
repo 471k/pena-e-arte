@@ -11,7 +11,7 @@
 1	Pena_e_Arte.Application/Appointments/Commands/ConfirmAppointmentCommand.cs
 5	Pena_e_Arte.Application/Appointments/Commands/CreateAppointmentCommand.cs
 4	Pena_e_Arte.Application/Appointments/Commands/MarkNoShowCommand.cs
-3	Pena_e_Arte.Application/Appointments/Commands/RescheduleAppointmentCommand.cs
+2	Pena_e_Arte.Application/Appointments/Commands/RescheduleAppointmentCommand.cs
 2	Pena_e_Arte.Application/Appointments/Commands/SendAftercareNotificationCommand.cs
 1	Pena_e_Arte.Application/Appointments/Commands/SendAppointmentArtistAssignedNotificationCommand.cs
 2	Pena_e_Arte.Application/Appointments/Commands/SendAppointmentCancellationCommand.cs

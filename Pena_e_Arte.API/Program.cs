@@ -9,6 +9,7 @@ using Pena_e_Arte.API.Extensions;
 using Pena_e_Arte.Application.Platform.Health;
 using Pena_e_Arte.API.Middleware;
 using Pena_e_Arte.Application.Common.Behaviors;
+using Pena_e_Arte.Application.Auth.TwoStep;
 using Pena_e_Arte.Application.Common;
 using Pena_e_Arte.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
@@ -47,6 +48,8 @@ try
     // Last, so it wraps only the handler: one open connection for requests marked IHoldsOneConnection.
     builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(OneConnectionBehavior<,>));
     builder.Services.AddScoped<ClientRecordLinker>();
+    builder.Services.AddScoped<TwoStepGuard>();
+    builder.Services.AddScoped<TwoStepNews>();
     // PB5: the admin Health page's Core tile runs the registered health checks (database, Redis, Vault) in process.
     builder.Services.AddScoped<ICoreHealthChecks, CoreHealthChecks>();
 
@@ -93,6 +96,13 @@ try
         return;
     }
 
+    // AUTH-SECOND-STEP: a one-off run for an admin who lost the phone. It changes one account and exits, like the one above.
+    if (args.Length > 0 && args[0] == TurnOffTwoStepCommandLine.Verb)
+    {
+        Environment.ExitCode = await TurnOffTwoStepCommandLine.RunAsync(app.Services, args);
+        return;
+    }
+
     // Gated behind Migrations:ApplyOnStartup (default true, so local dotnet run / docker
     // compose behavior is unchanged) — with 2+ K8s replicas rolling out simultaneously,
     // every pod running MigrateAsync() unguarded races on the same migration history table.
@@ -127,9 +137,10 @@ try
     KeyRingStatus? keyRing = await KeyRingRotation.EnsureEncryptedDefaultAsync(app.Services);
     if (keyRing is not null)
         Log.Information(
-            "Data Protection key ring: {Keys} keys, {EncryptedKeys} encrypted, {UnencryptedKeys} unencrypted; new encrypted default {CreatedEncryptedDefaultKey}; personal numbers re-protected {PersonalNumbersReprotected}, unreadable {PersonalNumbersUnreadable}; unencrypted keys deleted {UnencryptedKeysDeleted}",
+            "Data Protection key ring: {Keys} keys, {EncryptedKeys} encrypted, {UnencryptedKeys} unencrypted; new encrypted default {CreatedEncryptedDefaultKey}; personal numbers re-protected {PersonalNumbersReprotected}, unreadable {PersonalNumbersUnreadable}; authenticator keys re-protected {AppKeysReprotected}, unreadable {AppKeysUnreadable}; unencrypted keys deleted {UnencryptedKeysDeleted}",
             keyRing.Keys, keyRing.EncryptedKeys, keyRing.UnencryptedKeys, keyRing.CreatedEncryptedDefaultKey,
-            keyRing.PersonalNumbersReprotected, keyRing.PersonalNumbersUnreadable, keyRing.UnencryptedKeysDeleted);
+            keyRing.PersonalNumbersReprotected, keyRing.PersonalNumbersUnreadable,
+            keyRing.AppKeysReprotected, keyRing.AppKeysUnreadable, keyRing.UnencryptedKeysDeleted);
 
     await SeedRolesAsync(app);
 

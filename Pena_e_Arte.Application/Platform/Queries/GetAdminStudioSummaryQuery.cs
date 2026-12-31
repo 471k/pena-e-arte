@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Pena_e_Arte.Application.Auth.TwoStep;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Exceptions;
@@ -9,7 +10,7 @@ namespace Pena_e_Arte.Application.Platform.Queries;
 
 public record GetAdminStudioSummaryQuery(Guid StudioId) : IRequest<AdminStudioSummaryResponse>;
 
-public class GetAdminStudioSummaryHandler(IAppDbContext db, IIdentityService identity)
+public class GetAdminStudioSummaryHandler(IAppDbContext db, IIdentityService identity, ITwoStepService twoStep)
     : IRequestHandler<GetAdminStudioSummaryQuery, AdminStudioSummaryResponse>
 {
     public async Task<AdminStudioSummaryResponse> Handle(
@@ -32,19 +33,21 @@ public class GetAdminStudioSummaryHandler(IAppDbContext db, IIdentityService ide
         string? givenName = ownerEmail == "—" ? null : await identity.GetUserDisplayNameAsync(ownerEmail, ct);
         string ownerDisplayName = givenName ?? ownerEmail;
 
+        // IgnoreQueryFilters also drops the soft-delete filter, so each count leaves the deleted rows out itself. The
+        // artists are then the number the plan's limit uses (PlanLimitService).
         int artistCount = await db.Artists
             .IgnoreQueryFilters()
-            .Where(a => a.StudioId == query.StudioId)
+            .Where(a => a.StudioId == query.StudioId && a.DeletedAt == null)
             .CountAsync(ct);
 
         int clientCount = await db.Clients
             .IgnoreQueryFilters()
-            .Where(c => c.StudioId == query.StudioId)
+            .Where(c => c.StudioId == query.StudioId && c.DeletedAt == null)
             .CountAsync(ct);
 
         int appointmentCount = await db.Appointments
             .IgnoreQueryFilters()
-            .Where(a => a.StudioId == query.StudioId)
+            .Where(a => a.StudioId == query.StudioId && a.DeletedAt == null)
             .CountAsync(ct);
 
         // A6 — "visible on the studio's admin page" for a Failed refund; D07 carries the currency (never assumed)
@@ -66,6 +69,7 @@ public class GetAdminStudioSummaryHandler(IAppDbContext db, IIdentityService ide
             artistCount,
             clientCount,
             appointmentCount,
-            recentRefunds);
+            recentRefunds,
+            await StudioOwnerTwoStep.ReadAsync(identity, twoStep, studio, ct));
     }
 }

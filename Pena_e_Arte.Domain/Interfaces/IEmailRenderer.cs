@@ -4,11 +4,22 @@ public interface IEmailRenderer
 {
     // No booking note: the client's own confirmation doesn't repeat it (5 Dec 2026: a note can hold health details a
     // client typed in the wrong box; the studio and artist emails still carry it, they need it).
+    /// <summary><paramref name="depositNote"/>: one more sentence under the time, for a booking made by staff. Without it
+    /// the email is exactly the one a client's own booking gets.</summary>
     string RenderAppointmentConfirmation(
         string clientFirstName,
         DateTime date,
         int durationMinutes,
-        bool showBranding);
+        bool showBranding,
+        string? depositNote = null);
+
+    /// <summary>To an artist whose studio put a confirmed appointment into their calendar.</summary>
+    string RenderStaffBookingForArtist(
+        string artistFirstName,
+        string clientFullName,
+        DateTime date,
+        int durationMinutes,
+        string? notes);
 
     string RenderAppointmentArtistAssigned(
         string clientFirstName,
@@ -140,6 +151,9 @@ public interface IEmailRenderer
     /// device it had not used. <paramref name="deviceLabel"/> comes from the User-Agent and is HTML-encoded here.
     /// </summary>
     string RenderNewSignIn(string signedInAt, string deviceLabel, string signedInDevicesUrl);
+
+    /// <summary>AUTH-SECOND-STEP: one change to the account's two-step sign-in, with what to do if it was somebody else.</summary>
+    string RenderTwoStepNews(string title, string happened, string next, string signedInDevicesUrl);
 
     /// <summary>
     /// Sent to every admin account when a new studio registers — never gated by

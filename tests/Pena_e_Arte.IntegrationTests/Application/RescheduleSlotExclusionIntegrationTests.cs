@@ -96,7 +96,7 @@ public class RescheduleSlotExclusionIntegrationTests(DatabaseFixture fixture)
         tenant.SetTenant(s.StudioId);
         await using AppDbContext db = fixture.CreateDbContext(s.StudioId);
         await new RescheduleAppointmentHandler(
-                db, tenant, user, Substitute.For<IRealtimeNotifier>(), Substitute.For<ISender>(), Substitute.For<IJobScheduler>())
+                db, tenant, user, Substitute.For<IRealtimeNotifier>(), Substitute.For<ISender>(), Substitute.For<IJobScheduler>(), TimeProvider.System)
             .Handle(new RescheduleAppointmentCommand(id, new RescheduleAppointmentRequest(start, minutes, null)), default);
     }
 

@@ -21,6 +21,7 @@ public class AuthEndpointsRateLimitingTests
     private static readonly Dictionary<string, string> Expected = new()
     {
         ["POST /login"] = "auth",
+        ["POST /second-step"] = "auth",
         ["POST /register"] = "auth",
         ["POST /register/solo-artist"] = "auth",
         ["POST /register/studio-owner"] = "auth",
@@ -40,10 +41,15 @@ public class AuthEndpointsRateLimitingTests
         ["POST /resend-verification"] = "auth-account",
         ["POST /change-email"] = "auth-account",
         ["PATCH /change-password"] = "auth-account",
+        ["POST /two-step/setup"] = "auth-account",
+        ["POST /two-step/confirm"] = "auth-account",
+        ["POST /two-step/turn-off"] = "auth-account",
+        ["POST /two-step/recovery-codes"] = "auth-account",
 
         // Signing out must always work. The rest are a signed-in person's own lists and answers.
         ["POST /sign-out"] = NoneOnPurpose,
         ["GET /sessions"] = NoneOnPurpose,
+        ["GET /two-step"] = NoneOnPurpose,
         ["GET /my-studios"] = NoneOnPurpose,
         ["DELETE /my-studios/{studioId:guid}"] = NoneOnPurpose,
         ["GET /my-studios/{studioId:guid}/notification-preferences"] = NoneOnPurpose,

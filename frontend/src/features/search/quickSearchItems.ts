@@ -1,5 +1,6 @@
 import { isNavGroup } from "@/shared/utils/navSections";
 import type { NavSection } from "@/shared/types/navItem";
+import { STAFF_BOOKING_PATH } from "@/features/appointments/staffBookingLink";
 
 /** How many rows a group shows at most (the server caps its own groups at the same number). */
 export const QUICK_SEARCH_MAX_PER_GROUP = 5;
@@ -11,7 +12,14 @@ export interface QuickSearchPage {
   href: string;
   /** The expandable group the link sits in ("Forms"), when it has one. */
   group?: string;
+  /** Other words people type for it. */
+  keywords?: readonly string[];
 }
+
+/** Pages a studio's team starts something on. They have buttons where they are needed, not a line in the menu. */
+export const STUDIO_ACTION_PAGES: readonly QuickSearchPage[] = [
+  { label: "New appointment", href: STAFF_BOOKING_PATH, group: "Schedule", keywords: ["book", "add appointment", "walk-in", "phone"] },
+];
 
 /**
  * The pages a role can open, read from the same sections its sidebar renders, so the quick search can never list
@@ -35,7 +43,7 @@ export function pagesOf(sections: NavSection[]): QuickSearchPage[] {
   return pages;
 }
 
-/** Pages whose name (or group) contains the text; names that start with it come first. */
+/** Pages whose name (or group) contains the text, or that go by another word; names that start with it come first. */
 export function matchPages(pages: QuickSearchPage[], query: string): QuickSearchPage[] {
   const q = query.trim().toLowerCase();
   if (q.length < QUICK_SEARCH_MIN_LENGTH) return [];
@@ -44,7 +52,7 @@ export function matchPages(pages: QuickSearchPage[], query: string): QuickSearch
   for (const page of pages) {
     const label = page.label.toLowerCase();
     if (label.startsWith(q)) starts.push(page);
-    else if (label.includes(q) || page.group?.toLowerCase().includes(q)) contains.push(page);
+    else if (label.includes(q) || page.group?.toLowerCase().includes(q) || page.keywords?.some((k) => k.startsWith(q))) contains.push(page);
   }
   return [...starts, ...contains].slice(0, QUICK_SEARCH_MAX_PER_GROUP);
 }

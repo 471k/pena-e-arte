@@ -15,7 +15,7 @@ import { OwnerLayout } from "@/layouts/OwnerLayout";
 import { AdminLayout } from "@/layouts/AdminLayout";
 import { Role } from "@/shared/types/roles";
 import { logout } from "@/features/auth/authSlice";
-import { clearSessionExpired, clearImpersonationSessionExpired } from "@/features/ui/uiSlice";
+import { clearSessionExpired, clearImpersonationSessionExpired, clearSecondStepRequired } from "@/features/ui/uiSlice";
 import { useAppDispatch, useAppSelector } from "./hooks";
 import { prefetchPage } from "./chunkReload";
 import { lazyPage } from "./lazyPage";
@@ -130,12 +130,15 @@ function NotFoundRoute() {
   return <NotFoundPage homePath={getRoleRedirectPath(role, impersonating)} homeLabel="Back to TattooOS" />;
 }
 
+const TWO_STEP_PATH = "/account/devices";
+
 export function AppRoot() {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const location = useLocation();
   const sessionExpired = useAppSelector((s) => s.ui.sessionExpired);
   const impersonationSessionExpired = useAppSelector((s) => s.ui.impersonationSessionExpired);
+  const secondStepRequired = useAppSelector((s) => s.ui.secondStepRequired);
 
   useEffect(() => {
     if (sessionExpired) {
@@ -152,6 +155,14 @@ export function AppRoot() {
       navigate("/platform", { replace: true });
     }
   }, [impersonationSessionExpired, dispatch, navigate]);
+
+  // The page says why (SignedInDevicesPage). Not twice: whatever is asked for on that page is refused as well.
+  useEffect(() => {
+    if (secondStepRequired) {
+      dispatch(clearSecondStepRequired());
+      if (location.pathname !== TWO_STEP_PATH) navigate(TWO_STEP_PATH, { replace: true });
+    }
+  }, [secondStepRequired, location, dispatch, navigate]);
 
   return (
     <>
@@ -325,6 +336,7 @@ export const routes: RouteObject[] = [
                 path: "appointments",
                 element: <RoleGuard allowedRoles={[Role.Artist, Role.Owner, Role.Admin]} />,
                 children: [
+                  { path: "new", ...lazyPage(() => import("@/features/appointments/components/StaffBookAppointmentPage"), "StaffBookAppointmentPage", inWriteGuard) },
                   { path: ":id", ...lazyPage(() => import("@/features/appointments/components/AppointmentDetailPage"), "AppointmentDetailPage") },
                 ],
               },
@@ -650,6 +662,14 @@ export const routes: RouteObject[] = [
 // going back lost the list position. ScrollRestoration starts each new page at the top and puts a page you
 // return to (browser back) where you left it. It needs a data router, so it wraps the real router only;
 // tests mount `routes` and AppRoot directly.
+//
+// React Router remembers a position under the location's key, and the first page of every visit has the same key,
+// "default". So a page opened by its address took over the depth of the one opened that way before it in the same tab
+// (Home after Pricing, 25 Dec 2026). The path beside "default" keeps them apart. Every later page has a key of its own.
+export function scrollKey(location: { key: string; pathname: string }): string {
+  return location.key === "default" ? `default:${location.pathname}` : location.key;
+}
+
 function RouterRoot() {
   const role = useAppSelector((s) => s.auth.role);
   const knownRole = useRef<Role | null>(role);
@@ -661,7 +681,7 @@ function RouterRoot() {
 
   return (
     <>
-      <ScrollRestoration />
+      <ScrollRestoration getKey={scrollKey} />
       <NavigationProgress />
       <Outlet />
       <PublicAssistant />

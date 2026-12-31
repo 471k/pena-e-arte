@@ -262,6 +262,13 @@ describe("ClientAppointmentDetailPage — states", () => {
     expect(screen.getByRole("button", { name: /need to change or cancel/i })).toBeInTheDocument();
   });
 
+  it("Confirmed, but it has started: no change or cancel", async () => {
+    server.use(detailReturns(detail({ selfService: { noticeWindowHours: 48, isWithinNoticeWindow: false, hasStarted: true } })));
+    renderPage();
+    await loaded();
+    expect(screen.queryByRole("button", { name: /need to change or cancel/i })).not.toBeInTheDocument();
+  });
+
   it("Confirmed: offers change/cancel", async () => {
     renderPage();
     await loaded();

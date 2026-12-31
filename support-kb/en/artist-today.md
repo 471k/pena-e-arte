@@ -25,6 +25,7 @@ Today is the first page you see: the sessions assigned to you on the studio's cu
 7. Click "Brief and preparation" to see the full brief, the images, and each requirement: whether the client has done it (for example "Not signed yet") and what they can still do about it.
 8. If something is still outstanding, write to the client in the message box under the list. The message goes to your conversation with them and shows which appointment it is about.
 9. Click "Open appointment" for the full record, including notes, safety notes and the forms, or "Open schedule" for the week view.
+10. A client called? Click "New appointment" at the top to book them with yourself.
 
 ## Tips
 

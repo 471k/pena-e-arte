@@ -176,7 +176,7 @@ public class ReschedulePreviewAgreementTests
     private static DateTime InHours => TargetDay.AddHours(10);
 
     private Task Save(Guid id, DateTime newDate, int minutes) => new RescheduleAppointmentHandler(
-            _db, _tenant, _user, Substitute.For<IRealtimeNotifier>(), Substitute.For<ISender>(), Substitute.For<IJobScheduler>())
+            _db, _tenant, _user, Substitute.For<IRealtimeNotifier>(), Substitute.For<ISender>(), Substitute.For<IJobScheduler>(), TimeProvider.System)
         .Handle(new RescheduleAppointmentCommand(id, new RescheduleAppointmentRequest(newDate, minutes, null)), default);
 
     private async Task<Guid> SeedAppointment(AppointmentStatus status, DateTime start)

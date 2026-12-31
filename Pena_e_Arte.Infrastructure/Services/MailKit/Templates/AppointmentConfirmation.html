@@ -5,7 +5,8 @@
   <p>Hi {{client_first_name}},</p>
   <p>Your tattoo appointment has been confirmed:</p>
   <p style="font-size:1.1em;font-weight:bold">{{appointment_date}}</p>
-  <p>Duration: {{duration_minutes}} minutes</p>
+  <p>Duration: {{duration_minutes}} minutes</p>{{#if show_deposit}}
+  <p>{{deposit_note}}</p>{{/if}}
   <p>We look forward to seeing you!</p>
   <hr/>
   <p style="font-size:0.85em;color:#666">TattooOS &mdash; Your Tattoo Studio</p>

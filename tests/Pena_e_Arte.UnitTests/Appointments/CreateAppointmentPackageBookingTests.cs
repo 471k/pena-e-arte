@@ -29,7 +29,7 @@ public class CreateAppointmentPackageBookingTests
     public CreateAppointmentPackageBookingTests()
     {
         _tenant.StudioId.Returns(_studioId);
-        _user.Role.Returns("artist"); // ClientId is trusted from the request on this path
+        _user.Role.Returns("owner"); // staff name the client in the request
         _locker.TryAcquireLockAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
                .Returns(true);
 

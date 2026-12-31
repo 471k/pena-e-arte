@@ -271,7 +271,7 @@ public class MessagePhotosTests
         _db.ChatMessagePhotos.OrderBy(p => p.Position).First().DeletedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync();
 
-        ClientDataExportResponse export = await new ExportMyDataHandler(_db, _user, _r2, Substitute.For<IIdentityService>())
+        ClientDataExportResponse export = await new ExportMyDataHandler(_db, _user, _r2, Substitute.For<IIdentityService>(), TwoStepOff.Create())
             .Handle(new ExportMyDataQuery(), default);
 
         export.Studios.Single().Conversations.Single().Messages.Single().PhotoUrls

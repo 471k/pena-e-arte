@@ -39,6 +39,8 @@ public class TablesWithAUserIdTests
         ["UserOnboardingState.UserId"] = Deleted,
         ["PolicyNoticeReceipt.UserId"] = WithTheLogin,
         ["UserSession.UserId"] = WithTheLogin,
+        ["TwoStepSignIn.UserId"] = WithTheLogin,
+        ["TwoStepRecoveryCode.UserId"] = WithTheLogin,
         ["TrafficEvent.UserId"] = PersonRemoved,
         ["AuditLogEntry.ActorUserId"] = Kept,
         ["ChatMessage.SenderUserId"] = NeedsAClientRow,

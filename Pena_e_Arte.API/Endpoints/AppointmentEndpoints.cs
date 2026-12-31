@@ -21,6 +21,8 @@ public static class AppointmentEndpoints
         group.MapGet("/mine", GetMyAppointments).RequireAuthorization("ClientAndAbove");
         group.MapGet("/check-slot", CheckSlotAvailability).RequireAuthorization("ClientAndAbove");
         group.MapGet("/available-slots", GetAvailableSlots).RequireAuthorization("ClientAndAbove");
+        // STAFF-BOOKING: whether a client who is booked by staff gets an email.
+        group.MapGet("/booking-confirmation", GetBookingConfirmation).RequireAuthorization("ArtistAndAbove");
         group.MapGet("{id:guid}", GetAppointment).RequireAuthorization("ArtistAndAbove");
         group.MapPost("/", CreateAppointment).RequireAuthorization("ClientAndAbove");
         group.MapDelete("{id:guid}", CancelAppointment).RequireAuthorization("ClientAndAbove");
@@ -47,6 +49,12 @@ public static class AppointmentEndpoints
         group.MapGet("{id:guid}/communication", GetAppointmentCommunication).RequireAuthorization("ArtistAndAbove");
         // E04a: a session's preparation for the artist; an artist gets 404 for a session not assigned to them.
         group.MapGet("{id:guid}/preparation", GetAppointmentPreparation).RequireAuthorization("ArtistAndAbove");
+    }
+
+    private static async Task<IResult> GetBookingConfirmation(ISender mediator, CancellationToken ct)
+    {
+        BookingConfirmationResponse result = await mediator.Send(new GetBookingConfirmationQuery(), ct);
+        return Results.Ok(result);
     }
 
     private static async Task<IResult> GetAppointmentPreparation(

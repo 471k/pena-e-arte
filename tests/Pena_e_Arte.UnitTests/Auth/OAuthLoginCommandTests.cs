@@ -37,11 +37,11 @@ public class OAuthLoginCommandTests
         _identity.LoginWithVerifiedEmailAsync("user@example.com")
             .Returns(SignedIn());
 
-        AuthResponse response = await CreateSut().Handle(
+        SignInResponse response = await CreateSut().Handle(
             new OAuthLoginCommand(new OAuthLoginRequest("google", "google-token")), default);
 
-        response.AccessToken.Should().Be("access-token");
-        response.RefreshToken.Should().Be("refresh-token");
+        response.Tokens!.AccessToken.Should().Be("access-token");
+        response.Tokens!.RefreshToken.Should().Be("refresh-token");
     }
 
     [Fact]
@@ -52,10 +52,27 @@ public class OAuthLoginCommandTests
         _identity.LoginWithVerifiedEmailAsync("user@example.com")
             .Returns(SignedIn());
 
-        AuthResponse response = await CreateSut().Handle(
+        SignInResponse response = await CreateSut().Handle(
             new OAuthLoginCommand(new OAuthLoginRequest("apple", "apple-token")), default);
 
-        response.AccessToken.Should().Be("access-token");
+        response.Tokens!.AccessToken.Should().Be("access-token");
+    }
+
+    [Theory]
+    [InlineData("google")]
+    [InlineData("apple")]
+    public async Task Handle_AnAccountThatAsksForACode_GetsATicketAndNoTokens(string provider)
+    {
+        OAuthUserInfo info = new("owner@example.com", "sub-1", "Rui", EmailVerified: true);
+        _validator.ValidateGoogleTokenAsync("token", Arg.Any<CancellationToken>()).Returns(info);
+        _validator.ValidateAppleTokenAsync("token", Arg.Any<CancellationToken>()).Returns(info);
+        _identity.LoginWithVerifiedEmailAsync("owner@example.com")
+            .Returns(new VerifiedEmailSignIn(true, null, null, null, Guid.NewGuid(), false, false, "a-ticket"));
+
+        SignInResponse response = await CreateSut().Handle(new OAuthLoginCommand(new OAuthLoginRequest(provider, "token")), default);
+
+        response.Tokens.Should().BeNull();
+        response.SecondStep.Should().Be(new SecondStepResponse("a-ticket", 300));
     }
 
     [Fact]
@@ -179,10 +196,10 @@ public class OAuthLoginCommandTests
         _notifications.SendEmailAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new InvalidOperationException("mail is down"));
 
-        AuthResponse response = await CreateSut().Handle(
+        SignInResponse response = await CreateSut().Handle(
             new OAuthLoginCommand(new OAuthLoginRequest("google", "token")), default);
 
-        response.AccessToken.Should().Be("access-token");
+        response.Tokens!.AccessToken.Should().Be("access-token");
     }
 
     [Fact]

@@ -8,7 +8,7 @@ using Pena_e_Arte.Domain.Interfaces;
 
 namespace Pena_e_Arte.Application.Auth.Commands;
 
-public record OAuthLoginCommand(OAuthLoginRequest Request) : IRequest<AuthResponse>;
+public record OAuthLoginCommand(OAuthLoginRequest Request) : IRequest<SignInResponse>;
 
 public class OAuthLoginHandler(
     IOAuthTokenValidator validator,
@@ -17,9 +17,9 @@ public class OAuthLoginHandler(
     IEmailRenderer emailRenderer,
     INotificationService notifications,
     IAppSettings appSettings,
-    ILogger<OAuthLoginHandler> logger) : IRequestHandler<OAuthLoginCommand, AuthResponse>
+    ILogger<OAuthLoginHandler> logger) : IRequestHandler<OAuthLoginCommand, SignInResponse>
 {
-    public async Task<AuthResponse> Handle(OAuthLoginCommand command, CancellationToken ct)
+    public async Task<SignInResponse> Handle(OAuthLoginCommand command, CancellationToken ct)
     {
         OAuthUserInfo info = command.Request.Provider switch
         {
@@ -48,7 +48,7 @@ public class OAuthLoginHandler(
         if (signIn.PasswordRemoved)
             await SendPasswordRemovedAsync(signIn.UserId, info.Email, provider, ct);
 
-        return new AuthResponse(signIn.AccessToken!, signIn.RefreshToken!);
+        return SignInAnswer.Of(signIn.AccessToken, signIn.RefreshToken, signIn.SecondStepTicket);
     }
 
     /// <summary>Tells the person why their password no longer works and how to set a new one. A failed email doesn't

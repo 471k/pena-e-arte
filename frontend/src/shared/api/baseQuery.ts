@@ -3,7 +3,7 @@ import type { BaseQueryApi, BaseQueryFn, FetchArgs, FetchBaseQueryError } from "
 import type { RootState } from "@/app/store";
 import {
   setReadOnlyError, setSessionExpired, setStudioSuspended, setPlanLimitError,
-  setImpersonationScopeError, setImpersonationSessionExpired,
+  setImpersonationScopeError, setImpersonationSessionExpired, setSecondStepRequired,
 } from "@/features/ui/uiSlice";
 import { setCredentials, logout, endImpersonation, readStoredSession } from "@/features/auth/authSlice";
 import { decodeToken, isTokenExpired } from "@/shared/utils/jwt";
@@ -252,6 +252,10 @@ export const baseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryE
         api.dispatch(setImpersonationScopeError(
           data.message ?? "This action is not available while impersonating a studio.",
         ));
+      } else if (data?.code === "SECOND_STEP_REQUIRED") {
+        // It is set up in the admin's own session, never in a support view.
+        if ((api.getState() as RootState).auth.impersonation) api.dispatch(endImpersonation());
+        api.dispatch(setSecondStepRequired());
       }
     }
 

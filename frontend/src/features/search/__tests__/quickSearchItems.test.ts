@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { matchPages, pagesOf, rowsOf, seeAllRow } from "../quickSearchItems";
+import { matchPages, pagesOf, rowsOf, seeAllRow, STUDIO_ACTION_PAGES } from "../quickSearchItems";
 import { buildArtistSections } from "@/layouts/artistNavSections";
 import { flattenNavItems } from "@/shared/utils/navSections";
 import type { NavSection } from "@/shared/types/navItem";
@@ -60,6 +60,10 @@ describe("matchPages", () => {
 
   it("a group's name finds the pages inside it", () => {
     expect(matchPages(pages, "forms").map((p) => p.label)).toEqual(["Intake", "Consent"]);
+  });
+
+  it.each(["new", "book", "walk-in", "phone", "appointment"])("'%s' finds New appointment", (typed) => {
+    expect(matchPages([...pages, ...STUDIO_ACTION_PAGES], typed).map((p) => p.href)).toContain("/appointments/new");
   });
 
   it("shows five at most", () => {

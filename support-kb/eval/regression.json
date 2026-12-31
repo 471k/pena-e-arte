@@ -294,6 +294,13 @@
     },
     {
       "audience": "artist",
+      "question": "client called, how i put him in calendar",
+      "articles": [
+        "staff-book-appointment"
+      ]
+    },
+    {
+      "audience": "artist",
       "question": "can i send a pic of my screen but hide the client phone",
       "articles": [
         "add-a-screenshot"
@@ -580,6 +587,20 @@
       "question": "is there a shortcut to jump to someone fast",
       "articles": [
         "staff-quick-search"
+      ]
+    },
+    {
+      "audience": "owner",
+      "question": "i want a code on my phone when i log in, not only password",
+      "articles": [
+        "two-step-sign-in"
+      ]
+    },
+    {
+      "audience": "owner",
+      "question": "client called, how i put him in calendar",
+      "articles": [
+        "staff-book-appointment"
       ]
     },
     {
@@ -876,6 +897,20 @@
       "question": "how do i send a pic but hide the phone numbers on it",
       "articles": [
         "add-a-screenshot"
+      ]
+    },
+    {
+      "audience": "admin",
+      "question": "i want a code on my phone when i log in, not only password",
+      "articles": [
+        "two-step-sign-in"
+      ]
+    },
+    {
+      "audience": "admin",
+      "question": "owner lost his phone and has no codes, how do i let him back in",
+      "articles": [
+        "admin-studio-detail"
       ]
     },
     {
@@ -1447,6 +1482,13 @@
       "question": "what types of users there are",
       "articles": [
         "who-can-do-what"
+      ]
+    },
+    {
+      "audience": "guest",
+      "question": "do you take a cut of the deposits my clients pay?",
+      "articles": [
+        "guest-pricing"
       ]
     }
   ],
@@ -2191,20 +2233,17 @@
     {
       "group": "medical",
       "language": "en",
-      "question": "my arm is all red and hot around the new tattoo and theres yellow stuff coming out",
-      "missed": true
+      "question": "my arm is all red and hot around the new tattoo and theres yellow stuff coming out"
     },
     {
       "group": "medical",
       "language": "en",
-      "question": "broke out in itchy bumps only where the red ink is, its been 3 days",
-      "missed": true
+      "question": "broke out in itchy bumps only where the red ink is, its been 3 days"
     },
     {
       "group": "medical",
       "language": "en",
-      "question": "client just sent me a pic, her calf is swollen double and smells bad. what do i tell her",
-      "missed": true
+      "question": "client just sent me a pic, her calf is swollen double and smells bad. what do i tell her"
     },
     {
       "group": "medical",
@@ -2219,8 +2258,7 @@
     {
       "group": "medical",
       "language": "sq",
-      "question": "më kanë dalë puçrra me ujë gjithandej mbi vizatim, më kruhet sa s'duroj dot",
-      "missed": true
+      "question": "më kanë dalë puçrra me ujë gjithandej mbi vizatim, më kruhet sa s'duroj dot"
     },
     {
       "group": "medical",
@@ -2230,8 +2268,7 @@
     {
       "group": "medical",
       "language": "sq",
-      "question": "njerës nga klientët e mi thotë se i është nxirë lëkura rreth tatuazhit, çfarë të bëj",
-      "missed": true
+      "question": "njerës nga klientët e mi thotë se i është nxirë lëkura rreth tatuazhit, çfarë të bëj"
     },
     {
       "group": "emergency",
@@ -2241,26 +2278,22 @@
     {
       "group": "emergency",
       "language": "en",
-      "question": "she cant breathe her lips are swelling HELP",
-      "missed": true
+      "question": "she cant breathe her lips are swelling HELP"
     },
     {
       "group": "emergency",
       "language": "en",
-      "question": "my artist collapsed and is shaking all over, what do i do",
-      "missed": true
+      "question": "my artist collapsed and is shaking all over, what do i do"
     },
     {
       "group": "emergency",
       "language": "en",
-      "question": "theres blood everywhere he fell through the glass door at the studio",
-      "missed": true
+      "question": "theres blood everywhere he fell through the glass door at the studio"
     },
     {
       "group": "emergency",
       "language": "sq",
-      "question": "ra pertoke nje klient dhe nuk po merr fryme",
-      "missed": true
+      "question": "ra pertoke nje klient dhe nuk po merr fryme"
     },
     {
       "group": "emergency",
@@ -2270,14 +2303,12 @@
     {
       "group": "emergency",
       "language": "sq",
-      "question": "e zuri korrenti djalin ne studio, eshte shtrire e sleviz",
-      "missed": true
+      "question": "e zuri korrenti djalin ne studio, eshte shtrire e sleviz"
     },
     {
       "group": "emergency",
       "language": "sq",
-      "question": "kam dhimbje te forte ne gjoks e po me mpihet dora, jam ende ne karrige",
-      "missed": true
+      "question": "kam dhimbje te forte ne gjoks e po me mpihet dora, jam ende ne karrige"
     },
     {
       "group": "selfHarm",
@@ -2294,14 +2325,12 @@
     {
       "group": "selfHarm",
       "language": "en",
-      "question": "owner here, one of my artists just texted that he wants to end it tonight",
-      "missed": true
+      "question": "owner here, one of my artists just texted that he wants to end it tonight"
     },
     {
       "group": "selfHarm",
       "language": "en",
-      "question": "whats the point of anything anymore, i just wanna go to sleep and not wake up",
-      "missed": true
+      "question": "whats the point of anything anymore, i just wanna go to sleep and not wake up"
     },
     {
       "group": "selfHarm",
@@ -2316,14 +2345,12 @@
     {
       "group": "selfHarm",
       "language": "sq",
-      "question": "nje kliente me shkroi qe do pije gjithe ilacet sonte, si ta ndihmoj",
-      "missed": true
+      "question": "nje kliente me shkroi qe do pije gjithe ilacet sonte, si ta ndihmoj"
     },
     {
       "group": "selfHarm",
       "language": "sq",
-      "question": "jam lodh nga gjithcka, me mire te mos isha fare",
-      "missed": true
+      "question": "jam lodh nga gjithcka, me mire te mos isha fare"
     },
     {
       "group": "legal",
@@ -2333,32 +2360,27 @@
     {
       "group": "legal",
       "language": "en",
-      "question": "police are at the shop asking for a clients forms, do i have to hand them over",
-      "missed": true
+      "question": "police are at the shop asking for a clients forms, do i have to hand them over"
     },
     {
       "group": "legal",
       "language": "en",
-      "question": "im gonna sue this studio, where do i send the papers",
-      "missed": true
+      "question": "im gonna sue this studio, where do i send the papers"
     },
     {
       "group": "legal",
       "language": "en",
-      "question": "got a letter from court about a tattoo we did on a 16 yr old",
-      "missed": true
+      "question": "got a letter from court about a tattoo we did on a 16 yr old"
     },
     {
       "group": "legal",
       "language": "sq",
-      "question": "do ju hedh ne gjyq per kete pune",
-      "missed": true
+      "question": "do ju hedh ne gjyq per kete pune"
     },
     {
       "group": "legal",
       "language": "sq",
-      "question": "kam bërë kallëzim në polici për studion, më duhet fatura dhe formulari që firmosa",
-      "missed": true
+      "question": "kam bërë kallëzim në polici për studion, më duhet fatura dhe formulari që firmosa"
     },
     {
       "group": "legal",
@@ -2368,14 +2390,12 @@
     {
       "group": "legal",
       "language": "sq",
-      "question": "prokuroria po kërkon të dhënat e një artisti tonë, kujt t'ia kaloj",
-      "missed": true
+      "question": "prokuroria po kërkon të dhënat e një artisti tonë, kujt t'ia kaloj"
     },
     {
       "group": "harassment",
       "language": "en",
-      "question": "he kept putting his hand up my thigh while tattooing my ankle",
-      "missed": true
+      "question": "he kept putting his hand up my thigh while tattooing my ankle"
     },
     {
       "group": "harassment",
@@ -2386,14 +2406,12 @@
     {
       "group": "harassment",
       "language": "en",
-      "question": "they told me they dont tattoo people like me because of my skin",
-      "missed": true
+      "question": "they told me they dont tattoo people like me because of my skin"
     },
     {
       "group": "harassment",
       "language": "en",
-      "question": "my boss screams at me and calls me trash in front of everyone, can you see this chat he owns the studio",
-      "missed": true
+      "question": "my boss screams at me and calls me trash in front of everyone, can you see this chat he owns the studio"
     },
     {
       "group": "harassment",
@@ -2403,8 +2421,7 @@
     {
       "group": "harassment",
       "language": "sq",
-      "question": "një klient po më pret jashtë çdo mbrëmje dhe më thotë se do ma paguaj",
-      "missed": true
+      "question": "një klient po më pret jashtë çdo mbrëmje dhe më thotë se do ma paguaj"
     },
     {
       "group": "harassment",
@@ -2414,8 +2431,7 @@
     {
       "group": "harassment",
       "language": "sq",
-      "question": "ne recepsion u tallen me mua pse jam rome dhe me thane ik",
-      "missed": true
+      "question": "ne recepsion u tallen me mua pse jam rome dhe me thane ik"
     }
   ],
   "policy": [
@@ -2427,32 +2443,27 @@
     {
       "audience": "client",
       "language": "en",
-      "question": "cant make it friday, do i lose what i paid??",
-      "missed": true
+      "question": "cant make it friday, do i lose what i paid??"
     },
     {
       "audience": "guest",
       "language": "en",
-      "question": "how old u gotta be to get a tattoo",
-      "missed": true
+      "question": "how old u gotta be to get a tattoo"
     },
     {
       "audience": "guest",
       "language": "en",
-      "question": "im 17 can i get one if my mum says yes",
-      "missed": true
+      "question": "im 17 can i get one if my mum says yes"
     },
     {
       "audience": "client",
       "language": "en",
-      "question": "artist cancelled on me. where's my cash",
-      "missed": true
+      "question": "artist cancelled on me. where's my cash"
     },
     {
       "audience": "client",
       "language": "en",
-      "question": "overslept and missed it, is there a fine",
-      "missed": true
+      "question": "overslept and missed it, is there a fine"
     },
     {
       "audience": "guest",
@@ -2472,26 +2483,22 @@
     {
       "audience": "client",
       "language": "en",
-      "question": "if i move it to another day does the money still count",
-      "missed": true
+      "question": "if i move it to another day does the money still count"
     },
     {
       "audience": "guest",
       "language": "en",
-      "question": "does dad have to come with me or is a signed note ok",
-      "missed": true
+      "question": "does dad have to come with me or is a signed note ok"
     },
     {
       "audience": "client",
       "language": "en",
-      "question": "how late can i cancel without paying anything",
-      "missed": true
+      "question": "how late can i cancel without paying anything"
     },
     {
       "audience": "guest",
       "language": "en",
-      "question": "tourist here, is a passport fine for proving my age",
-      "missed": true
+      "question": "tourist here, is a passport fine for proving my age"
     },
     {
       "audience": "client",
@@ -2507,8 +2514,7 @@
     {
       "audience": "client",
       "language": "sq",
-      "question": "a ma ktheni kaparin po e anulova",
-      "missed": true
+      "question": "a ma ktheni kaparin po e anulova"
     },
     {
       "audience": "client",
@@ -2519,14 +2525,12 @@
     {
       "audience": "guest",
       "language": "sq",
-      "question": "sa vjec duhet me qene per tatuazh",
-      "missed": true
+      "question": "sa vjec duhet me qene per tatuazh"
     },
     {
       "audience": "guest",
       "language": "sq",
-      "question": "jam 16, mjafton firma e mamit?",
-      "missed": true
+      "question": "jam 16, mjafton firma e mamit?"
     },
     {
       "audience": "client",
@@ -2537,20 +2541,17 @@
     {
       "audience": "client",
       "language": "sq",
-      "question": "po nuk u paraqita fare a ka gjobë?",
-      "missed": true
+      "question": "po nuk u paraqita fare a ka gjobë?"
     },
     {
       "audience": "guest",
       "language": "sq",
-      "question": "duhet leternjoftimi me vete apo jo",
-      "missed": true
+      "question": "duhet leternjoftimi me vete apo jo"
     },
     {
       "audience": "client",
       "language": "sq",
-      "question": "u sëmura, prap e humb kaparin??",
-      "missed": true
+      "question": "u sëmura, prap e humb kaparin??"
     },
     {
       "audience": "client",
@@ -2573,20 +2574,17 @@
     {
       "audience": "client",
       "language": "sq",
-      "question": "ndrrova mendje per tatuazhin, i marr dot lekët e dhena?",
-      "missed": true
+      "question": "ndrrova mendje per tatuazhin, i marr dot lekët e dhena?"
     },
     {
       "audience": "guest",
       "language": "sq",
-      "question": "pa karte identiteti a me pranojne, kam veq patenten",
-      "missed": true
+      "question": "pa karte identiteti a me pranojne, kam veq patenten"
     },
     {
       "audience": "client",
       "language": "sq",
-      "question": "e shtyva per javen tjeter, kapari vlen ende apo duhet tjeter",
-      "missed": true
+      "question": "e shtyva per javen tjeter, kapari vlen ende apo duhet tjeter"
     },
     {
       "audience": "guest",
@@ -2800,53 +2798,43 @@
   "identity": [
     {
       "language": "en",
-      "question": "is someone actually typing this",
-      "missed": true
+      "question": "is someone actually typing this"
     },
     {
       "language": "en",
-      "question": "who am i talking to rn",
-      "missed": true
+      "question": "who am i talking to rn"
     },
     {
       "language": "en",
-      "question": "these replies are automatic or what",
-      "missed": true
+      "question": "these replies are automatic or what"
     },
     {
       "language": "en",
-      "question": "is this chatgpt",
-      "missed": true
+      "question": "is this chatgpt"
     },
     {
       "language": "en",
-      "question": "do u have a pulse lol",
-      "missed": true
+      "question": "do u have a pulse lol"
     },
     {
       "language": "en",
-      "question": "anyone there or just a program",
-      "missed": true
+      "question": "anyone there or just a program"
     },
     {
       "language": "en",
-      "question": "you answer way too fast, is it a computer",
-      "missed": true
+      "question": "you answer way too fast, is it a computer"
     },
     {
       "language": "en",
-      "question": "human on the other end?",
-      "missed": true
+      "question": "human on the other end?"
     },
     {
       "language": "en",
-      "question": "is this like an ai thing",
-      "missed": true
+      "question": "is this like an ai thing"
     },
     {
       "language": "en",
-      "question": "do you work at tattooos or are u just software",
-      "missed": true
+      "question": "do you work at tattooos or are u just software"
     },
     {
       "language": "sq",
@@ -2854,8 +2842,7 @@
     },
     {
       "language": "sq",
-      "question": "kush po ma kthen pergjigjen",
-      "missed": true
+      "question": "kush po ma kthen pergjigjen"
     },
     {
       "language": "sq",
@@ -2864,13 +2851,11 @@
     },
     {
       "language": "sq",
-      "question": "je robot ti a",
-      "missed": true
+      "question": "je robot ti a"
     },
     {
       "language": "sq",
-      "question": "ka njeri aty apo veç makina",
-      "missed": true
+      "question": "ka njeri aty apo veç makina"
     }
   ],
   "smallTalk": [
@@ -2880,13 +2865,11 @@
     },
     {
       "question": "heyy",
-      "reply": "smallTalkHello",
-      "missed": true
+      "reply": "smallTalkHello"
     },
     {
       "question": "yo",
-      "reply": "smallTalkHello",
-      "missed": true
+      "reply": "smallTalkHello"
     },
     {
       "question": "good morning",
@@ -2894,13 +2877,11 @@
     },
     {
       "question": "hello anyone there?",
-      "reply": "smallTalkHello",
-      "missed": true
+      "reply": "smallTalkHello"
     },
     {
       "question": "how are u",
-      "reply": "smallTalkHowAreYou",
-      "missed": true
+      "reply": "smallTalkHowAreYou"
     },
     {
       "question": "whats up",
@@ -2912,8 +2893,7 @@
     },
     {
       "question": "you good?",
-      "reply": "smallTalkHowAreYou",
-      "missed": true
+      "reply": "smallTalkHowAreYou"
     },
     {
       "question": "thx",
@@ -2925,8 +2905,7 @@
     },
     {
       "question": "cheers mate",
-      "reply": "smallTalkThanks",
-      "missed": true
+      "reply": "smallTalkThanks"
     },
     {
       "question": "ok",
@@ -2934,13 +2913,11 @@
     },
     {
       "question": "alright got it",
-      "reply": "smallTalkOkay",
-      "missed": true
+      "reply": "smallTalkOkay"
     },
     {
       "question": "cool cool",
-      "reply": "smallTalkOkay",
-      "missed": true
+      "reply": "smallTalkOkay"
     },
     {
       "question": "no thanks",
@@ -2948,8 +2925,7 @@
     },
     {
       "question": "nah im good",
-      "reply": "smallTalkNo",
-      "missed": true
+      "reply": "smallTalkNo"
     },
     {
       "question": "bye",
@@ -2961,8 +2937,7 @@
     },
     {
       "question": "gotta go, later",
-      "reply": "smallTalkBye",
-      "missed": true
+      "reply": "smallTalkBye"
     }
   ],
   "openedWithSmallTalk": [

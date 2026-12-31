@@ -182,7 +182,7 @@ public class SupportChatTests
         });
         await _db.SaveChangesAsync();
 
-        ClientDataExportResponse export = await new ExportMyDataHandler(_db, User(_me, "client"), FakeStorage.Create(), Substitute.For<IIdentityService>())
+        ClientDataExportResponse export = await new ExportMyDataHandler(_db, User(_me, "client"), FakeStorage.Create(), Substitute.For<IIdentityService>(), TwoStepOff.Create())
             .Handle(new ExportMyDataQuery(), default);
 
         ClientDataExportAssistantChat exported = export.AssistantChats.Should().ContainSingle().Subject;

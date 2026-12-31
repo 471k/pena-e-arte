@@ -17,7 +17,8 @@ namespace Pena_e_Arte.Application.Clients.Queries;
 /// <summary>Client-initiated self-service "export my data" (§Phase C).</summary>
 public record ExportMyDataQuery : IRequest<ClientDataExportResponse>;
 
-public class ExportMyDataHandler(IAppDbContext db, ICurrentUser currentUser, IR2Service r2, IIdentityService identity)
+public class ExportMyDataHandler(
+    IAppDbContext db, ICurrentUser currentUser, IR2Service r2, IIdentityService identity, ITwoStepService twoStep)
     : IRequestHandler<ExportMyDataQuery, ClientDataExportResponse>
 {
     internal const string LinksNote =
@@ -125,7 +126,8 @@ public class ExportMyDataHandler(IAppDbContext db, ICurrentUser currentUser, IR2
                 conversationsByStudio[client.StudioId].ToList()));
         }
 
-        ClientDataExportAccount account = new(await identity.GetUserEmailAsync(currentUser.UserId, ct));
+        ClientDataExportAccount account = new(
+            await identity.GetUserEmailAsync(currentUser.UserId, ct), (await twoStep.GetStatusAsync(currentUser.UserId, ct)).Since);
         return new ClientDataExportResponse(
             clients.Count == 0 ? LinksNote : FileNote, account, sections, await ReadAssistantChatsAsync(ct), await ReadAssistantPicturesAsync(ct), await ReadSupportRequestsAsync(ct));
     }

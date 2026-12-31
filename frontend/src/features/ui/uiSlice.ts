@@ -8,6 +8,8 @@ interface UiState {
   planLimitError:  string | null;
   impersonationScopeError:     string | null;
   impersonationSessionExpired: boolean;
+  /** Absent until the API asks for it. */
+  secondStepRequired?: boolean;
 }
 
 const uiSlice = createSlice({
@@ -60,6 +62,14 @@ const uiSlice = createSlice({
     clearImpersonationSessionExpired: (state) => {
       state.impersonationSessionExpired = false;
     },
+    // AUTH-SECOND-STEP: the API refused an admin whose session hasn't passed the second step. AppRoot leads to the page
+    // where it is set up.
+    setSecondStepRequired: (state) => {
+      state.secondStepRequired = true;
+    },
+    clearSecondStepRequired: (state) => {
+      state.secondStepRequired = false;
+    },
   },
   extraReducers: (builder) => {
     builder.addCase(logout, (state) => {
@@ -69,6 +79,7 @@ const uiSlice = createSlice({
       state.planLimitError  = null;
       state.impersonationScopeError     = null;
       state.impersonationSessionExpired = false;
+      state.secondStepRequired = false;
     });
     builder.addCase(endImpersonation, (state) => {
       state.impersonationScopeError     = null;
@@ -84,6 +95,7 @@ export const {
   setPlanLimitError, clearPlanLimitError,
   setImpersonationScopeError, clearImpersonationScopeError,
   setImpersonationSessionExpired, clearImpersonationSessionExpired,
+  setSecondStepRequired, clearSecondStepRequired,
 } = uiSlice.actions;
 
 export default uiSlice.reducer;

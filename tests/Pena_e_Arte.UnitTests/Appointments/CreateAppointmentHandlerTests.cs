@@ -31,7 +31,7 @@ public class CreateAppointmentHandlerTests
     public CreateAppointmentHandlerTests()
     {
         _tenant.StudioId.Returns(_studioId);
-        _user.Role.Returns("artist");
+        _user.Role.Returns("owner");
         _locker.TryAcquireLockAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
                .Returns(true);
 
@@ -118,7 +118,7 @@ public class CreateAppointmentHandlerTests
         result.DurationMinutes.Should().Be(req.DurationMinutes);
         result.DepositAmount.Should().Be(0m);
         result.StudioId.Should().Be(_studioId);
-        result.Status.Should().Be(AppointmentStatus.Pending.ToString());
+        result.Status.Should().Be(AppointmentStatus.Confirmed.ToString(), "staff bookings are confirmed at once");
     }
 
     // ── C09: a booking from a waitlist claim closes that offer ──
@@ -389,12 +389,16 @@ public class CreateAppointmentHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ArtistRole_AllowsProvidedClientId()
+    public async Task Handle_ArtistRole_AllowsProvidedClientId_OfTheStudio()
     {
-        Guid targetClientId = Guid.NewGuid();
+        Guid artistUserId = Guid.NewGuid();
         _user.Role.Returns("artist");
+        _user.UserId.Returns(artistUserId);
 
-        CreateAppointmentRequest req = ValidRequest() with { ClientId = targetClientId };
+        CreateAppointmentRequest req = ValidRequest();
+        _db.Artists.Single(a => a.Id == req.ArtistId).UserId = artistUserId;
+        await _db.SaveChangesAsync();
+        Guid targetClientId = req.ClientId;
         AppointmentResponse result = await CreateSut().Handle(new CreateAppointmentCommand(req), default);
 
         result.ClientId.Should().Be(targetClientId);
@@ -403,7 +407,7 @@ public class CreateAppointmentHandlerTests
     [Fact]
     public async Task Handle_ArtistNotFound_ThrowsNotFoundException()
     {
-        CreateAppointmentRequest req = new(Guid.NewGuid(), Guid.NewGuid(), DateTime.UtcNow.Date.AddDays(3).AddHours(9), 90, null);
+        CreateAppointmentRequest req = new(Guid.NewGuid(), SeedClient(), DateTime.UtcNow.Date.AddDays(3).AddHours(9), 90, null);
 
         Func<Task> act = () => CreateSut().Handle(new CreateAppointmentCommand(req), default);
 
@@ -613,7 +617,7 @@ public class CreateAppointmentHandlerTests
     public async Task Handle_StudioChoiceBooking_ArtistAvailable_PersistsNullArtistId()
     {
         SeedArtist();
-        CreateAppointmentRequest req = new(null, Guid.NewGuid(), DateTime.UtcNow.Date.AddDays(3).AddHours(9), 90, null);
+        CreateAppointmentRequest req = new(null, SeedClient(), DateTime.UtcNow.Date.AddDays(3).AddHours(9), 90, null);
 
         AppointmentResponse result = await CreateSut().Handle(new CreateAppointmentCommand(req), default);
 
@@ -628,7 +632,7 @@ public class CreateAppointmentHandlerTests
         _db.DepositRules.Add(new DepositRule { StudioId = _studioId, Name = "20%", AmountPercent = 20m, IsActive = true });
         await _db.SaveChangesAsync();
 
-        CreateAppointmentRequest req = new(null, Guid.NewGuid(), DateTime.UtcNow.Date.AddDays(3).AddHours(9), 90, null);
+        CreateAppointmentRequest req = new(null, SeedClient(), DateTime.UtcNow.Date.AddDays(3).AddHours(9), 90, null);
         AppointmentResponse result = await CreateSut().Handle(new CreateAppointmentCommand(req), default);
 
         // No specific artist rate to compute from at booking time — deferred to assignment.
@@ -639,7 +643,7 @@ public class CreateAppointmentHandlerTests
     public async Task Handle_StudioChoiceBooking_NoActiveArtist_ThrowsBusinessRuleViolationException()
     {
         // No artist seeded at all — nothing can ever be available.
-        CreateAppointmentRequest req = new(null, Guid.NewGuid(), DateTime.UtcNow.Date.AddDays(3).AddHours(9), 90, null);
+        CreateAppointmentRequest req = new(null, SeedClient(), DateTime.UtcNow.Date.AddDays(3).AddHours(9), 90, null);
 
         Func<Task> act = () => CreateSut().Handle(new CreateAppointmentCommand(req), default);
 
@@ -650,7 +654,7 @@ public class CreateAppointmentHandlerTests
     public async Task Handle_StudioChoiceBooking_DoesNotAcquireSlotLock()
     {
         SeedArtist();
-        CreateAppointmentRequest req = new(null, Guid.NewGuid(), DateTime.UtcNow.Date.AddDays(3).AddHours(9), 90, null);
+        CreateAppointmentRequest req = new(null, SeedClient(), DateTime.UtcNow.Date.AddDays(3).AddHours(9), 90, null);
 
         await CreateSut().Handle(new CreateAppointmentCommand(req), default);
 
@@ -700,8 +704,16 @@ public class CreateAppointmentHandlerTests
         return artist.Id;
     }
 
+    private Guid SeedClient()
+    {
+        Client client = new() { StudioId = _studioId, FirstName = "Seed", LastName = "Client", Email = $"{Guid.NewGuid()}@client.test" };
+        _db.Clients.Add(client);
+        _db.SaveChanges();
+        return client.Id;
+    }
+
     private CreateAppointmentRequest ValidRequest(decimal? artistHourlyRate = null) =>
-        new(SeedArtist(artistHourlyRate), Guid.NewGuid(), DateTime.UtcNow.Date.AddDays(3).AddHours(9), 90, null);
+        new(SeedArtist(artistHourlyRate), SeedClient(), DateTime.UtcNow.Date.AddDays(3).AddHours(9), 90, null);
 
     // ── Client-to-Client Referral (P1 #4) ──────────────────────────────────────────
 
@@ -743,7 +755,7 @@ public class CreateAppointmentHandlerTests
     public async Task Handle_SelfReferral_ThrowsBusinessRuleViolationException()
     {
         await SeedFixedDeposit(100m);
-        Guid clientId = Guid.NewGuid();
+        Guid clientId = SeedClient();
         ClientReferralCode code = SeedReferralCode(clientId, rewardPercent: 10m);
 
         CreateAppointmentRequest req = ValidRequest() with { ClientId = clientId, ReferralCode = code.Code };
@@ -768,7 +780,7 @@ public class CreateAppointmentHandlerTests
     {
         await SeedFixedDeposit(100m);
         Guid referrerId = Guid.NewGuid();
-        Guid refereeId = Guid.NewGuid();
+        Guid refereeId = SeedClient();
         ClientReferralCode code = SeedReferralCode(referrerId, rewardPercent: 10m);
         _db.ClientReferralRedemptions.Add(new ClientReferralRedemption
         {
@@ -790,7 +802,7 @@ public class CreateAppointmentHandlerTests
     {
         await SeedFixedDeposit(100m);
         Guid referrerId = Guid.NewGuid();
-        Guid refereeId = Guid.NewGuid();
+        Guid refereeId = SeedClient();
         ClientReferralCode code = SeedReferralCode(referrerId, rewardPercent: 15m);
 
         CreateAppointmentRequest req = ValidRequest() with { ClientId = refereeId, ReferralCode = code.Code };
@@ -807,7 +819,7 @@ public class CreateAppointmentHandlerTests
     public async Task Handle_ReferralReward_AppliesDiscountAndMarksRedeemed()
     {
         await SeedFixedDeposit(100m);
-        Guid clientId = Guid.NewGuid();
+        Guid clientId = SeedClient();
         ClientReferralReward reward = new()
         {
             StudioId = _studioId,
@@ -841,7 +853,7 @@ public class CreateAppointmentHandlerTests
         _db.ClientReferralRewards.Add(reward);
         await _db.SaveChangesAsync();
 
-        CreateAppointmentRequest req = ValidRequest() with { ClientId = Guid.NewGuid(), ReferralRewardId = reward.Id };
+        CreateAppointmentRequest req = ValidRequest() with { ClientId = SeedClient(), ReferralRewardId = reward.Id };
         Func<Task> act = () => CreateSut().Handle(new CreateAppointmentCommand(req), default);
 
         await act.Should().ThrowAsync<BusinessRuleViolationException>();
@@ -851,7 +863,7 @@ public class CreateAppointmentHandlerTests
     public async Task Handle_AlreadyRedeemedReferralReward_ThrowsBusinessRuleViolationException()
     {
         await SeedFixedDeposit(100m);
-        Guid clientId = Guid.NewGuid();
+        Guid clientId = SeedClient();
         ClientReferralReward reward = new()
         {
             StudioId = _studioId,
@@ -874,7 +886,7 @@ public class CreateAppointmentHandlerTests
     {
         await SeedFixedDeposit(100m);
         Guid referrerId = Guid.NewGuid();
-        Guid refereeId = Guid.NewGuid();
+        Guid refereeId = SeedClient();
         ClientReferralCode code = SeedReferralCode(referrerId, rewardPercent: 60m);
         ClientReferralReward reward = new()
         {
@@ -966,7 +978,7 @@ public class CreateAppointmentHandlerTests
         {
             StudioId = _studioId,
             PackageId = package.Id,
-            ClientId = Guid.NewGuid(),
+            ClientId = SeedClient(),
             SessionsRemaining = 1,
             ProviderReferenceId = "pi_test",
             Provider = "pok",

@@ -19,8 +19,25 @@ public class ExportMyDataHandlerTests
     private readonly IR2Service _r2 = FakeStorage.Create();
 
     private readonly IIdentityService _identity = Substitute.For<IIdentityService>();
+    private readonly ITwoStepService _twoStep = TwoStepOff.Create();
 
-    private ExportMyDataHandler CreateSut() => new(_db, _currentUser, _r2, _identity);
+    private ExportMyDataHandler CreateSut() => new(_db, _currentUser, _r2, _identity, _twoStep);
+
+    // AUTH-SECOND-STEP: when it was switched on, and nothing that could make or replace a code.
+    [Fact]
+    public async Task Handle_WithTwoStepSignIn_SaysSinceWhen()
+    {
+        DateTime since = new(2026, 12, 26, 9, 30, 0, DateTimeKind.Utc);
+        Guid me = Guid.NewGuid();
+        _currentUser.UserId.Returns(me);
+        _currentUser.Role.Returns("client");
+        _twoStep.GetStatusAsync(me, Arg.Any<CancellationToken>()).Returns(new TwoStepStatus(true, since, 10));
+
+        ClientDataExportResponse result = await CreateSut().Handle(new ExportMyDataQuery(), default);
+
+        result.Account.TwoStepSignInOnSince.Should().Be(since);
+        _twoStep.ReceivedCalls().Should().ContainSingle();
+    }
 
     // EXPORT-WITHOUT-STUDIO: the account, the chats and the requests belong to the person, not to a studio.
     [Fact]
@@ -39,7 +56,7 @@ public class ExportMyDataHandlerTests
 
         ClientDataExportResponse result = await CreateSut().Handle(new ExportMyDataQuery(), default);
 
-        result.Account.Should().Be(new ClientDataExportAccount("me@example.com"));
+        result.Account.Should().Be(new ClientDataExportAccount("me@example.com", null));
         result.Studios.Should().BeEmpty();
         result.SupportRequests.Should().ContainSingle().Which.Text.Should().Be("My question");
         result.Note.Should().Be("The links to your files in this export open for 15 minutes after the download. "

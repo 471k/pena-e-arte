@@ -59,6 +59,8 @@ export interface StudioResponse {
    * reachable by direct link only (false). Optional because older cached responses do not carry it.
    */
   listedOnDiscover?:    boolean;
+  /** Whether Discover shows the studio now. Only the admin's detail read answers it; null or missing elsewhere. */
+  isOnDiscover?:        boolean | null;
 }
 
 /** PATCH /studios/{id}/suspend (W1 S4a): true when POK couldn't be told to cancel the studio's card plan yet; the

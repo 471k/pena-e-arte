@@ -71,7 +71,8 @@ test("owner home: four numbers, setup and empty states, nothing sideways at 1440
   await openOwnerHome(page, 1440, 900);
   await expect(page.getByTestId("tile-revenue")).toContainText("3 payments");
   await expect(page.getByTestId("tile-requests")).toContainText("New requests show here");
-  await expect(page.getByRole("button", { name: "Book an appointment", exact: true })).toBeVisible();
+  // The header's; the empty day has the second one.
+  await expect(page.getByRole("button", { name: "Book an appointment", exact: true }).first()).toBeVisible();
   await expect(page.getByTestId("setup-hours-note")).toContainText("Mon–Fri 09:00–18:00");
   await expect(page.getByTestId("setup-checklist").getByRole("heading", { level: 3 }).first()).toHaveText("Set your artist's working hours");
 

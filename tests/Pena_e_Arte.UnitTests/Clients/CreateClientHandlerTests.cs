@@ -53,6 +53,31 @@ public class CreateClientHandlerTests
         result.Id.Should().NotBeEmpty();
     }
 
+    /// <summary>Neither is in the lists, so the refusal has to say why nobody finds them.</summary>
+    [Theory]
+    [InlineData(true, false, "A client with email 'ana@example.com' is archived. On Clients, turn on \"Show archived\" and restore them.")]
+    [InlineData(true, true, "The data of the client with email 'ana@example.com' is being deleted. You can add them again afterwards.")]
+    [InlineData(false, false, "A client with email 'ana@example.com' already exists in this studio.")]
+    public async Task Handle_AnEmailThatIsThere_SaysWhereThatClientIs(bool archived, bool beingErased, string expected)
+    {
+        Artist artist = AddArtist();
+        _db.Clients.Add(new Client
+        {
+            StudioId = _studioId,
+            FirstName = "Ana",
+            LastName = "Costa",
+            Email = "ana@example.com",
+            ArchivedAt = archived ? DateTime.UtcNow : null,
+            ErasureRequestedAt = beingErased ? DateTime.UtcNow : null,
+        });
+        await _db.SaveChangesAsync();
+
+        Func<Task> act = () => CreateSut().Handle(
+            new CreateClientCommand(new CreateClientRequest("Ana", "Costa", "ana@example.com", null, artist.Id)), default);
+
+        (await act.Should().ThrowAsync<BusinessRuleViolationException>()).Which.Message.Should().Be(expected);
+    }
+
     [Fact]
     public async Task Handle_NewEmail_PersistsClientToDb()
     {

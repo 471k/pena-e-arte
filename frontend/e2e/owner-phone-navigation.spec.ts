@@ -177,7 +177,8 @@ for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/dashboard");
 
-    const button = page.getByRole("button", { name: "Book an appointment", exact: true });
+    // The header's; the empty day has the second one.
+    const button = page.getByRole("button", { name: "Book an appointment", exact: true }).first();
     await expect(button).toBeVisible();
     const title = page.getByRole("heading", { level: 1 });
     await expect(title).toHaveAttribute("data-testid", "dashboard-date");

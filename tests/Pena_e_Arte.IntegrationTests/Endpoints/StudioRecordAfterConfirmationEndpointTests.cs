@@ -31,6 +31,7 @@ using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Infrastructure.Services;
 using Pena_e_Arte.IntegrationTests.Infrastructure;
+using Pena_e_Arte.Tests.Shared;
 using StackExchange.Redis;
 
 namespace Pena_e_Arte.IntegrationTests.Endpoints;
@@ -100,6 +101,8 @@ public class StudioRecordAfterConfirmationEndpointTests(DatabaseFixture fixture)
         "/api/v1/artists/",
         "/api/v1/artists/{id:guid}",
         "/api/v1/artists/{id:guid}/schedule",
+        // Whether this account has two-step sign-in, and since when (AUTH-SECOND-STEP): about the login, not a studio's record.
+        "/api/v1/auth/two-step",
         "/api/v1/consent-forms/active-template",
         "/api/v1/conversations/settings",
         "/api/v1/deposit-rules/",
@@ -368,6 +371,7 @@ public class StudioRecordAfterConfirmationEndpointTests(DatabaseFixture fixture)
                     services.AddSingleton<ISessionRevocationStore, InMemorySessionRevocationStore>();
                     services.AddSingleton(subscriptions);
                     services.AddSingleton(Substitute.For<IConnectionMultiplexer>());
+                    services.AddSingleton(TwoStepOff.Create());
 
                     services.AddDbContext<AppDbContext>(options => options.UseTestMySql(fixture.ConnectionString));
                     services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());

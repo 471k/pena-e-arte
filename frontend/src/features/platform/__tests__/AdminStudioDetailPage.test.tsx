@@ -189,6 +189,32 @@ function renderPage(studioId = "s1", listSearch?: string) {
 // ── Tests ──────────────────────────────────────────────────────────────────────
 
 describe("AdminStudioDetailPage", () => {
+  // AUTH-SECOND-STEP: the form itself is in OwnerTwoStep.test.tsx.
+  it("switches the owner's two-step sign-in off, leaves a receipt and shows the new state", async () => {
+    let on = true;
+    server.use(
+      http.get("http://localhost/api/v1/platform/studios/s1/summary", () => HttpResponse.json({
+        ownerEmail: "owner@ink-soul.test", ownerDisplayName: "Maria Silva", artistCount: 1, clientCount: 1, appointmentCount: 1, recentRefunds: [],
+        ownerTwoStep: { on, since: on ? "2026-12-20T12:00:00Z" : null, canTurnOff: on },
+      })),
+      http.post("http://localhost/api/v1/platform/studios/s1/owner-two-step/turn-off", () => {
+        on = false;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Switch off for the owner" }));
+    await user.type(screen.getByRole("textbox", { name: "Reason" }), "Lost phone");
+    await user.click(screen.getByRole("button", { name: "Switch off" }));
+
+    const receipt = (await screen.findByText("Two-step sign-in is off for the owner of Ink Soul.")).closest("[role=status]") as HTMLElement;
+    expect(within(receipt).getByRole("link", { name: "View in the audit log" }))
+      .toHaveAttribute("href", "/platform/audit-log?studioId=s1&action=TwoStep.DisabledByAdmin");
+    await waitFor(() => expect(screen.getByText("Two-step sign-in:").parentElement).toHaveTextContent("Two-step sign-in: off"));
+    expect(screen.queryByRole("button", { name: "Switch off for the owner" })).not.toBeInTheDocument();
+  });
+
   it("renders the studio name", async () => {
     renderPage();
     // Studio name appears in both the header breadcrumb and the card title
@@ -218,6 +244,19 @@ describe("AdminStudioDetailPage", () => {
     renderPage();
     const offLabel = await screen.findByText("Discover listing");
     expect(offLabel.parentElement).toHaveTextContent("Off (direct link only)");
+  });
+
+  it.each([
+    ["shown", { isOnDiscover: true }, "Listed"],
+    ["without an artist", { isOnDiscover: false }, "On, but not shown: no artist with a page yet"],
+    ["suspended", { isOnDiscover: false, isActive: false }, "On, but not shown: the page is closed"],
+    ["not published", { isOnDiscover: false, isPublished: false }, "On, but not shown: the page is closed"],
+    ["switched off by the owner", { isOnDiscover: false, listedOnDiscover: false }, "Off (direct link only)"],
+  ])("says why a studio isn't on Discover: %s", async (_case, change, text) => {
+    server.use(http.get("http://localhost/api/v1/studios/s1", () => HttpResponse.json({ ...STUDIO, ...change })));
+    renderPage();
+    const label = await screen.findByText("Discover listing");
+    expect(label.nextElementSibling?.textContent).toBe(text);
   });
 
   it("opened from a shared link, Back goes to the studio list focused on this studio", async () => {

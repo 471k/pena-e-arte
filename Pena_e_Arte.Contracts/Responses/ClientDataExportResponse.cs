@@ -22,7 +22,8 @@ public record ClientDataExportResponse(
     List<ClientDataExportSupportRequest> SupportRequests);
 
 /// <param name="Email">The address the person signs in with.</param>
-public record ClientDataExportAccount(string? Email);
+/// <param name="TwoStepSignInOnSince">Null while it is off. The key and the recovery codes are never exported.</param>
+public record ClientDataExportAccount(string? Email, DateTime? TwoStepSignInOnSince);
 
 /// <param name="SentTo">"TattooOS team", or the studio's name.</param>
 /// <param name="RemovedPictures">"2 pictures are no longer kept." when they are deleted by now; otherwise null.</param>

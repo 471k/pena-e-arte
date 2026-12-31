@@ -63,6 +63,15 @@ public class GetMyAppointmentHandlerTests
     }
 
     [Fact]
+    public async Task OwnAppointment_ThatHasBegun_SaysSo()
+    {
+        Guid clientId = await SeedClient(_userId);
+        Guid id = await SeedAppointment(clientId, DateTime.UtcNow.AddMinutes(-1));
+
+        (await Get(id)).Appointment.SelfService!.HasStarted.Should().BeTrue();
+    }
+
+    [Fact]
     public async Task AnotherClientsAppointment_IsNotFound_NotForbidden()
     {
         await SeedClient(_userId);

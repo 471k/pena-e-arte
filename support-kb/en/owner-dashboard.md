@@ -6,7 +6,7 @@ topic: "Your studio and team"
 audiences: ["owner"]
 route: "/dashboard"
 keywords: ["home screen", "overview", "stats", "needs you", "to do", "unassigned", "waiting for confirmation", "unpaid deposit", "cash to confirm", "not ready", "preparation", "timeline", "by artist", "no show", "cancelled", "this week", "today", "needle", "requested", "no artist yet", "revenue today", "deposits due", "requests waiting", "booked this week", "numbers", "empty", "main screen", "daily summary", "what's happening today", "pending tasks", "money made today", "who is in now", "first screen after login"]
-related: ["owner-studio-setup", "owner-cash-confirm", "owner-monthly-summary", "staff-quick-search"]
+related: ["owner-studio-setup", "owner-cash-confirm", "owner-monthly-summary", "staff-book-appointment", "staff-quick-search"]
 status: published
 ---
 
@@ -37,6 +37,6 @@ This is your studio's home screen. It starts with today's date, a line on the da
 - "Cash to confirm" comes last, but it's not hidden. Each promise for a session that has already happened says how long ago the session was. Promises still unconfirmed a week or more after the session are highlighted, with a count under the group's title.
 - "Deposits due" isn't everything you're owed: it leaves out cash the client promised to pay (that's "Cash to confirm") and deposits for sessions more than 7 days away.
 - "Revenue today" counts only payments in your studio's currency, after any refunds, so it can be lower than what was charged.
-- When nothing needs you, "Needs you" says so, and that's the good state. On a day with no bookings, the line under the date says "Nothing booked today." and the day says "No appointments today", with "View this week".
-- Need to add a new appointment? The "Book an appointment" button at the top takes you straight to the Schedule.
+- When nothing needs you, "Needs you" says so, and that's the good state. On a day with no bookings, the line under the date says "Nothing booked today." and the day says "No appointments today", with "Book an appointment" and "View this week".
+- A client called? "Book an appointment" at the top opens the form to book them yourself. See "Book an appointment for a client".
 - On the Free plan, once more than 20 booking requests come in during a month, an amber note at the top shows the count with an Upgrade link. Every request came through: clients can still book.

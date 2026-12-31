@@ -24,6 +24,7 @@ using Pena_e_Arte.Infrastructure.Services.BookingDrafts;
 using Pena_e_Arte.Infrastructure.Services.Legal;
 using Pena_e_Arte.Infrastructure.Services.Waitlists;
 using Pena_e_Arte.Infrastructure.Services.SupportAssistant;
+using Pena_e_Arte.Infrastructure.Services.TwoStep;
 using Resend;
 using StackExchange.Redis;
 using Twilio;
@@ -220,6 +221,11 @@ public static class InfrastructureServiceExtensions
         services.AddSingleton<ISignInPace, RedisSignInPace>();
         services.AddSingleton<IAuthMailPace, RedisAuthMailPace>();
         services.AddSingleton<StandInPassword>();
+        // AUTH-SECOND-STEP: the ticket between the two steps (Redis; fails closed) and the authenticator app's side of it.
+        services.AddSingleton<ITwoStepTickets, RedisTwoStepTickets>();
+        services.AddSingleton<IAppKeyProtector, AppKeyProtector>();
+        services.Configure<SecondStepOptions>(configuration.GetSection(SecondStepOptions.Section));
+        services.AddScoped<ITwoStepService, TwoStepService>();
         services.AddScoped<IIdentityService, IdentityService>();
         services.AddScoped<IRealtimeNotifier, RealtimeNotifier>();
         services.AddScoped<IJobScheduler, JobScheduler>();

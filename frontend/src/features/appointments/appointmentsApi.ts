@@ -11,6 +11,7 @@ import type {
   AppointmentPreparationResponse,
   AppointmentResponse,
   AssignAppointmentArtistRequest,
+  BookingConfirmationResponse,
   CancellationPreviewResponse,
   CheckSlotAvailabilityParams,
   ClientAppointmentDetailResponse,
@@ -89,6 +90,12 @@ export const appointmentsApi = createApi({
     // change, and DELETE re-decides at commit anyway.
     getCancellationPreview: builder.query<CancellationPreviewResponse, string>({
       query: (id) => `appointments/${id}/cancellation-preview`,
+      keepUnusedDataFor: 0,
+    }),
+    // Staff booking for a client: whether the client hears of it by email (the owner can switch that off). Asked each
+    // time the form opens, because the switch is in another slice.
+    getBookingConfirmation: builder.query<BookingConfirmationResponse, void>({
+      query: () => "appointments/booking-confirmation",
       keepUnusedDataFor: 0,
     }),
     createAppointment: builder.mutation<AppointmentResponse, CreateAppointmentRequest>({
@@ -246,6 +253,7 @@ export const {
   useAddMyAppointmentImagesMutation,
   useGetCancellationPreviewQuery,
   useCreateAppointmentMutation,
+  useGetBookingConfirmationQuery,
   useCancelAppointmentMutation,
   useDeclineAppointmentMutation,
   useConfirmAppointmentMutation,

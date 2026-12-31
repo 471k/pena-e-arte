@@ -120,7 +120,7 @@ public class SupportScreenshotsIntegrationTests(DatabaseFixture fixture)
         me.UserId.Returns(person);
         await using AppDbContext db = fixture.CreateDbContext(studio);
 
-        ClientDataExportResponse export = await new ExportMyDataHandler(db, me, FakeStorage.Create(), _identity).Handle(new ExportMyDataQuery(), default);
+        ClientDataExportResponse export = await new ExportMyDataHandler(db, me, FakeStorage.Create(), _identity, TwoStepOff.Create()).Handle(new ExportMyDataQuery(), default);
 
         ClientDataExportAssistantPicture picture = export.AssistantPictures.Should().ContainSingle().Subject;
         picture.AddedAt.Should().Be(Now.UtcDateTime);

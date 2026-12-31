@@ -16,7 +16,7 @@ import { cn } from "@/shared/utils/cn";
 import { decodeToken } from "@/shared/utils/jwt";
 import { safeRedirect } from "@/shared/utils/safeRedirect";
 import { useDocumentMeta } from "@/shared/utils/useDocumentMeta";
-import { useLoginMutation, useOauthLoginMutation } from "../authApi";
+import { needsSecondStep, useLoginMutation, useOauthLoginMutation, type AuthResponse, type SignInAnswer } from "../authApi";
 import { setCredentials } from "../authSlice";
 import { useClientOAuth, type OAuthToken } from "../useClientOAuth";
 import { AccountChoices } from "./account/AccountChoices";
@@ -25,6 +25,7 @@ import { accountError } from "./account/accountError";
 import { AccountField } from "./account/AccountField";
 import { AccountPageLayout } from "./account/AccountPageLayout";
 import { AgreeToTerms } from "./account/AgreeToTerms";
+import { SecondStepPage } from "./account/SecondStepPage";
 
 const loginSchema = z.object({
   email:    z.string().min(1, "Email is required").email("Enter a valid email"),
@@ -76,6 +77,11 @@ export function LoginPage() {
   const [newcomer, setNewcomer] = useState<OAuthToken | null>(null);
   const [creating, setCreating] = useState(false);
   const [signUpFailure, setSignUpFailure] = useState<OAuthFailure | null>(null);
+  // The API said yes, but not with a token this page can read. Without a word the form would just stand there.
+  const [unreadable, setUnreadable] = useState(false);
+  // AUTH-SECOND-STEP: the first step was right and the account asks for a code. In this state only, like Google's token.
+  const [ticket, setTicket] = useState<string | null>(null);
+  const [cameBack, setCameBack] = useState<string | null>(null);
   const [login, { isLoading, error }] = useLoginMutation();
   const [oauthLogin] = useOauthLoginMutation();
   const messageRef = useRef<HTMLDivElement>(null);
@@ -85,7 +91,7 @@ export function LoginPage() {
   const studioId = searchParams.get("studioId") ?? "";
   // Only a path of this site: a redirect must never lead to another one.
   const redirect = safeRedirect(searchParams.get("redirect"));
-  const { signUp } = useClientOAuth({ studioId, redirect, remember });
+  const { signUp } = useClientOAuth({ studioId, redirect, remember, onSecondStep: askForCode });
   const redirectPath = existingRole ? (redirect || getRoleRedirectPath(existingRole)) : null;
 
   // Client registration is studio-less: the link is always there, with studioId and redirect only when present.
@@ -101,32 +107,46 @@ export function LoginPage() {
 
   // A refused sign-in takes the keyboard to its message. Acceptable useEffect: focus, not data.
   useEffect(() => {
-    if (error) messageRef.current?.focus();
-  }, [error]);
+    if (error || unreadable || cameBack) messageRef.current?.focus();
+  }, [error, unreadable, cameBack]);
   useEffect(() => {
     if (signUpFailure) signUpMessageRef.current?.focus();
   }, [signUpFailure]);
 
-  const { register, handleSubmit, control, formState: { errors } } = useForm<LoginFormValues>({ resolver: zodResolver(loginSchema) });
+  const { register, handleSubmit, control, resetField, formState: { errors } } = useForm<LoginFormValues>({ resolver: zodResolver(loginSchema) });
+
+  function enter({ accessToken, refreshToken }: AuthResponse) {
+    dispatch(setCredentials({ ...decodeToken(accessToken), refreshToken, remember }));
+    // Navigation handled by the useEffect above once Redux re-renders with the new role
+  }
+
+  function askForCode(newTicket: string) {
+    resetField("password");
+    setTicket(newTicket);
+  }
+
+  function goOn(answer: SignInAnswer) {
+    if (needsSecondStep(answer)) askForCode(answer.secondStep.ticket);
+    else enter(answer);
+  }
 
   async function onSubmit(values: LoginFormValues) {
+    setUnreadable(false);
+    setCameBack(null);
     try {
-      const { accessToken, refreshToken } = await login(values).unwrap();
-      const payload = decodeToken(accessToken);
-      dispatch(setCredentials({ ...payload, refreshToken, remember }));
-      // Navigation handled by the useEffect above once Redux re-renders with the new role
-    } catch {
-      // error surfaced via RTK Query's `error` state below
+      goOn(await login(values).unwrap());
+    } catch (err) {
+      // A refusal is in RTK Query's `error` (a plain object). An Error comes from reading the answer.
+      setUnreadable(err instanceof Error);
     }
   }
 
   async function handleOAuthToken(token: OAuthToken) {
     setNewcomer(null);
     setSignUpFailure(null);
+    setCameBack(null);
     try {
-      const { accessToken, refreshToken } = await oauthLogin(token).unwrap();
-      const payload = decodeToken(accessToken);
-      dispatch(setCredentials({ ...payload, refreshToken, remember }));
+      goOn(await oauthLogin(token).unwrap());
     } catch (err) {
       setNewcomer(isNoAccount(err) ? token : null);
       throw err;
@@ -150,6 +170,16 @@ export function LoginPage() {
     }
   }
 
+  if (ticket) {
+    return (
+      <SecondStepPage
+        ticket={ticket}
+        onSignedIn={(tokens) => { signingUp.current = false; enter(tokens); }}
+        onBack={(reason) => { setTicket(null); setCameBack(reason ?? null); }}
+      />
+    );
+  }
+
   const arrived = arrival(searchParams);
   // The same words for an unknown email, a wrong password and a closed account: they must not tell which emails exist.
   const failure = error
@@ -159,7 +189,8 @@ export function LoginPage() {
           {" "}Signed up with Google? Use the Google button.
         </>
       ), (words) => <ResetLink control={control}>{words}</ResetLink>)
-    : null;
+    : unreadable ? accountError(null)
+    : cameBack ? { kind: "error" as const, text: cameBack, refused: false } : null;
   const refused = failure?.refused ? MESSAGE_ID : undefined;
 
   const watchCapsLock = (event: KeyboardEvent<HTMLInputElement>) => setCapsLock(event.getModifierState("CapsLock"));

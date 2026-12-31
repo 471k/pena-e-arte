@@ -22,6 +22,9 @@ public class EmailRenderer : IEmailRenderer
     private static readonly string _appointmentAssignedToArtistTemplate =
         LoadEmbeddedTemplate("AppointmentAssignedToArtist.html");
 
+    private static readonly string _staffBookingForArtistTemplate =
+        LoadEmbeddedTemplate("StaffBookingForArtist.html");
+
     private static readonly string _appointmentCreatedStudioTemplate =
         LoadEmbeddedTemplate("AppointmentCreatedStudio.html");
 
@@ -64,17 +67,41 @@ public class EmailRenderer : IEmailRenderer
         string clientFirstName,
         DateTime date,
         int durationMinutes,
-        bool showBranding)
+        bool showBranding,
+        string? depositNote = null)
     {
         Dictionary<string, string> vars = new()
         {
             ["client_first_name"] = clientFirstName,
             ["appointment_date"] = date.ToString("dddd, dd MMMM yyyy 'at' HH:mm", CultureInfo.InvariantCulture),
             ["duration_minutes"] = durationMinutes.ToString(),
+            ["show_deposit"] = (depositNote is not null).ToString().ToLowerInvariant(),
+            ["deposit_note"] = System.Net.WebUtility.HtmlEncode(depositNote ?? string.Empty),
             ["show_branding"] = showBranding.ToString().ToLowerInvariant(),
         };
 
         return TemplateRenderer.Render(_confirmationTemplate, vars);
+    }
+
+    // TODO(marketing): the words of StaffBookingForArtist.html.
+    public string RenderStaffBookingForArtist(
+        string artistFirstName,
+        string clientFullName,
+        DateTime date,
+        int durationMinutes,
+        string? notes)
+    {
+        Dictionary<string, string> vars = new()
+        {
+            ["artist_first_name"] = System.Net.WebUtility.HtmlEncode(artistFirstName),
+            ["client_full_name"] = System.Net.WebUtility.HtmlEncode(clientFullName),
+            ["appointment_date"] = date.ToString("dddd, dd MMMM yyyy 'at' HH:mm", CultureInfo.InvariantCulture),
+            ["duration_minutes"] = durationMinutes.ToString(CultureInfo.InvariantCulture),
+            ["notes"] = System.Net.WebUtility.HtmlEncode(notes ?? string.Empty),
+            ["show_notes"] = (!string.IsNullOrWhiteSpace(notes)).ToString().ToLowerInvariant(),
+        };
+
+        return TemplateRenderer.Render(_staffBookingForArtistTemplate, vars);
     }
 
     public string RenderAppointmentArtistAssigned(
@@ -500,7 +527,7 @@ public class EmailRenderer : IEmailRenderer
             Continue your booking request
           </a>
           <p style="color:#6b7280;font-size:13px">What you entered is kept for seven days, except your answer to
-          "Anything else I should know?", because it can hold health details. Nothing is booked until you send the
+          "Anything your artist should know?", because it can hold health details. Nothing is booked until you send the
           request.</p>
         """;
 
@@ -540,6 +567,26 @@ public class EmailRenderer : IEmailRenderer
         """;
 
     // SIG1: every value is encoded; the device label is built from the User-Agent, which the caller controls.
+    public string RenderTwoStepNews(string title, string happened, string next, string signedInDevicesUrl) =>
+        $"""
+        <!DOCTYPE html>
+        <html>
+        <head><meta charset="utf-8"><title>{System.Net.WebUtility.HtmlEncode(title)}</title></head>
+        <body style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:24px">
+          <h1 style="color:#19161D">{System.Net.WebUtility.HtmlEncode(title)}</h1>
+          <p>{System.Net.WebUtility.HtmlEncode(happened)}</p>
+          <p>{System.Net.WebUtility.HtmlEncode(next)}</p>
+          <a href="{System.Net.WebUtility.HtmlEncode(signedInDevicesUrl)}" target="_top"
+             style="display:inline-block;background:#863BFF;color:#F5F1E8;padding:12px 24px;border-radius:6px;text-decoration:none;margin:16px 0">
+            Open Signed-in devices
+          </a>
+          <p style="color:#6b7280;font-size:12px;margin-top:24px">
+            We send this email to keep your account safe. It can't be turned off.
+          </p>
+        </body>
+        </html>
+        """;
+
     public string RenderNewSignIn(string signedInAt, string deviceLabel, string signedInDevicesUrl) =>
         $"""
         <!DOCTYPE html>

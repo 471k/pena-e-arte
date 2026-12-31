@@ -164,6 +164,11 @@ public static class AuditMetadataBuilder
         {
             ["giftCardId"] = c.Id,
         },
+        // The admin's own words, as below; the form asks for no names or numbers.
+        Auth.TwoStep.TurnOffOwnerTwoStepCommand c => new Dictionary<string, object?>
+        {
+            ["reason"] = c.Request.Reason.Trim(),
+        },
         StartImpersonationCommand c => new Dictionary<string, object?>
         {
             // Free-text reason code — a support-entered justification, not PII about the

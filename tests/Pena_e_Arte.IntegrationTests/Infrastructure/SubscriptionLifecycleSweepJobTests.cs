@@ -46,7 +46,7 @@ public class SubscriptionLifecycleSweepJobTests(DatabaseFixture fixture) : IAsyn
 
     // Rule 6 (UnpaidCashPlanSweepTests), with nothing to do.
     private const string NoUnpaidCashPlan =
-        "0 unpaid cash plan(s) and 0 excluded, due now 0 first email(s), 0 reminder(s), 0 move(s) to Free " +
+        "0 paid month(s) due an email before the end, 0 unpaid cash plan(s) and 0 excluded, due now 0 first email(s), 0 reminder(s), 0 move(s) to Free " +
         "(0 email(s) sent, 0 failed, 0 moved); ";
 
     public async Task InitializeAsync()

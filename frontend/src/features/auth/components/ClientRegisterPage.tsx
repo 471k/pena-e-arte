@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm, useWatch, type Control } from "react-hook-form";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -16,7 +16,7 @@ import { StatusMessage } from "@/shared/components/ui/status-message";
 import { isEmailTaken } from "@/shared/utils/apiError";
 import { decodeToken } from "@/shared/utils/jwt";
 import { safeRedirect } from "@/shared/utils/safeRedirect";
-import { useLoginMutation, useRegisterUserMutation } from "../authApi";
+import { tokensOf, useLoginMutation, useRegisterUserMutation } from "../authApi";
 import { setCredentials } from "../authSlice";
 import { useClientOAuth } from "../useClientOAuth";
 import { AccountChoices } from "./account/AccountChoices";
@@ -25,6 +25,7 @@ import { accountError } from "./account/accountError";
 import { AccountField } from "./account/AccountField";
 import { AccountPageLayout } from "./account/AccountPageLayout";
 import { AgreeToTerms } from "./account/AgreeToTerms";
+import { SecondStepPage } from "./account/SecondStepPage";
 
 const schema = z
   .object({
@@ -64,7 +65,9 @@ export function ClientRegisterPage() {
   // studio-less registrant to Discover to pick their first studio instead.
   const redirect   = safeRedirect(params.get("redirect"));
   const redirectTo = redirect || (studioId ? "/book" : "/discover");
-  const { signInOrSignUp } = useClientOAuth({ studioId, redirect });
+  // An owner or an admin who picks their account here is asked for their code (AUTH-SECOND-STEP).
+  const [ticket, setTicket] = useState<string | null>(null);
+  const { signInOrSignUp, enter } = useClientOAuth({ studioId, redirect, onSecondStep: setTicket });
 
   const [registerUser, { isLoading: isRegistering, error: registerError }] =
     useRegisterUserMutation();
@@ -113,10 +116,10 @@ export function ClientRegisterPage() {
     }
 
     try {
-      const { accessToken, refreshToken } = await login({
+      const { accessToken, refreshToken } = tokensOf(await login({
         email:    values.email,
         password: values.password,
-      }).unwrap();
+      }).unwrap());
 
       dispatch(setCredentials({ ...decodeToken(accessToken), refreshToken }));
       navigate(redirectTo, { replace: true });
@@ -129,6 +132,10 @@ export function ClientRegisterPage() {
   }
 
   const signInUrl = `/login${params.get("redirect") ? `?redirect=${encodeURIComponent(redirectTo)}` : ""}`;
+  if (ticket) {
+    return <SecondStepPage ticket={ticket} onSignedIn={enter} onBack={(reason) => { if (reason) toast.error(reason); navigate(signInUrl); }} />;
+  }
+
   const emailTaken = isEmailTaken(registerError);
   const failure = registerError
     ? accountError(registerError, emailTaken ? (

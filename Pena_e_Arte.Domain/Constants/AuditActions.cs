@@ -166,6 +166,18 @@ public static class AuditActions
     public const string StagingTestAdminLocked = "Admin.StagingTestAdminLocked";
     public const string StagingTestAdminUnlocked = "Admin.StagingTestAdminUnlocked";
 
+    /// <summary>AUTH-SECOND-STEP. Metadata: how many recovery codes are left after one was used, and nothing else.</summary>
+    public const string TwoStepTurnedOn = "TwoStep.TurnedOn";
+    public const string TwoStepMoved = "TwoStep.MovedToAnotherApp";
+    public const string TwoStepTurnedOff = "TwoStep.TurnedOff";
+    public const string TwoStepNewRecoveryCodes = "TwoStep.NewRecoveryCodes";
+    public const string TwoStepRecoveryCodeUsed = "TwoStep.RecoveryCodeUsed";
+    public const string TwoStepWrongCodes = "TwoStep.FiveWrongCodes";
+
+    /// <summary>Metadata: the reason the admin typed. The next one is written by the command on the server and has no actor.</summary>
+    public const string TwoStepDisabledByAdmin = "TwoStep.DisabledByAdmin";
+    public const string TwoStepDisabledOnServer = "TwoStep.DisabledOnServer";
+
     public const string CampaignSent = "Campaign.Sent";
     public const string ImpersonationSessionStarted = "ImpersonationSession.Started";
     public const string ImpersonationSessionEnded = "ImpersonationSession.Ended";

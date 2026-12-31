@@ -31,5 +31,9 @@ public class UserSession
 
     public DateTime? RevokedAt { get; set; }
 
+    /// <summary>AUTH-SECOND-STEP: when this device passed the second step. Its tokens then say so (<c>amr</c>). Null for
+    /// a session that was never asked.</summary>
+    public DateTime? PassedSecondStepAt { get; set; }
+
     public bool IsLive(DateTime utcNow) => RevokedAt is null && ExpiresAt > utcNow;
 }

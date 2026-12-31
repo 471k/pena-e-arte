@@ -14,6 +14,8 @@ public readonly record struct SignInPaceAnswer(bool Refused, TimeSpan Wait, Sign
 /// Counts tries at a password, per email and network and per email (<see cref="Services.SignInPaceRules"/>), and says when
 /// the next one has to wait. The same for an email nobody has. Kept in Redis (several API replicas); when Redis can't be
 /// read, the try goes ahead and a warning is logged.
+/// <para>The codes of the second step are counted the same way, with <see cref="Services.TwoStepRules.PaceName"/> in place
+/// of the email.</para>
 /// </summary>
 public interface ISignInPace
 {

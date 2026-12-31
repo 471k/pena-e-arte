@@ -77,6 +77,8 @@ public interface IAppDbContext
     DbSet<LaunchOfferStepUp> LaunchOfferStepUps { get; }
     DbSet<BackupObjectExpiry> BackupObjectExpiries { get; }
     DbSet<UserSession> UserSessions { get; }
+    DbSet<TwoStepSignIn> TwoStepSignIns { get; }
+    DbSet<TwoStepRecoveryCode> TwoStepRecoveryCodes { get; }
     DbSet<ReferralCode> ReferralCodes { get; }
     DbSet<ReferralRedemption> ReferralRedemptions { get; }
 

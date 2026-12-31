@@ -66,6 +66,18 @@ public class AppointmentEndpointsAuthorizationTests
             .Should().ContainSingle(a => a.Policy == "ArtistAndAbove");
     }
 
+    // STAFF-BOOKING: read by the staff booking form, and not mistaken for an appointment's id.
+    [Fact]
+    public void BookingConfirmationEndpoint_IsForStaffOnly()
+    {
+        using WebApplication app = BuildApp();
+
+        RouteEndpoint endpoint = FindEndpoint(app, "GET", "/api/v1/appointments/booking-confirmation");
+
+        endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>()
+            .Should().ContainSingle(a => a.Policy == "ArtistAndAbove");
+    }
+
     private static RouteEndpoint FindEndpoint(WebApplication app, string method, string pattern) =>
         ((IEndpointRouteBuilder)app).DataSources
             .SelectMany(ds => ds.Endpoints)

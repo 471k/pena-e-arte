@@ -51,7 +51,7 @@ function AuthenticatedBookPage() {
 
   return (
     <BookingWidget>
-      <div className="bg-background flex items-start justify-center px-4 py-12">
+      <main className="bg-background flex items-start justify-center px-4 py-12">
         <div className="w-full max-w-md space-y-6">
 
           <Link
@@ -84,7 +84,7 @@ function AuthenticatedBookPage() {
             <Link to="/my-appointments" className="underline hover:text-foreground">See my bookings</Link>
           </p>
         </div>
-      </div>
+      </main>
     </BookingWidget>
   );
 }

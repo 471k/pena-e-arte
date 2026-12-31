@@ -372,6 +372,13 @@ function renderMyBookings(role: Role = Role.Client) {
 // ── BookPage layout ────────────────────────────────────────────────────────────
 
 describe("BookPage", () => {
+  it("a signed-in client's page has one main landmark, and the form stands in it", async () => {
+    renderBookPage(Role.Client, true);
+    const mains = screen.getAllByRole("main");
+    expect(mains).toHaveLength(1);
+    expect(within(mains[0]).getByRole("heading", { level: 1, name: "Book an appointment" })).toBeInTheDocument();
+  });
+
   describe("a client whose email isn't confirmed", () => {
     const NOT_CONFIRMED = { status: 422, code: "EMAIL_NOT_CONFIRMED", message: "Confirm your email first. We sent a link to it." };
 
@@ -1754,6 +1761,19 @@ describe("MyBookingsSection", () => {
     renderMyBookings();
     await waitFor(() => expect(screen.getByRole("button", { name: /reschedule/i })).toBeEnabled());
     expect(screen.queryByText(/less than/i)).not.toBeInTheDocument();
+  });
+
+  it("a booking that has started offers neither 'Reschedule' nor 'Cancel appointment', and no cutoff message", async () => {
+    server.use(
+      http.get("http://localhost/api/v1/appointments/mine", () =>
+        HttpResponse.json([{ ...APPT_UPCOMING, status: "Confirmed", date: PAST, endDate: PAST_END, selfService: { ...LATE, hasStarted: true } }]),
+      ),
+    );
+    renderMyBookings();
+    expect(await screen.findByRole("link", { name: /view appointment details/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /reschedule/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /cancel appointment/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/hours away/i)).not.toBeInTheDocument();
   });
 
   it("keeps 'Reschedule' disabled, with no cutoff message, while the server's window isn't known", async () => {

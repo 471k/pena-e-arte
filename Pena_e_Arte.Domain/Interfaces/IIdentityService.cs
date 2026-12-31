@@ -5,6 +5,7 @@ namespace Pena_e_Arte.Domain.Interfaces;
 /// <summary>
 /// What <see cref="IIdentityService.LoginWithVerifiedEmailAsync"/> did. <c>ConfirmedNow</c>: the account's email was not
 /// confirmed before this sign-in. <c>PasswordRemoved</c>: it had a password, which no longer works.
+/// <c>SecondStepTicket</c>: there are no tokens yet, the account asks for a code first.
 /// </summary>
 public sealed record VerifiedEmailSignIn(
     bool Success,
@@ -13,10 +14,32 @@ public sealed record VerifiedEmailSignIn(
     string? Error,
     Guid UserId,
     bool ConfirmedNow,
-    bool PasswordRemoved)
+    bool PasswordRemoved,
+    string? SecondStepTicket = null)
 {
     public static VerifiedEmailSignIn Refused(string error) => new(false, null, null, error, Guid.Empty, false, false);
 }
+
+/// <summary>
+/// What a sign-in with a password led to: tokens, a <c>SecondStepTicket</c> when the account asks for a code first, or an
+/// error. Success with a ticket means that the password was right.
+/// </summary>
+public sealed record PasswordSignIn(
+    bool Success, string? AccessToken, string? RefreshToken, string? Error, string? SecondStepTicket = null);
+
+public enum SecondStepOutcome
+{
+    SignedIn,
+    WrongCode,
+    /// <summary>The code was wrong and it was the last try of this ticket.</summary>
+    LastTryWrong,
+    /// <summary>The ticket is used up, too old, or from another device.</summary>
+    Over,
+}
+
+/// <summary><c>UserId</c> is set for everything but <see cref="SecondStepOutcome.Over"/>, the tokens only after signing in.</summary>
+public sealed record SecondStepSignIn(
+    SecondStepOutcome Outcome, Guid? UserId = null, string? AccessToken = null, string? RefreshToken = null);
 
 public interface IIdentityService
 {
@@ -47,8 +70,25 @@ public interface IIdentityService
 
     /// <summary>Permanently deletes the Identity user (used by the retention hard-purge). No-op if absent.</summary>
     Task DeleteUserAsync(Guid userId, CancellationToken ct);
-    /// <summary>PB3: checks the password and starts a session for this device. Other devices stay signed in.</summary>
-    Task<(bool Success, string? AccessToken, string? RefreshToken, string? Error)> LoginAsync(string email, string password);
+    /// <summary>PB3: checks the password and starts a session for this device. Other devices stay signed in. An account
+    /// with two-step sign-in gets a ticket for <see cref="FinishSecondStepAsync"/> and no session.</summary>
+    Task<PasswordSignIn> LoginAsync(string email, string password);
+
+    /// <summary>AUTH-SECOND-STEP: the code that follows a right password or a provider's sign-in. The only way from a ticket
+    /// to a session. Wrong codes make the next try wait, counted per account.</summary>
+    Task<SecondStepSignIn> FinishSecondStepAsync(string ticket, string code, bool isRecoveryCode, CancellationToken ct);
+
+    /// <summary>Whether this is a signed-in person's own code. Counted like the ones above, and used up like them.</summary>
+    Task<bool> CheckOwnCodeAsync(Guid userId, string code, bool isRecoveryCode, CancellationToken ct);
+
+    /// <summary>Whether this is a signed-in person's own password. Counted like a try to sign in.</summary>
+    Task<bool> CheckOwnPasswordAsync(Guid userId, string password, CancellationToken ct);
+
+    Task<bool> HasPasswordAsync(Guid userId, CancellationToken ct);
+
+    /// <summary>This device has just shown a right code: its session counts as having passed the second step, and every
+    /// other device is signed out. Throws <see cref="Exceptions.SessionEndedException"/> when this one is signed out itself.</summary>
+    Task KeepOnlyThisDeviceAsync(Guid userId, CancellationToken ct);
     Task<(bool Success, string? Token, string? Error)> GeneratePasswordResetTokenAsync(string email);
     /// <summary>
     /// <paramref name="TokenInvalid"/> is true when the failure is due to the reset
@@ -74,6 +114,9 @@ public interface IIdentityService
 
     /// <summary>PB3: ends every session of the user except the caller's, which must be live. Returns how many ended.</summary>
     Task<(SessionRevokeOutcome Outcome, int Ended)> RevokeOtherSessionsAsync(Guid userId, Guid? callerSessionId, CancellationToken ct);
+
+    /// <summary>AUTH-SECOND-STEP: signs the account out on every device. Returns how many sessions ended.</summary>
+    Task<int> EndEverySessionAsync(Guid userId, CancellationToken ct);
 
     /// <summary>PB3: signing out. Ends the given session of the user if it is live; a no-op otherwise.</summary>
     Task SignOutAsync(Guid userId, Guid sessionId, CancellationToken ct);

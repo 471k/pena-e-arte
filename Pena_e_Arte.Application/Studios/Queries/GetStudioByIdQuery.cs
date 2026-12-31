@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Pena_e_Arte.Application.Common;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
@@ -22,6 +23,7 @@ public class GetStudioByIdHandler(IAppDbContext db)
             ?? throw new NotFoundException("Studio", query.StudioId);
 
         bool currencyLocked = await StudioCurrencyLock.IsLockedAsync(db, studio.Id, ct);
+        bool isOnDiscover = await db.StudiosForBrowsing().AnyAsync(s => s.Id == studio.Id, ct);
 
         return new StudioResponse(
             studio.Id, studio.Name, studio.Slug, studio.City,
@@ -35,6 +37,6 @@ public class GetStudioByIdHandler(IAppDbContext db)
             SubscriptionStatus: null, PastDueSince: null,
             AddressLine1: studio.AddressLine1, AddressLine2: studio.AddressLine2, PostalCode: studio.PostalCode,
             CountryCode: studio.CountryCode, Currency: studio.Currency, CurrencyLocked: currencyLocked,
-            ListedOnDiscover: studio.ListedOnDiscover);
+            ListedOnDiscover: studio.ListedOnDiscover, IsOnDiscover: isOnDiscover);
     }
 }

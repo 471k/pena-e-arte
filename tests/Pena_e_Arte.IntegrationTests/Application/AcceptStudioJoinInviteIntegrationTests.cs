@@ -165,7 +165,7 @@ public class AcceptStudioJoinInviteIntegrationTests(DatabaseFixture fixture)
         // 6. THE critical proof: even a brand-new login session — not just the tokens returned
         // by Accept itself — can never resolve back to the old studio, and no longer carries
         // the owner role that would have unlocked owner-only endpoints there.
-        (bool loginSuccess, string? freshToken, _, _) = await identity.LoginAsync(email, "Password1!");
+        (bool loginSuccess, string? freshToken, _, _, _) = await identity.LoginAsync(email, "Password1!");
         loginSuccess.Should().BeTrue();
         JwtSecurityToken freshJwt = new JwtSecurityTokenHandler().ReadJwtToken(freshToken);
         freshJwt.Claims.Where(c => c.Type == "tenant_id").Should().ContainSingle()

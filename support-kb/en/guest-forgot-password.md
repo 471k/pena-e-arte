@@ -28,4 +28,5 @@ We'll email you a link to pick a new password. It works once, for 1 hour.
 - The page always says "Check your email", even when there's no account with that address. That way it doesn't give away who's registered.
 - Nothing after a few minutes? Look in your spam folder, then tap "Send it again" or "Use another email". At most one email a minute goes out, and five an hour.
 - "This link no longer works" means it's too old or already used. Tap "Send a new link".
+- Turned on two-step sign-in? A new password doesn't change it: have your phone or a recovery code ready.
 - Signed up with Google? You don't need a password. Use the Google button on the sign-in page.

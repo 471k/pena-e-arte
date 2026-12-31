@@ -54,7 +54,8 @@ public class GetMyAppointmentsHandler(IAppDbContext db, ICurrentUser currentUser
             {
                 SelfService = new AppointmentSelfServiceResponse(
                     windowHours, ClientCancellationPolicy.IsWithinNoticeWindow(rule, a.Date, nowUtc),
-                    CardRefundWindow.CardPaymentOpensLater(a.DepositAmount, a.Date, nowUtc)),
+                    CardRefundWindow.CardPaymentOpensLater(a.DepositAmount, a.Date, nowUtc),
+                    ClientCancellationPolicy.HasStarted(a.Date, nowUtc)),
                 Readiness = readiness.TryGetValue(a.Id, out ReadinessFacts? facts)
                     ? AppointmentReadinessReader.Summarize(AppointmentReadiness.Derive(facts))
                     : null,

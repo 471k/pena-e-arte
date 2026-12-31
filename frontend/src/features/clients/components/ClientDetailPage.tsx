@@ -4,7 +4,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
-import { ArrowLeft, Archive, ArchiveRestore, Calendar, ChevronRight, Mail, Pencil, Phone, Loader2, MapPin, Send, UserRound } from "lucide-react";
+import { ArrowLeft, Archive, ArchiveRestore, Calendar, CalendarPlus, ChevronRight, Mail, Pencil, Phone, Loader2, MapPin, Send, UserRound } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/shared/components/ui/avatar";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent } from "@/shared/components/ui/card";
@@ -39,6 +39,7 @@ import {
   useRestoreClientMutation,
 } from "../clientsApi";
 import { useGetAppointmentsQuery } from "@/features/appointments/appointmentsApi";
+import { staffBookingPath } from "@/features/appointments/staffBookingLink";
 import { useGetIntakeFormsQuery } from "@/features/forms/intakeFormsApi";
 import { useGetConsentFormsQuery } from "@/features/forms/consentFormsApi";
 import { useGetArtistsQuery } from "@/features/artists/artistsApi";
@@ -86,12 +87,12 @@ function formatDate(iso: string): string {
 
 /**
  * The page's own row under the shell's header, in the loading state too. It wraps where its buttons don't fit beside
- * "Clients" (under 26.5rem, measured in Chromium), and there it lets go of the top (`top-0`, because `relative` would move it down by the shell's height). The
+ * "Clients" (under 32rem, measured in Chromium), and there it lets go of the top (`top-0`, because `relative` would move it down by the shell's height). The
  * page root must be a size container (`@container`).
  */
 const HEADER: string =
   "flex flex-wrap items-center justify-between gap-2 border-b bg-background px-6 py-3 sticky top-[var(--shell-top,0px)] z-10 " +
-  "short-viewport:relative @max-[26.5rem]:relative @max-[26.5rem]:top-0";
+  "short-viewport:relative @max-[32rem]:relative @max-[32rem]:top-0";
 
 export function ClientDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -292,6 +293,19 @@ export function ClientDetailPage() {
 
         {canEdit && !isEditing && (
           <div className="flex flex-wrap items-center gap-2">
+            {/* The server books neither an archived client nor one whose data is being deleted. */}
+            {!client.archivedAt && !client.erasureRequestedAt && (
+              <SubscriptionGatedButton
+                variant="outline"
+                size="sm"
+                wrapLabel
+                onClick={() => navigate(staffBookingPath({ clientId: client.id }))}
+                className="gap-1.5"
+              >
+                <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                Book
+              </SubscriptionGatedButton>
+            )}
             <SubscriptionGatedButton
               variant="outline"
               size="sm"

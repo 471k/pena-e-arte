@@ -24,15 +24,17 @@ public class GetPlanUsageReportHandler(IAppDbContext db)
                 .ThenInclude(sub => sub!.Plan)
             .ToListAsync(ct);
 
+        // Counted as PlanLimitService counts them, so the report and the limit agree: a deleted row uses no allowance.
         Dictionary<Guid, int> artistCounts = await db.Artists
             .IgnoreQueryFilters()
+            .Where(a => a.DeletedAt == null)
             .GroupBy(a => a.StudioId)
             .Select(g => new { StudioId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.StudioId, x => x.Count, ct);
 
         Dictionary<Guid, int> appointmentCounts = await db.Appointments
             .IgnoreQueryFilters()
-            .Where(a => a.CreatedAt >= monthStart)
+            .Where(a => a.DeletedAt == null && a.CreatedAt >= monthStart)
             .GroupBy(a => a.StudioId)
             .Select(g => new { StudioId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.StudioId, x => x.Count, ct);
