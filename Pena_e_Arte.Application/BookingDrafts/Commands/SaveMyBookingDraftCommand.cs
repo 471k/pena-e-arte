@@ -26,7 +26,7 @@ public class SaveMyBookingDraftHandler(
     : IRequestHandler<SaveMyBookingDraftCommand, BookingDraftResponse>
 {
     public const string ExcludedFieldMessage =
-        "A saved draft never keeps the \"Anything else I should know?\" answer, so it can't be saved with it.";
+        "A saved draft never keeps the \"Anything your artist should know?\" answer, so it can't be saved with it.";
 
     public async Task<BookingDraftResponse> Handle(SaveMyBookingDraftCommand command, CancellationToken ct)
     {

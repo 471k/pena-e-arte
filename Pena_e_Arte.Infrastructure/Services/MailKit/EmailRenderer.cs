@@ -500,7 +500,7 @@ public class EmailRenderer : IEmailRenderer
             Continue your booking request
           </a>
           <p style="color:#6b7280;font-size:13px">What you entered is kept for seven days, except your answer to
-          "Anything else I should know?", because it can hold health details. Nothing is booked until you send the
+          "Anything your artist should know?", because it can hold health details. Nothing is booked until you send the
           request.</p>
         """;
 

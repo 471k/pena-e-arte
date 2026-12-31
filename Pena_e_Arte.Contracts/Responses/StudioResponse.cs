@@ -35,4 +35,7 @@ public record StudioResponse(
     DateTime? PokNextRetryAt = null,
     // The owner's choice (Studio Settings): offered on Discover, the Studio Map and the sitemap, or reachable by
     // direct link only.
-    bool ListedOnDiscover = true);
+    bool ListedOnDiscover = true,
+    // Whether Discover shows the studio now, by Discover's own rule. Only the admin's detail read works it out; null
+    // everywhere else, so that "not worked out" never reads as "not shown".
+    bool? IsOnDiscover = null);

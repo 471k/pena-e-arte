@@ -24,6 +24,7 @@ import {
   useGetStudioByIdQuery,
   useSuspendStudioMutation,
   useUnsuspendStudioMutation,
+  type StudioResponse,
 } from "@/features/studios/studiosApi";
 import {
   useGetPlatformSubscriptionsQuery,
@@ -49,6 +50,15 @@ import { TRIAL_EXTENDABLE, knowSubscriptionStatus, paymentAction, planOf } from 
 import { describeLoadError } from "./describeLoadError";
 import { unpaidCashLine } from "./unpaidCashLine";
 import { formatTiraneDay } from "@/features/platform/invoicesToIssue";
+
+/** What the owner chose, and why Discover may still not show the studio. The server decides whether it does. */
+function discoverListingText(studio: StudioResponse): string {
+  if (studio.listedOnDiscover === false) return "Off (direct link only)";
+  if (studio.isOnDiscover !== false) return "Listed";
+  return studio.isActive && studio.isPublished
+    ? "On, but not shown: no artist with a page yet"
+    : "On, but not shown: the page is closed";
+}
 
 const STATUS_CLASSES: Record<string, string> = {
   Active:         "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300",
@@ -301,7 +311,7 @@ export function AdminStudioDetailPage() {
                   </div>
                   <div>
                     <span className="text-muted-foreground">Discover listing</span>
-                    <p>{studio.listedOnDiscover === false ? "Off (direct link only)" : "Listed"}</p>
+                    <p>{discoverListingText(studio)}</p>
                   </div>
                   <div>
                     <span className="text-muted-foreground">Plan</span>

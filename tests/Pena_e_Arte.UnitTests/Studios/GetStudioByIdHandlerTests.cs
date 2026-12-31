@@ -72,4 +72,40 @@ public class GetStudioByIdHandlerTests
         // Assert
         result.IsActive.Should().BeFalse();
     }
+
+    /// <summary>The admin's page reads why a studio isn't on Discover from this, so it has to be Discover's own rule.</summary>
+    [Theory]
+    [InlineData(true, true, true, true, true)]
+    [InlineData(false, true, true, true, false)]
+    [InlineData(true, false, true, true, false)]
+    [InlineData(true, true, false, true, false)]
+    [InlineData(true, true, true, false, false)]
+    public async Task Handle_SaysWhetherDiscoverShowsTheStudio(
+        bool isActive, bool isPublished, bool listed, bool hasArtistWithPage, bool expected)
+    {
+        Studio studio = new()
+        {
+            Id = Guid.NewGuid(),
+            Name = "Ink Soul",
+            Slug = "ink-soul",
+            City = "Porto",
+            IsActive = isActive,
+            IsPublished = isPublished,
+            ListedOnDiscover = listed,
+        };
+        _db.Studios.Add(studio);
+        // Without a slug an artist has no page, and Discover leads to nothing. Another studio's artist never counts.
+        Artist own = new() { Id = Guid.NewGuid(), StudioId = studio.Id, FirstName = "Sample", LastName = "Artist", IsActive = true };
+        if (hasArtistWithPage) own.SetSlug("sample-artist");
+        Artist elsewhere = new() { Id = Guid.NewGuid(), StudioId = Guid.NewGuid(), FirstName = "Other", LastName = "Artist", IsActive = true };
+        elsewhere.SetSlug("other-artist");
+        _db.Artists.AddRange(own, elsewhere);
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        StudioResponse result = await CreateSut().Handle(new GetStudioByIdQuery(studio.Id), default);
+
+        result.IsOnDiscover.Should().Be(expected);
+        result.ListedOnDiscover.Should().Be(listed, "the owner's own choice is a separate answer");
+    }
 }
