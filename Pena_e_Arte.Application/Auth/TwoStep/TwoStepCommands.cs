@@ -141,7 +141,7 @@ public class TurnOffTwoStepHandler(TwoStepGuard guard, ITwoStepService twoStep, 
         await guard.EnsureProofAsync(command.UserId, command.Request.Proof, ct);
         await guard.EnsureCodeAsync(command.UserId, command.Request.Code, command.Request.IsRecoveryCode, hasItsOwnEmail: true, ct);
 
-        command.WasOn = await twoStep.TurnOffAsync(command.UserId, ct);
+        command.WasOn = await twoStep.TurnOffAsync(command.UserId, ct) is not null;
         if (command.WasOn) await news.TellAsync(command.UserId, TwoStepNewsText.TurnedOff);
     }
 }

@@ -91,7 +91,7 @@ public sealed class TwoStepService(
         return codes;
     }
 
-    public async Task<bool> TurnOffAsync(Guid userId, CancellationToken ct)
+    public async Task<Guid?> TurnOffAsync(Guid userId, CancellationToken ct)
     {
         IdentityUser user = await FindAsync(userId);
         bool wasOn = user.TwoFactorEnabled;
@@ -103,7 +103,7 @@ public sealed class TwoStepService(
         await db.TwoStepSignIns.Where(t => t.UserId == userId).ExecuteDeleteAsync(ct);
         await db.UserSessions.Where(s => s.UserId == userId && s.PassedSecondStepAt != null)
             .ExecuteUpdateAsync(set => set.SetProperty(s => s.PassedSecondStepAt, (DateTime?)null), ct);
-        return wasOn;
+        return wasOn ? Guid.Parse(user.Id) : null;
     }
 
     private async Task<bool> UseAppCodeAsync(Guid userId, string code, CancellationToken ct)

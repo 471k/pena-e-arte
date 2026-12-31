@@ -48,10 +48,10 @@ public class TurnOffOwnerTwoStepHandler(IAppDbContext db, IIdentityService ident
             ?? throw new BusinessRuleViolationException("This studio has no owner account.");
         if (await StudioOwnerTwoStep.IsAdminAsync(identity, command.OwnerUserId, ct))
             throw new ForbiddenException("This owner is a platform admin too, so it can't be switched off here.");
-        if (!await twoStep.TurnOffAsync(command.OwnerUserId, ct))
-            throw new BusinessRuleViolationException("Two-step sign-in isn't on for this owner.");
+        Guid switchedOff = await twoStep.TurnOffAsync(command.OwnerUserId, ct)
+            ?? throw new BusinessRuleViolationException("Two-step sign-in isn't on for this owner.");
 
-        await news.TellAsync(command.OwnerUserId, TwoStepNewsText.TurnedOffByOurTeam);
+        await news.TellAsync(switchedOff, TwoStepNewsText.TurnedOffByOurTeam);
     }
 }
 

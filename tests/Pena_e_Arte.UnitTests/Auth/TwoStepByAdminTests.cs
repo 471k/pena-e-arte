@@ -55,7 +55,7 @@ public class TwoStepByAdminTests
         _identity.GetUserRolesAsync(id, Arg.Any<CancellationToken>()).Returns(roles);
         _identity.GetTenantIdsAsync(id, Arg.Any<CancellationToken>()).Returns(studios);
         _twoStep.GetStatusAsync(id, Arg.Any<CancellationToken>()).Returns(new TwoStepStatus(true, DateTime.UnixEpoch, 10));
-        _twoStep.TurnOffAsync(id, Arg.Any<CancellationToken>()).Returns(true);
+        _twoStep.TurnOffAsync(id, Arg.Any<CancellationToken>()).Returns(id);
     }
 
     private async Task TurnOffForOwnerAsync()
@@ -120,7 +120,7 @@ public class TwoStepByAdminTests
     [Fact]
     public async Task WithoutAnOwner_WithoutAStudio_OrWhenItIsOff_ItSaysSo_AndRecordsNothing()
     {
-        _twoStep.TurnOffAsync(_ownerId, Arg.Any<CancellationToken>()).Returns(false);
+        _twoStep.TurnOffAsync(_ownerId, Arg.Any<CancellationToken>()).Returns((Guid?)null);
         await FluentActions.Awaiting(TurnOffForOwnerAsync).Should().ThrowAsync<BusinessRuleViolationException>().WithMessage("*isn't on*");
 
         _identity.GetUserIdByEmailAsync(OwnerEmail, Arg.Any<CancellationToken>()).Returns((Guid?)null);

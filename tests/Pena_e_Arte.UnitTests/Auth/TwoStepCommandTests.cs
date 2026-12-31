@@ -52,7 +52,7 @@ public class TwoStepCommandTests
         _twoStep.ConfirmAsync(_userId, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((IReadOnlyList<string>?)null);
         _twoStep.ConfirmAsync(_userId, AppCode, Arg.Any<CancellationToken>()).Returns(Codes);
         _twoStep.RenewRecoveryCodesAsync(_userId, Arg.Any<CancellationToken>()).Returns(Codes);
-        _twoStep.TurnOffAsync(_userId, Arg.Any<CancellationToken>()).Returns(true);
+        _twoStep.TurnOffAsync(_userId, Arg.Any<CancellationToken>()).Returns(_userId);
         _qr.GeneratePng("otpauth://totp/x", Arg.Any<int>()).Returns([1, 2, 3]);
         _settings.BaseUrl.Returns("https://app.example.test");
         _renderer.RenderTwoStepNews(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>())
@@ -350,7 +350,7 @@ public class TwoStepCommandTests
     public async Task TwoRequestsToSwitchOff_TellTheOwnerOnce()
     {
         IsOn(true);
-        _twoStep.TurnOffAsync(_userId, Arg.Any<CancellationToken>()).Returns(true, false);
+        _twoStep.TurnOffAsync(_userId, Arg.Any<CancellationToken>()).Returns(_userId, (Guid?)null);
 
         await TurnOffAsync();
         await TurnOffAsync();

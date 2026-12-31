@@ -35,7 +35,7 @@ public interface ITwoStepService
     /// <summary>New recovery codes; the old ones stop working.</summary>
     Task<IReadOnlyList<string>> RenewRecoveryCodesAsync(Guid userId, CancellationToken ct);
 
-    /// <summary>Switches it off and deletes the key and the recovery codes; no session counts as checked any more. False
-    /// when it wasn't on.</summary>
-    Task<bool> TurnOffAsync(Guid userId, CancellationToken ct);
+    /// <summary>Switches it off and deletes the key and the recovery codes; no session counts as checked any more. Answers
+    /// the id of the account it was switched off for, and nothing when it wasn't on.</summary>
+    Task<Guid?> TurnOffAsync(Guid userId, CancellationToken ct);
 }

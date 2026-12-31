@@ -546,8 +546,8 @@ public class SecondStepIntegrationTests(DatabaseFixture fixture, RedisFixture re
         (string email, Guid userId, string key, _) = await AccountWithSecondStepAsync(r);
         await SignInWithCodeAsync(r, email, key);
 
-        (await r.TwoStep.TurnOffAsync(userId, default)).Should().BeTrue();
-        (await r.TwoStep.TurnOffAsync(userId, default)).Should().BeFalse();
+        (await r.TwoStep.TurnOffAsync(userId, default)).Should().Be(userId);
+        (await r.TwoStep.TurnOffAsync(userId, default)).Should().BeNull();
 
         await NothingStoredAsync(userId);
         (await SessionsAsync(userId)).Should().ContainSingle().Which.Should().BeEquivalentTo(
