@@ -55,7 +55,7 @@ describe("BrandMark", () => {
   });
 
   it("swaps to the micro mark at the measured width for each header (Tailwind classes on the wrappers)", () => {
-    const cases = [[undefined, "359"], [390, "389"], [416, "415"]] as const;
+    const cases = [[undefined, "359"], [390, "389"], [448, "448"], [464, "464"], [488, "488"]] as const;
     for (const [fullFrom, below] of cases) {
       const { container, unmount } = render(
         <MemoryRouter>
